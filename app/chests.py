@@ -354,7 +354,8 @@ def api_play_open(chest_id):
             conn.execute("UPDATE chests SET opened = 1, opened_by = ?, opened_at = ?, updated_at = ? WHERE id = ?",
                          (ch["name"], now_iso(), now_iso(), chest_id))
             if not silo_kind:
-                _log(conn, m, f"{ch['name']} reads the {name}" if r["kind"] == "papers" else
+                _log(conn, m, (f"{ch['name']} searches {name}" if name.endswith(" body") else f"{ch['name']} reads the {name}")
+                     if r["kind"] == "papers" else
                      f"{ch['name']} opens the {name}" + (f" with the {r['locked_by']}" if r["locked_by"] else ""))
             _maps()._bump(conn, m["id"])
             if silo_kind:  # the third key turned, or Steven reached: the ending
@@ -375,8 +376,8 @@ def _read_papers(conn, m, r, ch):
         return
     room = room_at((m.get("dungeon") or {}).get("rooms") or [], r["x"], r["y"])
     where = ", ".join(x for x in (m["name"], room["name"] if room else "") if x)
-    note = notes[0]
-    give_handout(conn, m["campaign_id"], ch["id"], note["name"], note.get("desc") or "", where)  # (pages hear about it like any change)
+    for note in notes:  # usually one; Moonpetal's body in the silo holds two
+        give_handout(conn, m["campaign_id"], ch["id"], note["name"], note.get("desc") or "", where)  # (pages hear about it like any change)
 
 
 @bp.post("/api/play/chests/<int:chest_id>/take")

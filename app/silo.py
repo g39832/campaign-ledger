@@ -27,6 +27,7 @@ LAUNCH_ROUNDS = 8
 TARGET = ""
 ROBOT = "Ironclad Harlan"
 
+BODY = "Zephyra Moonpetal's body"
 # level -> (who turns up in the rooms on the way, who guards the freight lift)
 FLOORS = {
     1: (["Silo Guard Automaton", "Voss Sentry Drone"], [("Silo Guard Automaton", 1), ("Voss Sentry Drone", 1)]),
@@ -59,11 +60,29 @@ PAPERS = {
         ("Launch procedure, page 2",
          "IF THE LAUNCH MUST BE STOPPED\n\nThree abort keys, one under each tube. ALL THREE must be turned.\n"
          "Leave one and the launch goes ahead.\n\nThe gantry lift runs straight to the surface. It leaves when Mr. Voss says it leaves.")],
-    4: [("Note pinned to the door",
+    # Level 4 (2026-11-30, Grayson): Zephyra Moonpetal went ahead to stop Steven while the party cleared the
+    # levels above (no survivors). She lost. Her body lies where the note used to be pinned: the note in one hand,
+    # her device in the other. One spot on the map, both things handed to whoever looks.
+    4: [("Note in Moonpetal's hand",
+         "Crumpled in Zephyra Moonpetal's left hand, the edge stained with her blood:\n\n"
          "To whoever comes through,\n\nI know who you are. I know what happened to my son.\n"
          "He's in there. I made him again.\n\nTurn the keys if you like. I'll be gone by then.\n"
-         "Or come for me, and watch the sky.\n\n— S. Voss")],
+         "Or come for me, and watch the sky.\n\n— S. Voss"),
+        ("Device in Moonpetal's hand",
+         "In her right hand, still gripped tight: a small Starling device, its screen glowing a soft pink.\n\n"
+         "The last thing she did was call her sister. The call log shows it went through.\n\n"
+         "Below it, a shared location: two pins, Moonpetal's here at the silo and her sister's, "
+         "with a route drawn between them.\n\n"
+         "Travel time: about one day.")],
 }
+
+
+def swap_door_note(conn):
+    """Silo launch bays made before 2026-11-30 have the old "Note pinned to the door": it becomes Moonpetal's
+    body holding the note and her device (same square, still unread if it was unread)."""
+    rnd = random.Random()
+    notes = json.dumps([_note(t, x, rnd) for t, x in PAPERS[SILO_LEVELS]])
+    conn.execute("UPDATE chests SET label = ?, loot = ? WHERE kind = 'papers' AND label = 'Note pinned to the door'", (BODY, notes))
 
 
 def _note(title, text, rnd):
@@ -179,7 +198,12 @@ def _papers(conn, map_id, level, rooms, used, m, rnd):
     from .chests import add_chest
     from .prison import _cells_of
     M = _maps()
-    for i, (title, text) in enumerate(PAPERS.get(level, [])):
+    if level >= SILO_LEVELS:  # the launch bay: Moonpetal's body, holding both papers
+        notes = [_note(t, x, rnd) for t, x in PAPERS.get(level, [])]
+        papers = [(BODY, notes)] if notes else []
+    else:
+        papers = [(t, [_note(t, x, rnd)]) for t, x in PAPERS.get(level, [])]
+    for i, (title, notes) in enumerate(papers):
         room = rooms[i % len(rooms)]
         spots = [(x, y) for x, y in _cells_of(room["box"])
                  if m["terrain"].get(f"{x},{y}") not in M.BLOCKING and (x, y) not in used]
@@ -187,7 +211,7 @@ def _papers(conn, map_id, level, rooms, used, m, rnd):
             continue
         x, y = rnd.choice(spots)
         used.add((x, y))
-        add_chest(conn, map_id, "papers", x, y, "", False, title, "placed", [_note(title, text, rnd)], rnd.randrange(1, 2 ** 31))
+        add_chest(conn, map_id, "papers", x, y, "", False, title, "placed", notes, rnd.randrange(1, 2 ** 31))
 
 
 def _steven_token(conn, map_id):

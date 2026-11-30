@@ -912,7 +912,7 @@
       ...chests.map((c) => SILO_WORD[c.kind] ? siloRow(c) : h("div", { class: "nearby-row" }, icon(L.CHEST_ICON[c.kind] || "backpack", "sm"),
         h("span", { class: "grow" }, c.name, c.opened ? h("span", { class: "faint" }, c.loot && c.loot.length ? " · open" : " · empty")
           : c.locked_by ? h("span", { class: "chest-lock" }, " · needs a " + c.locked_by) : null),
-        h("button", { type: "button", class: "btn btn-sm btn-primary", "data-chest": c.id, onclick: () => openChest(c) }, c.kind === "papers" ? "Read" : c.opened ? "Look inside" : "Open"))),
+        h("button", { type: "button", class: "btn btn-sm btn-primary", "data-chest": c.id, onclick: () => openChest(c) }, c.kind === "papers" ? (/ body$/.test(c.name || "") ? "Search" : "Read") : c.opened ? "Look inside" : "Open"))),
       ...doors.map(([[x, y], v]) => h("div", { class: "nearby-row" }, icon("key-round", "sm"), h("span", { class: "grow" }, DOOR_WORD[v]),
         h("button", { type: "button", class: "btn btn-sm", "data-door": x + "," + y, onclick: () => openDoor(x, y) }, v === "panel" ? "Push it" : "Use a card"))));
   }

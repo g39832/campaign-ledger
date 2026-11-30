@@ -181,3 +181,50 @@ def test_the_robot_is_built_from_harlans_moves():
 def test_the_dm_cant_add_silo_controls_from_the_chest_list(api):
     kinds = [k["key"] for k in api.get("/api/chest-kinds")["kinds"]]
     assert "abort" not in kinds and "escape" not in kinds
+
+
+def test_moonpetals_body_holds_vosss_note_and_her_device(api, joined):
+    """2026-11-30 (Grayson): where the note was pinned on level 4, Zephyra Moonpetal's body lies, the note in one
+    hand and in the other her device: she called her sister and it shows her location, a day's travel away."""
+    pa = joined["pa"]
+    mid, s, tok = _bay_live(api, joined)
+    papers = [c for c in s["map"]["chests"] if c["kind"] == "papers"]
+    assert [c["name"] for c in papers] == [SILO.BODY]
+    body = papers[0]
+    assert not any(c["name"] == "Note pinned to the door" for c in s["map"]["chests"])
+    terrain = s["map"]["terrain"]
+    x, y = next((body["x"] + dx, body["y"] + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1), (1, -1), (-1, 1))
+                if terrain.get(f"{body['x'] + dx},{body['y'] + dy}") not in BLOCKING)
+    _stand(api, tok, x, y)
+    pa.post(f"/api/play/chests/{body['id']}/open", {})
+    got = {h["title"]: h["body"] for h in pa.get("/api/play/state")["handouts"]}
+    assert "I made him again" in got["Note in Moonpetal's hand"]
+    device = got["Device in Moonpetal's hand"]
+    assert "sister" in device and "one day" in device
+    js = (Path(__file__).resolve().parents[1] / "app/static/js/mapview.js").read_text(encoding="utf-8")
+    assert "drawBody(c, cp, ox, oy)" in js
+
+
+def test_a_launch_bay_made_before_has_its_door_note_swapped_for_her_body(tmp_path):
+    """v21: silo maps already made (the real campaign's) get the body in place of the old note."""
+    import json
+    import sqlite3
+
+    from app import db as DB
+    path = tmp_path / "old.sqlite3"
+    DB.migrate(str(path))
+    conn = sqlite3.connect(path)
+    conn.execute("PRAGMA foreign_keys = OFF")
+    conn.execute("INSERT INTO chests (uid, map_id, kind, x, y, label, loot, created_at, updated_at) "
+                 "VALUES ('a', 1, 'papers', 3, 4, 'Note pinned to the door', '[]', 'x', 'x')")
+    conn.execute("INSERT INTO chests (uid, map_id, kind, x, y, label, loot, created_at, updated_at) "
+                 "VALUES ('b', 1, 'papers', 5, 4, 'Shift roster', '[]', 'x', 'x')")
+    conn.execute("PRAGMA user_version = 20")
+    conn.commit()
+    conn.close()
+    DB.migrate(str(path))
+    conn = sqlite3.connect(path)
+    rows = dict(conn.execute("SELECT label, loot FROM chests ORDER BY uid").fetchall())
+    assert set(rows) == {SILO.BODY, "Shift roster"}
+    assert [n["name"] for n in json.loads(rows[SILO.BODY])] == ["Note in Moonpetal's hand", "Device in Moonpetal's hand"]
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == DB.SCHEMA_VERSION

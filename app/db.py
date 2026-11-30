@@ -5,6 +5,7 @@ explicit transaction (BEGIN IMMEDIATE) so related rows change together or not
 at all, and the connection uses WAL + synchronous=FULL so a committed write
 survives a crash or power loss.
 """
+import importlib
 import json
 import os
 import sqlite3
@@ -15,7 +16,7 @@ from datetime import datetime, timezone
 
 from flask import current_app, g
 
-SCHEMA_VERSION = 20
+SCHEMA_VERSION = 21
 
 MIGRATIONS = {
     1: """
@@ -452,6 +453,9 @@ MIGRATIONS = {
         SELECT h.id, c.id, h.created_at FROM handouts h JOIN characters c ON c.campaign_id = h.campaign_id
         WHERE h.to_characters IS NULL OR EXISTS (SELECT 1 FROM json_each(h.to_characters) j WHERE j.value = c.id);
     """,
+    # v21 (2026-11-30): the silo's launch bay. The note pinned to the door becomes Zephyra Moonpetal's body,
+    # the note in one hand and her device in the other (app/silo.py). Silo maps already made get swapped.
+    21: lambda conn: importlib.import_module(".silo", __package__).swap_door_note(conn),
 }
 
 
@@ -523,8 +527,11 @@ def migrate(path, backup_dir=None):
         for v in range(version + 1, SCHEMA_VERSION + 1):
             conn.execute("BEGIN IMMEDIATE")
             try:
-                for stmt in _split_sql(MIGRATIONS[v]):
-                    conn.execute(stmt)
+                if callable(MIGRATIONS[v]):  # a data change done in Python
+                    MIGRATIONS[v](conn)
+                else:
+                    for stmt in _split_sql(MIGRATIONS[v]):
+                        conn.execute(stmt)
                 conn.execute(f"PRAGMA user_version = {v}")
                 conn.execute("COMMIT")
             except BaseException:

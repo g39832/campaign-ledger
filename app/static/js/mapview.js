@@ -1030,6 +1030,7 @@
       for (const c of list) {
         const moving = !!(this.chestAnim && this.chestAnim.has(c.id));
         if ((which === "still" && moving) || (which === "moving" && !moving)) continue;
+        if (c.kind === "papers" && / body$/.test(c.name || c.label || "")) { this.drawBody(c, cp, ox, oy); continue; }
         if (c.kind === "papers") { this.drawPapers(c, cp, ox, oy); continue; }
         if (c.kind === "abort" || c.kind === "escape") { this.drawSiloControl(c, cp, ox, oy); continue; }
         const [body, stripe, light] = CHEST_LOOK[c.kind] || CHEST_LOOK.supply;
@@ -1118,6 +1119,35 @@
         ctx.fillStyle = "#ffe9a8"; ctx.shadowColor = "#ffe9a8"; ctx.shadowBlur = cp * 0.25;
         ctx.beginPath(); ctx.arc(cx + cp * 0.3, cy - cp * 0.28, cp * 0.04, 0, Math.PI * 2); ctx.fill();
       }
+      ctx.restore();
+    }
+    /** A body on the floor (the silo's launch bay: Zephyra Moonpetal, a Starling): lying on her side in a
+        dark pool, pink antennae, a crumpled note in one hand and a little device glowing pink in the other. */
+    drawBody(c, cp, ox, oy) {
+      const ctx = this.ctx, cx = ox + c.x * cp + cp / 2, cy = oy + c.y * cp + cp / 2;
+      ctx.save();
+      if (c.hidden) ctx.globalAlpha = 0.5;
+      ctx.translate(cx, cy); ctx.rotate(-0.5);
+      ctx.fillStyle = "rgba(90,8,14,.55)"; // the pool
+      ctx.beginPath(); ctx.ellipse(cp * 0.05, cp * 0.06, cp * 0.46, cp * 0.26, 0.2, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowColor = "rgba(0,0,0,.5)"; ctx.shadowBlur = cp * 0.08;
+      ctx.fillStyle = "#2f4a3a"; // her cloak, the body
+      ctx.beginPath(); ctx.ellipse(cp * 0.06, 0, cp * 0.3, cp * 0.13, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowColor = "transparent";
+      ctx.strokeStyle = "#2f4a3a"; ctx.lineWidth = cp * 0.06; ctx.lineCap = "round"; // arms flung out
+      ctx.beginPath(); ctx.moveTo(-cp * 0.12, -cp * 0.06); ctx.lineTo(-cp * 0.22, -cp * 0.3);
+      ctx.moveTo(-cp * 0.12, cp * 0.06); ctx.lineTo(-cp * 0.2, cp * 0.3); ctx.stroke();
+      ctx.fillStyle = "#c9b8d8"; // head
+      ctx.beginPath(); ctx.arc(-cp * 0.3, 0, cp * 0.1, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#ff7ab8"; ctx.lineWidth = cp * 0.02; // antennae
+      ctx.beginPath(); ctx.moveTo(-cp * 0.36, -cp * 0.05); ctx.quadraticCurveTo(-cp * 0.46, -cp * 0.14, -cp * 0.48, -cp * 0.04);
+      ctx.moveTo(-cp * 0.36, cp * 0.05); ctx.quadraticCurveTo(-cp * 0.47, cp * 0.1, -cp * 0.5, cp * 0.16); ctx.stroke();
+      ctx.fillStyle = "#ff7ab8";
+      [[-0.48, -0.04], [-0.5, 0.16]].forEach(([x, y]) => { ctx.beginPath(); ctx.arc(x * cp, y * cp, cp * 0.025, 0, Math.PI * 2); ctx.fill(); });
+      ctx.fillStyle = "#ece3cc"; ctx.fillRect(-cp * 0.27, -cp * 0.38, cp * 0.1, cp * 0.08); // the note
+      ctx.fillStyle = "#1a1a22"; ctx.fillRect(-cp * 0.25, cp * 0.29, cp * 0.1, cp * 0.07); // the device
+      if (!c.opened) { ctx.shadowColor = "#ff7ab8"; ctx.shadowBlur = cp * 0.2; }
+      ctx.fillStyle = c.opened ? "#a04d78" : "#ff9bd0"; ctx.fillRect(-cp * 0.235, cp * 0.3, cp * 0.07, cp * 0.05);
       ctx.restore();
     }
     chestAt(px, py) {
