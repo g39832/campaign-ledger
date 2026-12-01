@@ -621,7 +621,7 @@
         info: "Wild Shape: " + ws.active.name + " · bonus action", run: () => wsAct({ back: true }, c.name + " changes back.") });
       else if (ws) ws.forms.filter((f) => !f.trump || ws.trump_ready).forEach((f) => out.push({ name: (f.trump ? "★ Trump card: " : "Wild Shape: ") + f.name, instant: true, noUse: true,
         icon: f.trump ? "crown" : "paw-print", heal: true,
-        info: f.hp + " HP · AC " + f.ac + " · " + f.attacks.join(", ") + (f.trump ? " · once per long rest" : (f.cost > 1 ? " · 2 uses" : "") + " · " + ws.left + "/" + ws.uses + " left"),
+        info: f.hp + " HP · AC " + f.ac + " · " + f.attacks.join(", ") + (f.trump ? " · once per long rest" : (ws.unlimited ? " · unlimited" : (f.cost > 1 ? " · 2 uses" : "") + " · " + ws.left + "/" + ws.uses + " left")),
         run: () => wsAct({ form: f.index }, c.name + " becomes a " + f.name + ".") }));
       (c.surges || []).forEach((g) => out.push({ name: g.name, instant: true, noUse: true, icon: "zap", cooldown: g.cooldown || 0, cdName: g.name,
         info: "+" + g.extra_moves + " action" + (g.extra_moves === 1 ? "" : "s") + " this turn",

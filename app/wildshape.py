@@ -98,11 +98,18 @@ def info(conn, char_id):
     uses = int(ws.get("uses") or 2)
     left = max(0, uses - int(ws.get("used") or 0))
     act = ws.get("active")
-    return {"uses": uses, "left": left, "active": ({"name": act["name"], "hp": act.get("hp"), "look": act.get("look", ""), "trump": bool(act.get("trump"))} if act else None),
+    if ws.get("unlimited"):
+        left = uses
+    return {"uses": uses, "left": left, "unlimited": bool(ws.get("unlimited")), "beast_spells": bool(ws.get("beast_spells")), "active": ({"name": act["name"], "hp": act.get("hp"), "look": act.get("look", ""), "trump": bool(act.get("trump"))} if act else None),
             "trump_ready": not ws.get("trump_used"),
             "forms": [{"index": i, "name": f["name"], "cr": f.get("cr", ""), "hp": f["hp"], "ac": f["ac"], "speed": f["speed"],
-                       "cost": 0 if f.get("trump") else int(f.get("cost") or 1), "trump": bool(f.get("trump")), "look": f.get("look", ""),
+                       "cost": 0 if f.get("trump") or ws.get("unlimited") else int(f.get("cost") or 1), "trump": bool(f.get("trump")), "look": f.get("look", ""),
                        "attacks": [a["name"] for a in f.get("attacks") or []]} for i, f in enumerate(ws["forms"])]}
+
+
+def can_cast_shifted(conn, char_id):
+    """Level 18+ druids (Beast Spells) cast in beast form."""
+    return bool(state(conn, char_id).get("beast_spells"))
 
 
 def is_shifted(conn, char_id):
@@ -169,6 +176,8 @@ def shift(conn, char_id, index, free=False):
     trump = bool(form.get("trump"))
     cost = 0 if trump else int(form.get("cost") or 1)
     left = int(ws.get("uses") or 2) - int(ws.get("used") or 0)
+    if ws.get("unlimited"):  # Archdruid: Wild Shape costs nothing
+        cost, left = 0, max(left, 1)
     if trump and ws.get("trump_used"):
         raise F.ApiError(f"{form['name']} is her trump card — it's used, and back after a long rest")
     if left < cost:
@@ -268,9 +277,10 @@ def rest(conn, char_id):
     _put(conn, char_id, ws)
 
 
-def give_forms(conn, char_id, forms=None, uses=2):
+def give_forms(conn, char_id, forms=None, uses=2, unlimited=False, beast_spells=False):
+    """unlimited: an Archdruid (level 20) shifts as often as she likes; beast_spells: casts in beast form (18+)."""
     ws = state(conn, char_id)
-    ws.update(forms=forms or MOON_FORMS, uses=uses)
+    ws.update(forms=forms or MOON_FORMS, uses=uses, unlimited=bool(unlimited), beast_spells=bool(beast_spells))
     ws.setdefault("used", 0)
     ws.setdefault("active", None)
     _put(conn, char_id, ws)

@@ -65,12 +65,13 @@ PAPERS = {
     # her device in the other. One spot on the map, both things handed to whoever looks.
     4: [("Note in Moonpetal's hand",
          "Crumpled in Zephyra Moonpetal's left hand, the edge stained with her blood:\n\n"
-         "To whoever comes through,\n\nI know who you are. I know what happened to my son.\n"
-         "He's in there. I made him again.\n\nTurn the keys if you like. I'll be gone by then.\n"
-         "Or come for me, and watch the sky.\n\n— S. Voss"),
+         "To whoever comes through,\n\nI know who you are. I know what happened to my son.\n\n"
+         "I've already taken care of your little friend. She came down here all alone. Brave. Stupid.\n\n"
+         "If you want to meet the same fate, come on in.\n\n— S. Voss"),
         ("Device in Moonpetal's hand",
          "In her right hand, still gripped tight: a small Starling device, its screen glowing a soft pink.\n\n"
-         "The last thing she did was call her sister. The call log shows it went through.\n\n"
+         "The last thing she did was call her sister. The call log shows it went through:\n"
+         "SERAPHINE MOONPETAL — THE UNBOUNDED\n\n"
          "Below it, a shared location: two pins, Moonpetal's here at the silo and her sister's, "
          "with a route drawn between them.\n\n"
          "Travel time: about one day.")],
@@ -79,10 +80,12 @@ PAPERS = {
 
 def swap_door_note(conn):
     """Silo launch bays made before 2026-11-30 have the old "Note pinned to the door": it becomes Moonpetal's
-    body holding the note and her device (same square, still unread if it was unread)."""
+    body holding the note and her device (same square, still unread if it was unread). A body already there
+    gets the latest wording of both (v22: Voss's "your little friend" note, her sister's name on the device)."""
     rnd = random.Random()
     notes = json.dumps([_note(t, x, rnd) for t, x in PAPERS[SILO_LEVELS]])
-    conn.execute("UPDATE chests SET label = ?, loot = ? WHERE kind = 'papers' AND label = 'Note pinned to the door'", (BODY, notes))
+    conn.execute("UPDATE chests SET label = ?, loot = ? WHERE kind = 'papers' AND label IN ('Note pinned to the door', ?)",
+                 (BODY, notes, BODY))
 
 
 def _note(title, text, rnd):

@@ -486,6 +486,18 @@ def draw(name, size=256):
     return img
 
 
+# 2026-11-30 (Grayson): only the enemies that matter to the story have a picture. Everyone else (guards,
+# drones, turrets, test subjects, and the Prison Warden and Head Researcher bosses) is a plain token.
+# Steven Voss's picture is set by app/voss.py.
+STORY_PORTRAITS = ("Steven Voss", "Ironclad Harlan", "The Director")
+
+
+def remove_basic_portraits(conn):
+    """Take the picture off every creature that isn't one of the story ones (the files stay on disk)."""
+    marks = ",".join("?" * len(STORY_PORTRAITS))
+    conn.execute(f"UPDATE creatures SET portrait = NULL WHERE portrait IS NOT NULL AND name NOT IN ({marks})", STORY_PORTRAITS)
+
+
 def portrait_file(upload_dir, name):
     """Make the picture once (data/uploads/prison-<name>.png) and return its file name."""
     import os

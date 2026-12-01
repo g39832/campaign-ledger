@@ -172,8 +172,9 @@ def add_to_library(conn, upload_dir):
     """Add (or refresh) Steven Voss and the Voss Drone in the creature library. Returns {name: id}."""
     ids = {}
     for block in (STEVEN, DRONE):
-        fn = PICS[block["name"]]
-        draw(block["name"]).save(os.path.join(upload_dir, fn), "PNG", optimize=True)
+        fn = PICS[block["name"]] if block is STEVEN else None  # the drones are plain tokens (2026-11-30)
+        if fn:
+            draw(block["name"]).save(os.path.join(upload_dir, fn), "PNG", optimize=True)
         vals = {k: block[k] for k in F.CREATURE if k in block}
         row = conn.execute("SELECT id FROM creatures WHERE lower(name) = lower(?) AND campaign_id IS NULL", (block["name"],)).fetchone()
         sets = {**{k: (json.dumps(v) if isinstance(v, dict) else int(v) if isinstance(v, bool) else v) for k, v in vals.items()},

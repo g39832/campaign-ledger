@@ -198,9 +198,10 @@ def test_moonpetals_body_holds_vosss_note_and_her_device(api, joined):
     _stand(api, tok, x, y)
     pa.post(f"/api/play/chests/{body['id']}/open", {})
     got = {h["title"]: h["body"] for h in pa.get("/api/play/state")["handouts"]}
-    assert "I made him again" in got["Note in Moonpetal's hand"]
+    assert "taken care of your little friend" in got["Note in Moonpetal's hand"]
+    assert "same fate, come on in" in got["Note in Moonpetal's hand"]
     device = got["Device in Moonpetal's hand"]
-    assert "sister" in device and "one day" in device
+    assert "sister" in device and "one day" in device and "SERAPHINE MOONPETAL" in device
     js = (Path(__file__).resolve().parents[1] / "app/static/js/mapview.js").read_text(encoding="utf-8")
     assert "drawBody(c, cp, ox, oy)" in js
 
@@ -228,3 +229,23 @@ def test_a_launch_bay_made_before_has_its_door_note_swapped_for_her_body(tmp_pat
     assert set(rows) == {SILO.BODY, "Shift roster"}
     assert [n["name"] for n in json.loads(rows[SILO.BODY])] == ["Note in Moonpetal's hand", "Device in Moonpetal's hand"]
     assert conn.execute("PRAGMA user_version").fetchone()[0] == DB.SCHEMA_VERSION
+
+
+def test_only_the_story_enemies_keep_their_pictures(tmp_path):
+    """v23: the guards, drones, turrets... lose their pictures; Steven, Ironclad Harlan and The Director keep theirs."""
+    import sqlite3
+
+    from app import db as DB
+    path = tmp_path / "old.sqlite3"
+    DB.migrate(str(path))
+    conn = sqlite3.connect(path)
+    for name in ("Steven Voss", "Ironclad Harlan", "The Director", "Prison Warden", "Voss Drone", "Silo Guard Automaton"):
+        conn.execute("INSERT INTO creatures (uid, name, portrait, created_at, updated_at) VALUES (?, ?, ?, 'x', 'x')",
+                     (name, name, name.lower().replace(" ", "-") + ".png"))
+    conn.execute("PRAGMA user_version = 22")
+    conn.commit()
+    conn.close()
+    DB.migrate(str(path))
+    conn = sqlite3.connect(path)
+    pics = dict(conn.execute("SELECT name, portrait FROM creatures").fetchall())
+    assert {n for n, p in pics.items() if p} == {"Steven Voss", "Ironclad Harlan", "The Director"}

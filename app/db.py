@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 
 from flask import current_app, g
 
-SCHEMA_VERSION = 21
+SCHEMA_VERSION = 23
 
 MIGRATIONS = {
     1: """
@@ -456,6 +456,11 @@ MIGRATIONS = {
     # v21 (2026-11-30): the silo's launch bay. The note pinned to the door becomes Zephyra Moonpetal's body,
     # the note in one hand and her device in the other (app/silo.py). Silo maps already made get swapped.
     21: lambda conn: importlib.import_module(".silo", __package__).swap_door_note(conn),
+    # v22 (2026-11-30): new wording on the body's note ("I've already taken care of your little friend")
+    # and her sister's name (Seraphine Moonpetal, the Unbounded) on the device.
+    22: lambda conn: importlib.import_module(".silo", __package__).swap_door_note(conn),
+    # v23 (2026-11-30): pictures only on the story enemies (Steven Voss, Ironclad Harlan, The Director).
+    23: lambda conn: importlib.import_module(".prison_monsters", __package__).remove_basic_portraits(conn),
 }
 
 

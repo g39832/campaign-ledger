@@ -151,7 +151,9 @@ def test_lab_floors_ramp_up_with_three_lockers_and_the_safe_at_the_top(api, join
     for f in floors:
         names = _names(f)
         assert names and set(names) <= set(LAB_NAMES)
-        assert all(t["portrait"] and t["portrait"].startswith("lab-") for t in f["tokens"] if t["kind"] == "enemy")
+        for t in f["tokens"]:  # only the story enemies have a picture (2026-11-30): here, The Director
+            if t["kind"] == "enemy":
+                assert bool(t["portrait"]) == t["name"].startswith("The Director"), t["name"]
         totals.append(sum(cr[n] for n in names))
         kinds = [c["kind"] for c in f["map"]["chests"]]
         assert kinds.count("lab") == 3

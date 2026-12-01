@@ -16,7 +16,7 @@ from flask import current_app
 from . import fields as F
 from .chests import add_chest
 from .db import new_uid, now_iso
-from .prison_monsters import NAMES, portrait_file
+from .prison_monsters import NAMES, STORY_PORTRAITS, portrait_file
 
 
 def ensure_creatures(conn, campaign_id, names=None):
@@ -27,10 +27,12 @@ def ensure_creatures(conn, campaign_id, names=None):
     for name in names or NAMES:
         row = conn.execute("SELECT * FROM creatures WHERE lower(name) = lower(?) AND (campaign_id = ? OR campaign_id IS NULL) "
                            "ORDER BY campaign_id IS NULL LIMIT 1", (name, campaign_id)).fetchone()
-        try:
-            pic = portrait_file(current_app.config["UPLOAD_DIR"], name)
-        except OSError:
-            pic = None
+        pic = None
+        if name in STORY_PORTRAITS:  # only the story enemies get a picture
+            try:
+                pic = portrait_file(current_app.config["UPLOAD_DIR"], name)
+            except OSError:
+                pic = None
         if row is None:
             ts = now_iso()
             cid = F.insert(conn, "creatures", F.CREATURE, F.validate_new(F.CREATURE, BY_NAME[name]),

@@ -129,7 +129,7 @@ def test_a_new_prison_comes_with_hidden_enemies_and_chests(api, joined):
     names = {t["name"].rsplit(" ", 1)[0] if t["name"][-1].isdigit() else t["name"] for t in foes}
     assert {"Prison Warden", "Cybernetic Prison Guard", "Stealth Infiltrator", "Security Drone", "Prototype Cyborg"} <= names
     assert all(t["combatant_hidden"] for t in foes), "they wait hidden until a hero walks in"
-    assert all(t["portrait"] and t["portrait"].startswith("prison-") for t in foes), "each has its own picture"
+    assert not any(t["portrait"] for t in foes), "ordinary enemies (and the Warden) are plain tokens (2026-11-30)"
     kinds = {c["kind"] for c in m["chests"]}
     assert {"supply", "military", "medical", "vault", "experimental", "legendary"} <= kinds
     vault = next(c for c in m["chests"] if c["kind"] == "legendary")

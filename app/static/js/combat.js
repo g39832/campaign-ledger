@@ -658,11 +658,11 @@
         .then(() => { toast(msg, "success"); refresh(true); }).catch((e) => toast(e.message, "error"));
       if (ws.active) surges.unshift(h("div", { class: "spell-row does-buff" },
         h("div", { class: "sr-main" }, h("div", { class: "sr-name" }, h("b", null, "Wild Shape: " + ws.active.name)),
-          h("div", { class: "faint sr-what" }, (ws.active.trump ? "Her trump card! " : "") + "In beast form: no spells · at 0 HP she changes back and the rest of the damage carries over")),
+          h("div", { class: "faint sr-what" }, (ws.active.trump ? "Her trump card! " : "") + (ws.beast_spells ? "In beast form: she can still cast" : "In beast form: no spells") + " · at 0 HP she changes back and the rest of the damage carries over")),
         h("button", { type: "button", class: "btn btn-sm", title: "A bonus action on her turn", onclick: () => wsRun({ back: true }, c.name + " changes back.") },
           icon("undo-2", "sm"), " Change back")));
       else surges.unshift(h("div", { class: "spell-row does-buff ws-row" },
-        h("div", { class: "sr-main" }, h("div", { class: "sr-name" }, h("b", null, "Wild Shape"), h("span", { class: "tag" }, ws.left + "/" + ws.uses + " uses")),
+        h("div", { class: "sr-main" }, h("div", { class: "sr-name" }, h("b", null, "Wild Shape"), h("span", { class: "tag" }, ws.unlimited ? "Unlimited" : ws.left + "/" + ws.uses + " uses")),
           h("div", { class: "faint sr-what" }, "A bonus action · turns into a beast with its own HP, AC and attacks")),
         h("select", { "aria-label": "Wild Shape form", class: "ws-pick", style: "width:auto;max-width:220px" },
           ws.forms.map((f) => h("option", { value: f.index, disabled: f.trump ? !ws.trump_ready : f.cost > ws.left },

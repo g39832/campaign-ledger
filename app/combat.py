@@ -202,6 +202,9 @@ def _add_spells(conn, c):
     from .wildshape import info as ws_info
     c["wild_shape"] = ws_info(conn, c["character_id"])
     shifted = bool(c["wild_shape"] and c["wild_shape"]["active"])
+    if shifted:  # level 18+ (Beast Spells): she casts in beast form too
+        from .wildshape import can_cast_shifted
+        shifted = not can_cast_shifted(conn, c["character_id"])
     c["spells"] = [] if shifted else [dict(spell_info(s), index=i) for i, s in enumerate(ch.get("spells") or [])
                                       if spell_does_something(spell_info(s))]  # no spells in beast form
     for s in c["spells"]:
