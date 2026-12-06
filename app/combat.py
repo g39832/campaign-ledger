@@ -61,6 +61,14 @@ def stance_hit(row):
         return 0
 
 
+RECKLESS_OPEN = "Reckless (open)"
+
+
+def is_reckless(row):
+    """A Reckless Attack row (by name, or ticked `reckless`): using it leaves the user open."""
+    return bool(row.get("reckless")) or "reckless" in str(row.get("name") or "").lower()
+
+
 def attack_cast(a, d):
     """A sheet attack that leaves a condition on a hit (Grapple: damage and Grappled) is
     used like a spell, so the hit, the damage and the condition all happen at once.
@@ -944,7 +952,17 @@ def surge(ctx, cid, index, by_player=False, where="attacks"):
         cond["dmg_mult"] = mult
     if hit:
         cond["hit_mod"] = f"{hit:+d}"  # added to attack rolls only (not saves), rules.attack_mods
-    ctx.set_vitals(c, conditions=c["conditions"] + [cond])
+    added = [cond]
+    if is_reckless(row):
+        # the price of Reckless Attack: attacks against them have advantage until their next turn
+        # starts, so every enemy turn in the rest of the round (2026-12-06, Grayson)
+        added.append({"id": uuid.uuid4().hex[:12], "name": RECKLESS_OPEN, "adv": "attacked_adv",
+                      "note": "Attacks against them have advantage until their next turn",
+                      "rounds_left": 1, "tick": "start", "tick_on": cid, "encounter_id": ctx.enc["id"],
+                      "auto_expire": True, "expired": False, "applied_round": ctx.enc["round"]})
+        what += "; attacks against them have advantage until their next turn"
+    keep = [x for x in c["conditions"] if not (len(added) > 1 and x.get("name") == RECKLESS_OPEN)]  # a fresh opening replaces an old one
+    ctx.set_vitals(c, conditions=keep + added)
     ctx.log("condition", f"{c['name']} uses {name}: {what}")
     turns = parse_cooldown(row)
     if turns:
