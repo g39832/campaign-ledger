@@ -70,7 +70,7 @@ DEFAULT_CAMPAIGN_SETTINGS = {
         "hit_dice": True,     # players may spend hit dice (short rest healing)
         "cast_spells": True,  # players may cast their healing and buff spells on the party
         "free_roam": True,    # outside a fight, heroes walk the map one square at a time (arrow pad, arrow keys or a one-square drag)
-        "phone_tabs": True,   # the player screen on phones and tablets: map on top, tabs (Turn, Me, Bag, Notes, Party) instead of one long page
+        "phone_tabs": True,   # the player screen: the map fills it, panels (Turn, Me, Bag, Notes, Party) slide over it (play.js tabs)
         "roam_open": True,    # the DM's Free roam button on the battle map: off = outside a fight nobody moves until the DM opens it
     },
     "loot": {

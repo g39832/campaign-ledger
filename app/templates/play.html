@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ campaign_name }} · Campaign Ledger</title>
-<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=184">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=185">
 </head>
-<body class="page-play{% if phone_tabs %} tabs-on{% endif %}" data-role="player" data-tab="turn">
+<body class="page-play{% if phone_tabs %} drawers{% endif %}" data-role="player" data-tab="turn">
 {% include "_sprite.svg" %}
 <header class="topbar">
   <div class="topbar-inner">
@@ -34,6 +34,8 @@
           <button type="button" class="icon-btn sm" id="zoom-fit" aria-label="Fit map">{{ icon("rotate-ccw", "sm") }}</button>
           <button type="button" class="icon-btn sm map-size-btn" id="map-size" aria-label="Map size" title="Make the map bigger or smaller">{{ icon("arrow-up-down", "sm") }}</button>
         </div>
+        <button type="button" class="hud-me" id="hud-me" hidden aria-label="Your character"></button>
+        <button type="button" class="hud-turn" id="hud-turn" hidden aria-label="Turn order"></button>
         <div class="map-hint" id="hint"></div>
         <div class="hotbar" id="hotbar" role="toolbar" aria-label="Your moves" hidden></div>
         <div class="roam-pad" id="roam-pad" role="group" aria-label="Walk one square" hidden>
@@ -74,7 +76,6 @@
         </div>
       </div>
     </div>
-    <aside class="map-side" style="max-height:none">
       <nav class="play-tabs" id="play-tabs" role="tablist" aria-label="Your screen">
         <button type="button" role="tab" data-tab-btn="turn">{{ icon("swords", "sm") }}<span>Turn</span><i class="tab-dot" hidden></i></button>
         <button type="button" role="tab" data-tab-btn="me">{{ icon("user", "sm") }}<span>Me</span></button>
@@ -82,6 +83,8 @@
         <button type="button" role="tab" data-tab-btn="notes">{{ icon("scroll-text", "sm") }}<span>Notes</span><i class="tab-count" hidden></i></button>
         <button type="button" role="tab" data-tab-btn="party">{{ icon("users", "sm") }}<span>Party</span></button>
       </nav>
+    <aside class="map-side" style="max-height:none" id="drawer" aria-label="Panel">
+      <div class="drawer-head"><b id="drawer-title"></b><button type="button" class="icon-btn" id="drawer-close" aria-label="Close">{{ icon("x", "sm") }}</button></div>
       <div class="panel" id="turns" data-tab="turn"></div>
       <div class="panel" id="nearby" data-tab="turn" hidden></div>
       <div class="panel pc-card" id="me" data-tab="me"></div>
@@ -94,10 +97,10 @@
 </main>
 <div id="toasts" class="toasts" aria-live="polite"></div>
 {% set role = "player" %}{% include "_dice_dock.html" %}
-<script src="{{ url_for('static', filename='js/core.js') }}?v=184"></script>
-<script src="{{ url_for('static', filename='js/effects.js') }}?v=184"></script>
-<script src="{{ url_for('static', filename='js/dice.js') }}?v=184"></script>
-<script src="{{ url_for('static', filename='js/mapview.js') }}?v=184"></script>
-<script src="{{ url_for('static', filename='js/play.js') }}?v=184"></script>
+<script src="{{ url_for('static', filename='js/core.js') }}?v=185"></script>
+<script src="{{ url_for('static', filename='js/effects.js') }}?v=185"></script>
+<script src="{{ url_for('static', filename='js/dice.js') }}?v=185"></script>
+<script src="{{ url_for('static', filename='js/mapview.js') }}?v=185"></script>
+<script src="{{ url_for('static', filename='js/play.js') }}?v=185"></script>
 </body>
 </html>

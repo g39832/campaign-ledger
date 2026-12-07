@@ -114,7 +114,7 @@
         <div class="ctl"><label class="check"><input type="checkbox" data-set="players.free_roam"> On</label></div>
       </div>
       <div class="setting">
-        <div><b>Phone tabs</b></div><div class="desc">On phones and tablets the player screen keeps the map on top and splits the rest into tabs (Turn, Me, Bag, Notes, Party). Off = everything on one long page, like before.</div>
+        <div><b>Player screen: map + drawers</b></div><div class="desc">The map fills the player's screen; their attacks and spells sit in a bar over it, and Turn, Me, Bag, Notes and Party are icons down the right edge that slide their panel over the map. Off = everything on one long page, like before.</div>
         <div class="ctl"><label class="check"><input type="checkbox" data-set="players.phone_tabs"> On</label></div>
       </div>
     </section>
@@ -191,5 +191,5 @@
 })();
 </script>
 <script>window.CAMPAIGN_ID = {{ campaign.id if campaign else "null" }};</script>
-<script src="{{ url_for('static', filename='js/settings.js') }}?v=184"></script>
+<script src="{{ url_for('static', filename='js/settings.js') }}?v=185"></script>
 {% endblock %}

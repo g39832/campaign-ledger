@@ -164,7 +164,8 @@
   let diceOpen = false; // the dice colors picker, folded away until they open it
   let orderOpen = null, fightFold = false, lastTurnKey = "", mateOpen = false; // phone tabs: the turn order (folded on your turn) and "Attacks & spells" on Me (folded in a fight)
   const TABS_MQ = "(max-width: 1100px), (pointer: coarse) and (max-width: 1400px)"; // phones and tablets, iPads on their side too
-  const tabsShowing = () => document.body.classList.contains("tabs-on") && window.matchMedia(TABS_MQ).matches;
+  const drawers = document.body.classList.contains("drawers"); // the map fills the screen, the rest slides over it
+  const tabsShowing = () => drawers || (document.body.classList.contains("tabs-on") && window.matchMedia(TABS_MQ).matches);
   if (window.Dice) Dice.overlayHost = $("#stage");
 
   const roll = (check, e, crit) => Dice.roll({ check: Object.assign({ character_id: S.character.id }, check), crit: !!crit }, e, { wait: true });
@@ -665,35 +666,91 @@
     if (mine) { view.selectedId = mine.id; view.draw(); }
   }
 
-  /* Phones and tablets (DM setting "Phone tabs"): the map stays on top and the rest is split into
-     tabs instead of one long page. The screen jumps to Turn when your turn starts, and when a pick
-     on the map needs you. Wide screens show every panel, as before. */
+  /* Map + drawers (2026-12-07, the DM setting "Player screen: map + drawers"): the map fills the
+     screen; your moves are in the bar over it; Turn, Me, Bag, Notes and Party are icons down the
+     right edge, each sliding its panel over the map (one at a time; tap it again, the X, or the map
+     to close it). Something that needs you (a reaction, a parry, Rewind) opens its panel by itself.
+     With the setting off, the old one long page. */
   const tabs = (() => {
-    const TABS = ["turn", "me", "bag", "notes", "party"];
-    let cur = "turn", wasMyTurn = null;
+    const TABS = ["turn", "me", "bag", "notes", "party"], TITLES = { turn: "Turn", me: "Your character", bag: "Bag", notes: "Notes & handouts", party: "Party" };
+    let cur = "turn", open = false, wasMyTurn = null, wasPicking = false, lastUrgent = "";
     try { const t = sessionStorage.getItem("play-tab"); if (TABS.includes(t)) cur = t; } catch (e) { /* ignore */ }
+    const show = (o) => {
+      open = !!o && drawers;
+      document.body.classList.toggle("drawer-open", open);
+      const d = document.getElementById("drawer"); if (d && drawers) d.setAttribute("aria-hidden", open ? "false" : "true");
+      document.querySelectorAll("[data-tab-btn]").forEach((b) => { const on = b.dataset.tabBtn === cur && (open || !drawers); b.classList.toggle("is-on", on); b.setAttribute("aria-selected", on ? "true" : "false"); });
+    };
     const set = (t, user) => {
       if (!TABS.includes(t)) return;
       const changed = t !== cur; cur = t; document.body.dataset.tab = t;
-      document.querySelectorAll("[data-tab-btn]").forEach((b) => { const on = b.dataset.tabBtn === t; b.classList.toggle("is-on", on); b.setAttribute("aria-selected", on ? "true" : "false"); });
+      const title = document.getElementById("drawer-title"); if (title) title.textContent = TITLES[t];
       try { sessionStorage.setItem("play-tab", t); } catch (e) { /* ignore */ }
+      if (drawers) { show(user === false ? open : true); if (changed) { const d = document.getElementById("drawer"); if (d) d.scrollTop = 0; } return; }
+      show(true);
       if (changed && user && document.body.classList.contains("tabs-on")) { const side = document.querySelector(".map-side"); if (side && side.getBoundingClientRect().top < 0) side.scrollIntoView({ block: "start" }); }
     };
-    document.querySelectorAll("[data-tab-btn]").forEach((b) => b.addEventListener("click", () => set(b.dataset.tabBtn, true)));
-    set(cur);
+    document.querySelectorAll("[data-tab-btn]").forEach((b) => b.addEventListener("click", () => {
+      if (drawers && open && cur === b.dataset.tabBtn) { show(false); return; } // tap the open one again: closed
+      set(b.dataset.tabBtn, true);
+    }));
+    const x = document.getElementById("drawer-close"); if (x) x.addEventListener("click", () => show(false));
+    const stage = document.getElementById("stage");
+    if (stage && drawers) stage.addEventListener("pointerdown", () => { if (open) show(false); }, true); // a tap on the map closes it
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && open && !(using || casting)) show(false); });
+    set(cur, false); show(false);
     return {
-      set,
+      set, close: () => show(false), get open() { return open; },
       update() {
         const c = S && S.character, mine = !!(c && c.my_turn) || !!acting();
-        if (mine && wasMyTurn === false) set("turn");
-        if ((using && !using.result) || (casting && !casting.result)) { if (cur !== "turn") set("turn"); }
-        wasMyTurn = mine;
+        const picking = !!((using && !using.result) || (casting && !casting.result));
+        if (drawers) {
+          // a pick on the map: get out of the way; your turn with no map to show the bar on: open Turn
+          if (picking && !wasPicking) show(false);
+          if (mine && wasMyTurn === false && !S.map) set("turn");
+          // something that needs you now opens its panel (once each time it appears)
+          const urgent = document.querySelector("#turns .react-box") ? "turn:react" : document.querySelector("#me .parry-box") ? "me:parry"
+            : document.querySelector("#turns .room-fight") ? "turn:room" : "";
+          if (urgent && urgent !== lastUrgent) set(urgent.split(":")[0]);
+          lastUrgent = urgent;
+        } else {
+          if (mine && wasMyTurn === false) set("turn");
+          if (picking) { if (cur !== "turn") set("turn"); }
+        }
+        wasMyTurn = mine; wasPicking = picking;
         const dot = document.querySelector("[data-tab-btn=turn] .tab-dot"); if (dot) dot.hidden = !mine;
         const unread = ((S && S.handouts) || []).filter((x) => !x.read).length, cnt = document.querySelector("[data-tab-btn=notes] .tab-count");
         if (cnt) { cnt.hidden = !unread; cnt.textContent = unread ? String(unread) : ""; }
+        hud(c);
       },
     };
   })();
+
+  /* Over the map's top-left: who you are, HP, AC, conditions (tap: your sheet); next to it whose
+     turn it is (tap: the Turn panel with the order). Only with the drawers. */
+  function hud(c) {
+    const me_ = document.getElementById("hud-me"), turn = document.getElementById("hud-turn");
+    if (!me_ || !turn) return;
+    me_.hidden = !(drawers && c);
+    if (drawers && c) {
+      const pct = c.max_hp ? Math.max(0, Math.min(100, Math.round(c.current_hp / c.max_hp * 100))) : 0;
+      me_.replaceChildren(h("b", { class: "hud-name" }, c.name),
+        h("span", { class: "hud-hp" }, h("span", { class: "hpbar", "data-level": c.current_hp <= 0 ? "dead" : pct <= 25 ? "low" : pct <= 50 ? "mid" : "high" },
+          h("span", { class: "hpbar-fill", style: "width:" + pct + "%" })),
+          h("span", { class: "num" }, c.current_hp + "/" + c.max_hp + (c.temp_hp ? " +" + c.temp_hp : ""))),
+        h("span", { class: "hud-ac" }, icon("shield", "sm"), String(c.ac)),
+        (c.conditions || []).length ? h("span", { class: "hud-conds", title: c.conditions.join(", ") }, c.conditions.length === 1 ? c.conditions[0] : c.conditions.length + " effects") : null);
+      me_.onclick = () => tabs.set("me", true);
+    }
+    const e = S && S.encounter;
+    turn.hidden = !(drawers && e && e.current);
+    if (drawers && e && e.current) {
+      const mine = !!(c && c.my_turn) || !!acting();
+      turn.classList.toggle("is-mine", mine);
+      turn.replaceChildren(h("span", { class: "faint" }, "Round " + e.round), h("b", null, mine ? (acting() ? acting().name + "'s turn" : "Your turn!") : e.current + "'s turn"));
+      turn.onclick = () => tabs.set("turn", true);
+    }
+  }
 
   /* The bar over the map (2026-12): on your turn your moves sit on the map itself, so nobody has
      to scroll down to them. Tap one, then tap who on the map; the bar shows that step and Cancel. */
@@ -886,7 +943,7 @@
           if (!(tabsShowing() && c.in_fight)) return list;
           const n = (c.attacks || []).length + (c.spells || []).length;
           return [h("details", { class: "fight-fold", open: fightFold, ontoggle: (ev) => { fightFold = ev.target.open; } },
-            h("summary", { class: "lbl" }, "Attacks & spells (" + n + ")", h("span", { class: "faint" }, " · use them from the Turn tab")), list)];
+            h("summary", { class: "lbl" }, "Attacks & spells (" + n + ")", h("span", { class: "faint" }, " · use them from the bar on the map")), list)];
         })(),
         !c.in_fight && c.techniques ? L.techniques(c.techniques, { key: "phone-sheet", run: (body) => me("technique", body) }) : null,
         h("details", { class: "roll-fold", open: rollsOpen, ontoggle: (e) => { rollsOpen = e.target.open; } },

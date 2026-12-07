@@ -46,7 +46,7 @@ with sync_playwright() as p:
     pg.screenshot(path=f"{SHOTS_DIR}/pl_phone_turn_top.png")
     pg.screenshot(path=f"{SHOTS_DIR}/pl_phone_turn_full.png", full_page=True)
     # tap the first attack to see the "pick who" step
-    btn = pg.locator("#turns .your-moves .fight-act").first
+    btn = pg.locator("#hotbar .hb-move:not([disabled])").first  # (map + drawers: the moves are in the bar over the map)
     if btn.count():
         btn.tap(); pg.wait_for_timeout(1200); pg.screenshot(path=f"{SHOTS_DIR}/pl_phone_attack_pick.png", full_page=True)
     for t in ("me", "bag"):

@@ -1874,3 +1874,76 @@ body.hotbar-on .roam-pad { display: none; }
 .test-room-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 16px; padding: 10px 14px;
   border: 1px solid rgba(243, 213, 138, .45); border-radius: 10px; background: rgba(243, 213, 138, .09); }
 .test-room-bar .btn:first-of-type { margin-left: auto; }
+
+/* ---- Player screen: map + drawers (2026-12-07) ------------------------------------------------
+   The map fills the screen under the top bar. Moves: the bar at the bottom of the map. Down the
+   right edge: Turn, Me, Bag, Notes, Party; each slides its panel over the map, one at a time.
+   Top-left: who you are (HP, AC); top-middle: whose turn. No long column to scroll. */
+.drawer-head, .hud-me, .hud-turn { display: none; }
+body.drawers { height: 100vh; height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
+body.drawers .topbar { position: static; flex: 0 0 auto; }
+body.drawers .main { flex: 1 1 auto; min-height: 0; width: 100%; margin: 0; padding: 0; max-width: none; position: relative; }
+body.drawers .play-grid { display: block; position: relative; height: 100%; overflow: hidden; }
+html:has(body.drawers) { overflow: hidden; }
+body.drawers .play-map { position: absolute; inset: 0; padding: 0; box-shadow: none; background: none; z-index: auto; }
+body.drawers .play-grid .map-stage, body.drawers[data-map-size] .play-grid .map-stage { height: 100%; min-height: 0; border: 0; border-radius: 0; }
+body.drawers .map-size-btn { display: none; }
+/* the icon rail */
+body.drawers .play-tabs { display: flex; flex-direction: column; gap: 6px; position: absolute; top: 8px; right: 8px; z-index: 46; width: 58px;
+  padding: 0; margin: 0; border: 0; background: none; box-shadow: none; }
+body.drawers .play-tabs button { width: 58px; min-height: 54px; padding: 5px 2px; border: 1px solid var(--line-strong); border-radius: 12px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent); color: var(--text-2); font: 600 .72rem var(--sans); box-shadow: 0 2px 8px rgba(0, 0, 0, .35); }
+body.drawers .play-tabs button.is-on { color: var(--text); border-color: var(--accent); background: var(--accent-soft); }
+body.drawers .play-tabs .tab-dot { top: 5px; right: 7px; }
+body.drawers .play-tabs .tab-count { top: -4px; right: -4px; }
+/* the drawer */
+body.drawers .map-side { position: absolute; top: 0; bottom: 0; right: 74px; z-index: 45; width: min(440px, calc(100% - 82px)); max-height: none;
+  overflow-y: auto; overscroll-behavior: contain; padding: 0 12px 16px; gap: 10px; background: var(--bg); border-left: 1px solid var(--line-strong);
+  border-right: 1px solid var(--line-strong); box-shadow: -10px 0 28px rgba(0, 0, 0, .45);
+  transform: translateX(calc(100% + 90px)); visibility: hidden; transition: transform .22s ease, visibility 0s linear .22s; }
+body.drawers.drawer-open .map-side { transform: none; visibility: visible; transition: transform .22s ease; }
+@media (prefers-reduced-motion: reduce) { body.drawers .map-side, body.drawers.drawer-open .map-side { transition: none; } }
+body.drawers .drawer-head { display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 2; margin: 0 -12px;
+  padding: 10px 12px; background: var(--bg); border-bottom: 1px solid var(--line); font-size: 1.05rem; }
+body.drawers .map-side > [data-tab] { display: none; }
+body.drawers[data-tab="turn"] .map-side > [data-tab="turn"],
+body.drawers[data-tab="me"] .map-side > [data-tab="me"],
+body.drawers[data-tab="bag"] .map-side > [data-tab="bag"],
+body.drawers[data-tab="notes"] .map-side > [data-tab="notes"],
+body.drawers[data-tab="party"] .map-side > [data-tab="party"] { display: block; }
+body.drawers .map-side > #nearby[hidden] { display: none; }
+body.drawers .map-side .panel { padding: 12px 14px; }
+/* over the map: you, and whose turn */
+body.drawers .hud-me:not([hidden]) { display: grid; grid-template-columns: auto auto; align-items: center; gap: 3px 10px; position: absolute; top: 8px; left: 8px; z-index: 7;
+  max-width: min(260px, calc(100% - 90px)); padding: 7px 11px; border: 1px solid var(--line-strong); border-radius: 12px; text-align: left; cursor: pointer;
+  background: color-mix(in srgb, var(--surface) 92%, transparent); color: var(--text); font: 500 .85rem var(--sans); box-shadow: 0 2px 8px rgba(0, 0, 0, .35); }
+body.drawers .hud-me .hud-name { grid-column: 1 / -1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .95rem; }
+body.drawers .hud-me .hud-hp { display: flex; align-items: center; gap: 6px; }
+body.drawers .hud-me .hud-hp .hpbar { width: 70px; }
+body.drawers .hud-me .hud-ac { display: inline-flex; align-items: center; gap: 3px; font-weight: 700; }
+body.drawers .hud-me .hud-conds { grid-column: 1 / -1; color: var(--accent); font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.drawers .hud-turn:not([hidden]) { display: flex; flex-direction: column; align-items: center; position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 7;
+  padding: 5px 14px; border: 1px solid var(--line-strong); border-radius: 12px; cursor: pointer; color: var(--text); font: 500 .85rem var(--sans); line-height: 1.2;
+  background: color-mix(in srgb, var(--surface) 92%, transparent); box-shadow: 0 2px 8px rgba(0, 0, 0, .35); max-width: 40%; }
+body.drawers .hud-turn b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+body.drawers .hud-turn.is-mine { border-color: var(--accent); background: var(--accent-soft); }
+/* the map's own buttons move out of the way: tools under your card, zoom left of the rail, the bar and walking pad clear of it */
+body.drawers .map-tools { top: 82px; left: 8px; max-width: calc(100% - 90px); }
+body.drawers .map-zoom { right: 74px; bottom: auto; top: 8px; flex-direction: row; }
+body.drawers .hotbar { right: 74px; }
+body.drawers .roam-pad { right: 74px; }
+body.drawers .boss-bar { position: absolute; top: 62px; left: 50%; transform: translateX(-50%); width: min(520px, calc(100% - 180px)); z-index: 8; margin: 0; }
+@media (max-width: 640px) {
+  body.drawers .hud-turn:not([hidden]) { top: 82px; left: 8px; transform: none; align-items: flex-start; max-width: calc(100% - 90px); }
+  body.drawers .map-tools { top: 132px; }
+  body.drawers .map-zoom { top: auto; bottom: 8px; right: 74px; flex-direction: column; }
+  body.drawers.hotbar-on .map-zoom { display: none; }
+  body.drawers .boss-bar { top: 180px; width: calc(100% - 90px); left: 8px; transform: none; }
+}
+@media (max-height: 520px) { /* phones held sideways: a slimmer rail */
+  body.drawers .play-tabs { gap: 4px; width: 50px; }
+  body.drawers .play-tabs button { width: 50px; min-height: 42px; }
+  body.drawers .play-tabs button span { display: none; }
+  body.drawers .map-side, body.drawers .hotbar, body.drawers .roam-pad { right: 64px; }
+  body.drawers .map-zoom { right: 64px; }
+}
