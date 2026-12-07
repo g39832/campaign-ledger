@@ -163,7 +163,8 @@
   let rollsOpen = !window.matchMedia("(max-width: 1100px)").matches; // saving throws and skills: folded on phones
   let diceOpen = false; // the dice colors picker, folded away until they open it
   let orderOpen = null, fightFold = false, lastTurnKey = "", mateOpen = false; // phone tabs: the turn order (folded on your turn) and "Attacks & spells" on Me (folded in a fight)
-  const tabsShowing = () => document.body.classList.contains("tabs-on") && window.matchMedia("(max-width: 1100px)").matches;
+  const TABS_MQ = "(max-width: 1100px), (pointer: coarse) and (max-width: 1400px)"; // phones and tablets, iPads on their side too
+  const tabsShowing = () => document.body.classList.contains("tabs-on") && window.matchMedia(TABS_MQ).matches;
   if (window.Dice) Dice.overlayHost = $("#stage");
 
   const roll = (check, e, crit) => Dice.roll({ check: Object.assign({ character_id: S.character.id }, check), crit: !!crit }, e, { wait: true });
@@ -589,10 +590,12 @@
   }
   /* On their turn: every move they can use right now, as cards like the DM's map panel. Tap one,
      then tap who on the map (or in the list that opens right here). */
+  let hotMoves = []; // this turn's moves, also shown in the bar over the map
   function yourMoves(c) {
     const out = [], noActs = !!(c.actions && !c.actions.left);
-    const card = (ic, name, info, run, opts) => h("button", { type: "button", class: "fight-act" + (opts && opts.heal ? " is-heal" : ""),
-      disabled: noActs && !(opts && opts.free), title: info || null, onclick: run }, icon(ic, "sm"), h("b", null, name), info ? h("span", { class: "faint" }, info) : null);
+    hotMoves = [];
+    const card = (ic, name, info, run, opts) => (hotMoves.push({ ic, name, info, run, free: !!(opts && opts.free), heal: !!(opts && opts.heal), off: noActs && !(opts && opts.free) }), h("button", { type: "button", class: "fight-act" + (opts && opts.heal ? " is-heal" : ""),
+      disabled: noActs && !(opts && opts.free), title: info || null, onclick: run }, icon(ic, "sm"), h("b", null, name), info ? h("span", { class: "faint" }, info) : null));
     (c.attacks || []).forEach((a) => {
       if (a.recharging) return;
       if (a.extra_moves || a.stance > 1 || a.stance_hit) out.push(card("zap", a.name || "Action Surge", [a.extra_moves ? "+" + a.extra_moves + " moves" : "", a.stance > 1 ? "damage ×" + a.stance : "", (a.stance_hit ? (a.stance_hit > 0 ? "+" : "") + a.stance_hit + " to hit" : "")].filter(Boolean).join(" · ") + " this turn",
@@ -679,6 +682,49 @@
     };
   })();
 
+  /* The bar over the map (2026-12): on your turn your moves sit on the map itself, so nobody has
+     to scroll down to them. Tap one, then tap who on the map; the bar shows that step and Cancel. */
+  function hotbar(ch, mine) {
+    const bar = $("#hotbar");
+    if (!bar) return;
+    const picking = (using && !using.result) || (casting && !casting.result);
+    // Yamato's techniques: a cone is aimed straight from the bar; the rest open their own row (it picks targets)
+    const techs = (mine && ch && ch.in_fight && ch.techniques && ch.techniques.moves) || [];
+    const techMoves = techs.map((m) => ({ ic: m.area ? "swords" : m.key === "clone_calling" || m.key === "mirage" ? "wand-sparkles" : "zap", name: m.name, info: m.info,
+      off: !m.ready || (m.action && !!(ch.actions && !ch.actions.left)), free: m.action === false,
+      run: () => {
+        if (m.area && S.map) { startAimUse({ index: m.index, name: m.name }, m.area, "technique"); return; }
+        tabs.set("turn", true);
+        const row = document.querySelector('#turns .tech-row[data-key="' + m.key + '"]');
+        const b = row && row.querySelector("button[data-open], button[data-go]");
+        if (b) b.click();
+        const again = document.querySelector('#turns .tech-row[data-key="' + m.key + '"]');
+        if (again) again.scrollIntoView({ block: "center", behavior: "smooth" });
+      } }));
+    const on = !!(S.map && mine && (hotMoves.length || techMoves.length || picking));
+    bar.hidden = !on; document.body.classList.toggle("hotbar-on", on);
+    if (!on) { bar.replaceChildren(); return; }
+    if (picking) {
+      const k = using || casting, name = using ? using.name : casting.spell.name;
+      const ask = using ? (using.aim ? "drag on the map to point it" : using.help ? "tap who it's for" : using.single ? "tap the enemy on the map" : "tap each enemy on the map")
+        : casting.spell.summon ? "tap the square where it appears" : "tap who gets it";
+      const n = using ? (using.chosen ? using.chosen.size : 0) : (casting.chosen ? casting.chosen.size : 0);
+      bar.replaceChildren(h("span", { class: "hb-ask" }, h("b", null, name), ": " + ask),
+        using && !using.single && !using.aim && !using.help ? h("button", { type: "button", class: "btn btn-sm btn-primary", disabled: k.busy || !n, onclick: useNow }, k.busy ? "Rolling…" : "Use on " + n) : null,
+        using && using.aim && !using.ground ? h("button", { type: "button", class: "btn btn-sm btn-primary", disabled: k.busy || !(using.chosen && using.chosen.size),
+          onclick: () => { stopAimUse(); using.aim = false; useNow(); } }, k.busy ? "Rolling…" : "Use on " + n) : null,
+        casting ? h("button", { type: "button", class: "btn btn-sm btn-primary", disabled: k.busy || (casting.spell.summon ? !casting.at : !n), onclick: castNow }, k.busy ? "Casting…" : "Cast") : null,
+        h("button", { type: "button", class: "btn btn-sm", disabled: k.busy, onclick: () => { if (using && using.aim) stopAimUse(); if (casting) placeDone(); using = null; casting = null; render(); } }, "Cancel"));
+      return;
+    }
+    const acts = ch && ch.actions;
+    bar.replaceChildren(
+      acts ? h("span", { class: "hb-acts" + (acts.left ? "" : " is-out"), title: "Actions left this turn" }, String(acts.left), h("small", null, acts.left === 1 ? "action" : "actions")) : null,
+      ...hotMoves.concat(techMoves).map((m) => h("button", { type: "button", class: "hb-move" + (m.heal ? " is-heal" : "") + (m.free ? " is-free" : ""), disabled: m.off, title: m.info || m.name, onclick: m.run },
+        icon(m.ic, "sm"), h("span", null, m.name))),
+      endTurnBtn());
+  }
+
   function render() {
     if (L.pressing()) { L.whenUp(render); return; } // not while a button is being pressed
     const a = document.activeElement, keep = a && a.dataset && a.dataset.keep;
@@ -738,6 +784,8 @@
         h("details", { class: "order-fold", open: foldOrder, ontoggle: (ev) => { if (ev.target.open !== foldOrder) orderOpen = ev.target.open; } },
           h("summary", { class: "lbl" }, "Round " + e.round + " · turn order"), orderList)]
       : [h("h3", { class: "rule-head" }, e ? "Round " + e.round : "Turn order"), orderList, whoseTurn, ...myTurnBits]));
+    if (!mineNow) hotMoves = [];
+    hotbar(ch, mineNow);
     $("#turns").querySelectorAll("details.mate-fold").forEach((d) => { d.open = mateOpen; d.addEventListener("toggle", () => { mateOpen = d.open; }); });
 
     const c = S.character;

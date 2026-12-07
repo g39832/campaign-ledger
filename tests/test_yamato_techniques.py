@@ -201,15 +201,17 @@ def test_phone_uses_techniques_on_his_turn_only(api, battlemap, monkeypatch):
     assert "your turn" in err["error"]
 
 
-def test_phantom_blade_is_a_cone_he_aims_and_reaches_15_ft(api, battlemap, monkeypatch):
-    """2026-12-06: Phantom Blade is a 15 ft cone again (the phone points it on the map, every enemy in it is hit)."""
+def test_phantom_blade_is_a_cone_he_aims_and_reaches_20_ft(api, battlemap, monkeypatch):
+    """2026-12-06: Phantom Blade is a cone again (the phone points it on the map, every enemy in it is hit).
+    2026-12-07: 20 ft (was 15)."""
     eid, by, _ = fight(api, battlemap, monkeypatch, clones=0)
     me = next(c for c in api.get(f"/api/encounters/{eid}")["combatants"] if c["id"] == by["Aria"]["id"])
     pb = next(m for m in me["techniques"]["moves"] if m["key"] == "phantom_blade")
-    assert pb["area"] == {"kind": "cone", "size": Y.PHANTOM_CONE} and "cone" in pb["info"]
+    assert Y.PHANTOM_CONE == 20
+    assert pb["area"] == {"kind": "cone", "size": 20} and "20 ft cone" in pb["info"]
     b1 = tok(api.get(f"/api/maps/{battlemap['mid']}"), "Bandit 1")
     aria = tok(api.get(f"/api/maps/{battlemap['mid']}"), "Aria")
-    api.post(f"/api/tokens/{b1['id']}/move", {"x": aria["x"] + 3, "y": aria["y"], "free": True})  # 15 ft away: in the cone
+    api.post(f"/api/tokens/{b1['id']}/move", {"x": aria["x"] + 4, "y": aria["y"], "free": True})  # 20 ft away: in the cone (out of it before 2026-12-07)
     st = tech(api, eid, by, "phantom_blade", targets=[by["Bandit 1"]["id"]])
     assert "Phantom Blade" in st["technique"]["summary"]
     from pathlib import Path

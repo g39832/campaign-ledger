@@ -64,7 +64,7 @@ call("POST", f"/api/combatants/{boss['id']}/hp", {"op": "damage", "amount": 160}
 call("POST", f"/api/encounters/{eid}/set-turn", {"combatant_id": by["Yamato"]["id"]})
 toks = {t["display"]: t for t in call("GET", f"/api/maps/{mp['id']}")["tokens"]}
 call("POST", f"/api/tokens/{toks['Yamato']['id']}/move", {"x": 4, "y": 4, "free": True})
-call("POST", f"/api/tokens/{toks[foes[0]['name']]['id']}/move", {"x": 6, "y": 4, "free": True})
+call("POST", f"/api/tokens/{toks[foes[0]['name']]['id']}/move", {"x": 8, "y": 4, "free": True})  # 20 ft: in the cone only since 2026-12-07 (it was 15 ft)
 call("POST", f"/api/tokens/{toks[foes[1]['name']]['id']}/move", {"x": 12, "y": 8, "free": True})
 call("POST", f"/api/tokens/{toks[boss['name']]['id']}/move", {"x": 10, "y": 1, "free": True})
 
@@ -101,12 +101,15 @@ with sync_playwright() as p:
     ph.click("button[type=submit]"); ph.wait_for_url(re.compile("/play")); ph.wait_for_timeout(2500)
     aim = ph.locator('[data-tech="phone"] [data-aim="phantom_blade"]')
     check(aim.count() == 1, "Phantom Blade says Aim it")
-    aim.click(); ph.wait_for_timeout(800)
+    hb = ph.locator("#hotbar .hb-move", has_text="Phantom Blade")
+    check(ph.locator("#hotbar").is_visible() and hb.count() == 1, "Phantom Blade is on the bar over the map")
+    hb.first.click(); ph.wait_for_timeout(800)  # aimed from the bar (the Aim it button does the same)
+    check("drag on the map to point it" in ph.locator("#hotbar").inner_text(), "the bar says drag on the map to point it")
     ub = ph.locator("#use-box")
     check(ub.count() == 1 and "Every enemy in it is hit" in ub.inner_text(), "the cone is up and says every enemy in it is hit")
-    check(foes[0]["name"] in ub.inner_text() and foes[1]["name"] not in ub.inner_text(), "the near trooper is in the cone, the far one isn't")
+    check(foes[0]["name"] in ub.inner_text() and foes[1]["name"] not in ub.inner_text(), "the trooper 20 ft away is in the cone, the far one isn't")
     ph.screenshot(path=f"{SHOTS}/phantom_cone_1_aim_{engine.NAME}.png", full_page=True)
-    ph.locator("#use-box button.btn-primary").click(); ph.wait_for_timeout(2500)
+    ph.locator("#hotbar .btn-primary", has_text="Use on").click(); ph.wait_for_timeout(2500)  # Use from the bar
     log = " ".join(x["message"] for x in call("GET", f"/api/encounters/{eid}")["log"])
     check("Phantom Blade" in log, "Phantom Blade from the cone hits the log")
     check("recharging" in ph.locator('[data-tech="phone"] [data-key="phantom_blade"]').inner_text(), "then it's recharging")

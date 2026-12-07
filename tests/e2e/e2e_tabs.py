@@ -122,6 +122,17 @@ with sync_playwright() as p:
         check(True, "(no fight on the live map: turn jump not checked)")
     ph.screenshot(path=f"{SHOTS}/tabs_phone_{engine.NAME}.png")
 
+    # an iPad on its side (1180 x 820, touch): the tabs too, beside the map
+    ph.set_viewport_size({"width": 1180, "height": 820}); ph.wait_for_timeout(800)
+    check(shown(ph, "#play-tabs"), "iPad on its side: the tab bar shows")
+    tap(ph, "[data-tab-btn=bag]")
+    check(shown(ph, "#bag") and not shown(ph, "#me") and not shown(ph, "#turns"), "iPad on its side: one panel at a time")
+    bar, stage = ph.locator("#play-tabs").bounding_box(), ph.locator("#stage").bounding_box()
+    check(bar and stage and bar["x"] > stage["x"] + stage["width"] - 2, "iPad on its side: tabs sit beside the map")
+    ph.screenshot(path=f"{SHOTS}/tabs_ipad_landscape_{engine.NAME}.png")
+    tap(ph, "[data-tab-btn=turn]")
+    ph.set_viewport_size({"width": 390, "height": 844}); ph.wait_for_timeout(500)
+
     # a laptop: no tabs, every panel
     lctx, lap = join(b, "Moni Easter", {"width": 1400, "height": 900}, False)
     print(f"== [{engine.NAME}] Moni on a laptop")

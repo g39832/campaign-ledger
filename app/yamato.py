@@ -13,7 +13,7 @@ control and combos. Seven moves, each a spell row on his sheet with `technique: 
 His weapon is his "Slash" attack row (+2 to hit, 2d8+4): every "weapon damage" below is that.
 His technique save DC is 8 + proficiency + Dexterity.
 
-- Phantom Blade (2026-12-06, Grayson: a cone again that he can move): a 15 ft cone out of Yamato that he
+- Phantom Blade (2026-12-06, Grayson: a cone again that he can move; 20 ft since 2026-12-07): a 20 ft cone out of Yamato that he
   points on the map (drag to turn it); every enemy in it is hit-checked with ONE attack roll against each
   one's AC, one damage roll (like the old Wide Slash). Each one hit is
   knocked back 10 ft or Slowed (half speed until the end of its next turn). The DM picks per enemy;
@@ -58,11 +58,11 @@ STORM_DR = 3            # damage he doesn't take per hit until his next turn aft
 SHEATHED = "Storm Wave: blade sheathed"
 MIRAGE = "Mirage"
 
-PHANTOM_CONE = 15  # Phantom Blade's cone, in feet
+PHANTOM_CONE = 20  # Phantom Blade's cone, in feet (15 until 2026-12-07: Grayson asked for +5 ft)
 
 TECHNIQUES = {
     "phantom_blade": {"name": "Phantom Blade", "cooldown": 2, "clones": "", "targets": "many", "action": True,
-                      "info": "15 ft cone out of you: point it on the map · hits every enemy in it · knocks back or slows (DM picks; by size)"},
+                      "info": f"{PHANTOM_CONE} ft cone out of you: point it on the map · hits every enemy in it · knocks back or slows (DM picks; by size)"},
     "storm_wave": {"name": "Storm Wave", "cooldown": 5, "clones": "uses up all", "targets": "one", "action": True,
                    "info": "Ultimate · turn 1 sheathe, a later turn release at an enemy within 10 ft · every clone out adds the weapon dice (max 3) · Dex save for half · -3 damage taken per hit until your next turn"},
     "upper_slash": {"name": "Upper Slash", "cooldown": 1, "clones": "", "targets": "one", "action": True,
