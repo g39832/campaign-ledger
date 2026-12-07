@@ -737,8 +737,10 @@
     const ab = s.abilities || {};
     const line = (label, v) => v ? h("div", null, h("b", null, label + " "), v) : null;
     const hasAbil = Object.keys(ab).length;
+    // folded by default (2026-12 revamp): the long stat text opens with a tap; the editor stays out
     return h("div", { class: "detail-sec statblock" },
-      h("h3", { class: "rule-head" }, "Stat block", c.creature_id ? h("span", { class: "count" }, "copied when added") : null),
+      h("details", { class: "sb-fold", "data-key": "statblock-text" },
+      h("summary", { class: "rule-head" }, "Stat block", h("span", { class: "count" }, [s.creature_type, s.cr ? "CR " + s.cr : ""].filter(Boolean).join(" · ") || (c.creature_id ? "copied when added" : "tap to read"))),
       h("div", { class: "faint", style: "font-style:italic" }, [s.creature_type, s.cr ? "CR " + s.cr : ""].filter(Boolean).join(" · ") || "Quick-added enemy"),
       line("Speed", s.speed),
       hasAbil ? [h("hr", { class: "sb-rule" }), h("div", { class: "sb-abil" }, ["str", "dex", "con", "int", "wis", "cha"].map((a) =>
@@ -747,7 +749,7 @@
       line("Condition immunities", s.condition_immunities), line("Senses", s.senses), line("Languages", s.languages),
       s.traits ? h("div", { style: "margin-top:8px" }, h("div", { class: "lbl" }, "Traits"), h("div", { class: "pre" }, s.traits)) : null,
       s.attacks ? h("div", { style: "margin-top:8px" }, h("div", { class: "lbl" }, "Actions"), h("div", { class: "pre" }, s.attacks)) : null,
-      s.spells ? h("div", { style: "margin-top:8px" }, h("div", { class: "lbl" }, "Spells"), h("div", { class: "pre" }, s.spells)) : null,
+      s.spells ? h("div", { style: "margin-top:8px" }, h("div", { class: "lbl" }, "Spells"), h("div", { class: "pre" }, s.spells)) : null),
       L.monsterEditor(c, (d) => apply(d)),
       s.notes ? h("div", { style: "margin-top:8px" }, h("div", { class: "lbl" }, "Creature notes"), h("div", { class: "pre note-box" }, s.notes)) : null);
   }

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}{{ campaign.name if campaign else "Campaign Ledger" }}{% endblock %} · Campaign Ledger</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 29 9.5v13L16 30 3 22.5v-13z' fill='%23c8553d'/%3E%3Cpath d='M16 8 23 20H9z' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=175">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=178">
 {% block head %}{% endblock %}
 </head>
 <body class="page-{{ section }}" data-role="dm"{% if campaign %} data-campaign="{{ campaign.id }}"{% endif %}>
@@ -44,15 +44,18 @@
     </div>
   </div>
   <nav class="mainnav" aria-label="Main">
+    {# the everyday pages up front; the rest under More (2026-12 revamp: ten links was too many) #}
     {% set nav = [
       ("dashboard", "pages.dashboard", "Dashboard", "house"),
       ("characters", "pages.characters", "Characters", "users"),
       ("combat", "pages.combat_list", "Combat", "swords"),
       ("map", "pages.maps", "Battle map", "map"),
-      ("morality", "pages.morality_overview", "Morality", "scale"),
       ("journal", "pages.journal", "Journal", "scroll-text"),
-      ("creatures", "pages.creatures", "Creatures", "paw-print"),
       ("table", "pages.table", "Players", "link"),
+    ] %}
+    {% set more = [
+      ("creatures", "pages.creatures", "Creatures", "paw-print"),
+      ("morality", "pages.morality_overview", "Morality", "scale"),
       ("campaigns", "pages.campaigns", "Campaigns", "book-open"),
       ("settings", "pages.settings", "Settings & Backups", "settings"),
     ] %}
@@ -62,6 +65,15 @@
       {% if fight and fight.map_id and key == "map" %}{% set href = "/map/" ~ fight.map_id %}{% endif %}
       <a href="{{ href }}" class="{% if section == key %}is-active{% endif %}"{% if section == key %} aria-current="page"{% endif %}>{{ icon(ic, "sm") }}<span>{{ label }}</span></a>
     {% endfor %}
+    {% set in_more = more | selectattr(0, "equalto", section) | list %}
+    <details class="nav-more" data-menu>
+      <summary class="{% if in_more %}is-active{% endif %}">{{ icon(in_more[0][3] if in_more else "ellipsis", "sm") }}<span>{{ in_more[0][2].split(" & ")[0] if in_more else "More" }}</span>{{ icon("chevron-down", "sm") }}</summary>
+      <div class="menu">
+        {% for key, endpoint, label, ic in more %}
+          <a class="menu-item{% if section == key %} is-current{% endif %}" href="{{ url_for(endpoint) }}"{% if section == key %} aria-current="page"{% endif %}><span>{{ icon(ic, "sm") }} {{ label }}</span></a>
+        {% endfor %}
+      </div>
+    </details>
   </nav>
 </header>
 
@@ -73,9 +85,9 @@
 <div id="conflicts" class="conflicts" aria-live="assertive"></div>
 {% set role = "dm" %}{% include "_dice_dock.html" %}
 
-<script src="{{ url_for('static', filename='js/core.js') }}?v=175"></script>
-<script src="{{ url_for('static', filename='js/effects.js') }}?v=175"></script>
-<script src="{{ url_for('static', filename='js/dice.js') }}?v=175"></script>
+<script src="{{ url_for('static', filename='js/core.js') }}?v=178"></script>
+<script src="{{ url_for('static', filename='js/effects.js') }}?v=178"></script>
+<script src="{{ url_for('static', filename='js/dice.js') }}?v=178"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

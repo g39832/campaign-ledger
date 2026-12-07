@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ campaign_name }} · Campaign Ledger</title>
-<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=175">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=178">
 </head>
-<body class="page-play" data-role="player">
+<body class="page-play{% if phone_tabs %} tabs-on{% endif %}" data-role="player" data-tab="turn">
 {% include "_sprite.svg" %}
 <header class="topbar">
   <div class="topbar-inner">
@@ -74,20 +74,29 @@
       </div>
     </div>
     <aside class="map-side" style="max-height:none">
-      <div class="panel" id="turns"></div>
-      <div class="panel" id="nearby" hidden></div>
-      <div class="panel pc-card" id="me"></div>
-      <div class="panel" id="party"></div>
-      <div class="panel"><button type="button" class="btn btn-sm btn-quiet" id="leave">Leave this game</button></div>
+      <nav class="play-tabs" id="play-tabs" role="tablist" aria-label="Your screen">
+        <button type="button" role="tab" data-tab-btn="turn">{{ icon("swords", "sm") }}<span>Turn</span><i class="tab-dot" hidden></i></button>
+        <button type="button" role="tab" data-tab-btn="me">{{ icon("user", "sm") }}<span>Me</span></button>
+        <button type="button" role="tab" data-tab-btn="bag">{{ icon("backpack", "sm") }}<span>Bag</span></button>
+        <button type="button" role="tab" data-tab-btn="notes">{{ icon("scroll-text", "sm") }}<span>Notes</span><i class="tab-count" hidden></i></button>
+        <button type="button" role="tab" data-tab-btn="party">{{ icon("users", "sm") }}<span>Party</span></button>
+      </nav>
+      <div class="panel" id="turns" data-tab="turn"></div>
+      <div class="panel" id="nearby" data-tab="turn" hidden></div>
+      <div class="panel pc-card" id="me" data-tab="me"></div>
+      <div class="panel" id="bag" data-tab="bag"></div>
+      <div class="panel" id="notes" data-tab="notes"></div>
+      <div class="panel" id="party" data-tab="party"></div>
+      <div class="panel" data-tab="party"><button type="button" class="btn btn-sm btn-quiet" id="leave">Leave this game</button></div>
     </aside>
   </div>
 </main>
 <div id="toasts" class="toasts" aria-live="polite"></div>
 {% set role = "player" %}{% include "_dice_dock.html" %}
-<script src="{{ url_for('static', filename='js/core.js') }}?v=175"></script>
-<script src="{{ url_for('static', filename='js/effects.js') }}?v=175"></script>
-<script src="{{ url_for('static', filename='js/dice.js') }}?v=175"></script>
-<script src="{{ url_for('static', filename='js/mapview.js') }}?v=175"></script>
-<script src="{{ url_for('static', filename='js/play.js') }}?v=175"></script>
+<script src="{{ url_for('static', filename='js/core.js') }}?v=178"></script>
+<script src="{{ url_for('static', filename='js/effects.js') }}?v=178"></script>
+<script src="{{ url_for('static', filename='js/dice.js') }}?v=178"></script>
+<script src="{{ url_for('static', filename='js/mapview.js') }}?v=178"></script>
+<script src="{{ url_for('static', filename='js/play.js') }}?v=178"></script>
 </body>
 </html>

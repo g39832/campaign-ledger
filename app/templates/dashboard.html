@@ -105,7 +105,9 @@
       <h2 class="rule-head">Last session</h2>
       {% if last_session %}
         <div style="font-weight:700">{{ last_session.title }}{% if last_session.session_date %} <span class="faint" style="font-weight:400" data-date="{{ last_session.session_date }}">· {{ last_session.session_date }}</span>{% endif %}</div>
-        <div class="excerpt" style="margin-top:4px">{{ last_session.body or "No summary written yet." }}</div>
+        <div class="excerpt is-clamped" id="last-session-body" style="margin-top:4px">{{ last_session.body or "No summary written yet." }}</div>
+        <button type="button" class="link-btn" id="last-session-more" hidden onclick="const b=document.getElementById('last-session-body');const open=b.classList.toggle('is-clamped')===false;this.textContent=open?'Show less':'Show all';">Show all</button>
+        <script>(() => { const b = document.getElementById("last-session-body"), m = document.getElementById("last-session-more"); if (b && m && b.scrollHeight > b.clientHeight + 4) m.hidden = false; })();</script>
         <a href="{{ url_for('pages.journal') }}?entry={{ last_session.id }}" style="font-size:.92rem">Open in journal</a>
       {% else %}
         <p class="faint">No sessions recorded. Use “New session note” after your next game.</p>

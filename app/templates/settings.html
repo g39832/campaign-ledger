@@ -113,6 +113,10 @@
         <div><b>Free roam</b></div><div class="desc">Outside a fight, heroes walk the map one square at a time: an arrow pad on phones and tablets, the arrow keys (or W A S D) on a laptop, or dragging one square. In a fight they move on their turn as far as their speed, as always.</div>
         <div class="ctl"><label class="check"><input type="checkbox" data-set="players.free_roam"> On</label></div>
       </div>
+      <div class="setting">
+        <div><b>Phone tabs</b></div><div class="desc">On phones and tablets the player screen keeps the map on top and splits the rest into tabs (Turn, Me, Bag, Notes, Party). Off = everything on one long page, like before.</div>
+        <div class="ctl"><label class="check"><input type="checkbox" data-set="players.phone_tabs"> On</label></div>
+      </div>
     </section>
 
     <section class="section" id="loot-rules">
@@ -187,5 +191,5 @@
 })();
 </script>
 <script>window.CAMPAIGN_ID = {{ campaign.id if campaign else "null" }};</script>
-<script src="{{ url_for('static', filename='js/settings.js') }}?v=175"></script>
+<script src="{{ url_for('static', filename='js/settings.js') }}?v=178"></script>
 {% endblock %}

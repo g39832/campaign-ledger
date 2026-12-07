@@ -173,7 +173,7 @@
 
   // ---- the tray: animation + drawing ------------------------------------------
   const FLASH_MS = 2200; // how long the total pulses after the dice land
-  const HOLD_MS = 2400; // a landed roll stays on screen this long before the next one in a row starts
+  const HOLD_MS = 1300; // a landed roll stays on screen this long before the next one in a row starts (was 2.4 s: players found the game slow)
   class Tray {
     constructor(canvas) {
       this.canvas = canvas;
@@ -374,7 +374,7 @@
   const reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (reduceMotion && !localStorage.getItem(prefsKey)) prefs.speed = "none";
   const savePrefs = () => { try { localStorage.setItem(prefsKey, JSON.stringify(prefs)); } catch (e) { /* ignore */ } };
-  const DURATION = { fast: 1400, normal: 3000, dramatic: 4200, none: 0 }; // slow enough to follow the dice
+  const DURATION = { fast: 1000, normal: 1800, dramatic: 4200, none: 0 }; // quick, still long enough to follow the dice (normal was 3 s)
 
   const role = document.body.dataset.role || "dm";
   const Dice = {
@@ -516,7 +516,11 @@
        whether the tray is open or not, so with a lot of rolls in a row everyone can follow whose it is. */
     caption(roll, rolling) {
       let el = document.getElementById("roll-who");
-      if (!el) { el = h("div", { id: "roll-who", class: "roll-who", role: "status", "aria-live": "polite" }); document.body.append(el); }
+      if (!el) {
+        el = h("div", { id: "roll-who", class: "roll-who", role: "status", "aria-live": "polite", title: "Tap to skip to the result" });
+        el.addEventListener("click", () => { if (this.playing) this.skip(); }); // tap the title: jump to the result (doesn't reroll)
+        document.body.append(el);
+      }
       const who = roll.subject || roll.roller_name || "Someone", what = roll.label || roll.expression || "";
       el.className = "roll-who is-on" + (rolling ? " is-rolling" : " is-done") + (roll.kind === "heal" ? " is-heal" : roll.kind === "damage" ? " is-dmg" : "");
       el.replaceChildren(icon("dice-5", "sm"), h("span", { class: "rw-text" }, h("b", null, who), rolling ? " is rolling" : " rolled ",

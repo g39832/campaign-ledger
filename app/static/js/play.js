@@ -162,6 +162,8 @@
   });
   let rollsOpen = !window.matchMedia("(max-width: 1100px)").matches; // saving throws and skills: folded on phones
   let diceOpen = false; // the dice colors picker, folded away until they open it
+  let orderOpen = null, fightFold = false, lastTurnKey = ""; // phone tabs: the turn order (folded on your turn) and "Attacks & spells" on Me (folded in a fight)
+  const tabsShowing = () => document.body.classList.contains("tabs-on") && window.matchMedia("(max-width: 1100px)").matches;
   if (window.Dice) Dice.overlayHost = $("#stage");
 
   const roll = (check, e, crit) => Dice.roll({ check: Object.assign({ character_id: S.character.id }, check), crit: !!crit }, e, { wait: true });
@@ -584,7 +586,7 @@
   function yourMoves(c) {
     const out = [], noActs = !!(c.actions && !c.actions.left);
     const card = (ic, name, info, run, opts) => h("button", { type: "button", class: "fight-act" + (opts && opts.heal ? " is-heal" : ""),
-      disabled: noActs && !(opts && opts.free), onclick: run }, icon(ic, "sm"), h("b", null, name), info ? h("span", { class: "faint" }, info) : null);
+      disabled: noActs && !(opts && opts.free), title: info || null, onclick: run }, icon(ic, "sm"), h("b", null, name), info ? h("span", { class: "faint" }, info) : null);
     (c.attacks || []).forEach((a) => {
       if (a.recharging) return;
       if (a.extra_moves || a.stance > 1 || a.stance_hit) out.push(card("zap", a.name || "Action Surge", [a.extra_moves ? "+" + a.extra_moves + " moves" : "", a.stance > 1 ? "damage ×" + a.stance : "", (a.stance_hit ? (a.stance_hit > 0 ? "+" : "") + a.stance_hit + " to hit" : "")].filter(Boolean).join(" · ") + " this turn",
@@ -641,6 +643,36 @@
     if (mine) { view.selectedId = mine.id; view.draw(); }
   }
 
+  /* Phones and tablets (DM setting "Phone tabs"): the map stays on top and the rest is split into
+     tabs instead of one long page. The screen jumps to Turn when your turn starts, and when a pick
+     on the map needs you. Wide screens show every panel, as before. */
+  const tabs = (() => {
+    const TABS = ["turn", "me", "bag", "notes", "party"];
+    let cur = "turn", wasMyTurn = null;
+    try { const t = sessionStorage.getItem("play-tab"); if (TABS.includes(t)) cur = t; } catch (e) { /* ignore */ }
+    const set = (t, user) => {
+      if (!TABS.includes(t)) return;
+      const changed = t !== cur; cur = t; document.body.dataset.tab = t;
+      document.querySelectorAll("[data-tab-btn]").forEach((b) => { const on = b.dataset.tabBtn === t; b.classList.toggle("is-on", on); b.setAttribute("aria-selected", on ? "true" : "false"); });
+      try { sessionStorage.setItem("play-tab", t); } catch (e) { /* ignore */ }
+      if (changed && user && document.body.classList.contains("tabs-on")) { const side = document.querySelector(".map-side"); if (side && side.getBoundingClientRect().top < 0) side.scrollIntoView({ block: "start" }); }
+    };
+    document.querySelectorAll("[data-tab-btn]").forEach((b) => b.addEventListener("click", () => set(b.dataset.tabBtn, true)));
+    set(cur);
+    return {
+      set,
+      update() {
+        const c = S && S.character, mine = !!(c && c.my_turn) || !!acting();
+        if (mine && wasMyTurn === false) set("turn");
+        if ((using && !using.result) || (casting && !casting.result)) { if (cur !== "turn") set("turn"); }
+        wasMyTurn = mine;
+        const dot = document.querySelector("[data-tab-btn=turn] .tab-dot"); if (dot) dot.hidden = !mine;
+        const unread = ((S && S.handouts) || []).filter((x) => !x.read).length, cnt = document.querySelector("[data-tab-btn=notes] .tab-count");
+        if (cnt) { cnt.hidden = !unread; cnt.textContent = unread ? String(unread) : ""; }
+      },
+    };
+  })();
+
   function render() {
     if (L.pressing()) { L.whenUp(render); return; } // not while a button is being pressed
     const a = document.activeElement, keep = a && a.dataset && a.dataset.keep;
@@ -667,6 +699,27 @@
     const e = S.encounter;
     const ch = S.character;
     const fs = m && m.fight_starting;
+    const mineNow = !!(ch && ch.my_turn), compact = tabsShowing();
+    const turnKey = e ? e.round + ":" + e.current : ""; if (turnKey !== lastTurnKey) { lastTurnKey = turnKey; orderOpen = null; }
+    const orderList = e ? h("ol", { class: "mini-order" }, e.order.map((o) => h("li", { class: (o.is_current ? "is-current" : "") + (o.status === "dead" || o.status === "defeated" ? " is-out" : "") },
+        h("span", { class: "i" }, o.init ?? "—"), h("span", { class: "grow" }, o.name),
+        o.hp != null ? h("span", { class: "faint num" }, o.hp + "/" + o.max_hp) : o.health ? h("span", { class: "tag is-bad", style: "font-size:.72rem" }, o.health) : null,
+        o.status ? h("span", { class: "faint", style: "font-size:.8rem" }, o.status) : null)))
+        : h("p", { class: "faint", style: "margin:0" }, "No fight right now.");
+    const whoseTurn = e && e.current ? h("p", { class: "whose-turn" + (mineNow || acting() ? " is-mine" : "") }, e.order.some((o) => o.is_current && S.character && o.name === S.character.name) ? "It's your turn!"
+        : acting() ? "It's " + acting().name + "'s turn — you control it!" : e.current + "'s turn") : null;
+    const myTurnBits = [
+      mineNow ? L.turnStrip({ actions: ch.actions, move: ch.move, reaction: ch.reaction }, { big: true, title: "You have" }) : null,
+      mineNow && !compact ? h("div", { style: "margin-top:8px" }, endTurnBtn()) : null,
+      mineNow ? yourMoves(ch) : null,
+      ch && ch.in_fight && ch.techniques ? L.techniques(ch.techniques, { key: "phone", run: (body) => me("technique", body), aim: S.map ? (m) => startAimUse({ index: m.index, name: m.name }, m.area, "technique") : null }) : null,
+      acting() && !compact ? h("div", { style: "margin-top:8px" }, endTurnBtn(acting())) : null,
+      acting() ? cloneMoves(acting()) : null,
+      using ? useBox() : casting ? castBox() : null,
+      compact && mineNow ? h("div", { class: "end-turn-bar" }, endTurnBtn()) : null,
+      compact && acting() ? h("div", { class: "end-turn-bar" }, endTurnBtn(acting())) : null];
+    // phones: on your turn the moves come first and the turn order folds away under them
+    const foldOrder = compact && e && (orderOpen === null ? !(mineNow || acting()) : orderOpen);
     $("#turns").replaceChildren(
       m && m.silo ? siloBox(m.silo) : null,
       m && m.space ? spaceBox(m.space) : null,
@@ -674,22 +727,10 @@
         h("p", { style: "margin:4px 0 0" }, (fs.what || fs.by + " walked in on them") + ". Hold still: the DM is rolling initiative.")) : null,
       ch && ch.in_fight ? L.reactionBox(ch, (kind, body) => me("react", Object.assign({ kind }, body)), { you: true, burn: !ch.my_turn }) : null,
       ch && ch.in_fight && !ch.my_turn && ch.reaction ? L.turnStrip({ reaction: ch.reaction }, { title: "Off your turn" }) : null,
-      h("h3", { class: "rule-head" }, e ? "Round " + e.round : "Turn order"),
-      e ? h("ol", { class: "mini-order" }, e.order.map((o) => h("li", { class: (o.is_current ? "is-current" : "") + (o.status === "dead" || o.status === "defeated" ? " is-out" : "") },
-        h("span", { class: "i" }, o.init ?? "—"), h("span", { class: "grow" }, o.name),
-        o.hp != null ? h("span", { class: "faint num" }, o.hp + "/" + o.max_hp) : o.health ? h("span", { class: "tag is-bad", style: "font-size:.72rem" }, o.health) : null,
-        o.status ? h("span", { class: "faint", style: "font-size:.8rem" }, o.status) : null)))
-        : h("p", { class: "faint", style: "margin:0" }, "No fight right now."),
-      e && e.current ? h("p", { style: "margin:8px 0 0;font-weight:700" }, e.order.some((o) => o.is_current && S.character && o.name === S.character.name) ? "It's your turn!"
-        : acting() ? "It's " + acting().name + "'s turn — you control it!" : e.current + "'s turn") : null,
-      S.character && S.character.my_turn ? L.turnStrip({ actions: S.character.actions, move: S.character.move, reaction: S.character.reaction }, { big: true, title: "You have" }) : null,
-      S.character && S.character.my_turn ? h("div", { style: "margin-top:8px" }, endTurnBtn()) : null,
-      S.character && S.character.my_turn ? yourMoves(S.character) : null,
-      S.character && S.character.in_fight && S.character.techniques ? L.techniques(S.character.techniques, { key: "phone", run: (body) => me("technique", body), aim: S.map ? (m) => startAimUse({ index: m.index, name: m.name }, m.area, "technique") : null }) : null,
-
-      acting() ? h("div", { style: "margin-top:8px" }, endTurnBtn(acting())) : null,
-      acting() ? cloneMoves(acting()) : null,
-      using ? useBox() : casting ? castBox() : null);
+      ...(compact && e ? [whoseTurn, ...myTurnBits,
+        h("details", { class: "order-fold", open: foldOrder, ontoggle: (ev) => { orderOpen = ev.target.open; } },
+          h("summary", { class: "lbl" }, "Round " + e.round + " · turn order"), orderList)]
+      : [h("h3", { class: "rule-head" }, e ? "Round " + e.round : "Turn order"), orderList, whoseTurn, ...myTurnBits]));
 
     const c = S.character;
     if (!c) {
@@ -704,7 +745,6 @@
           c.temp_hp ? h("span", { class: "temp", style: "color:var(--temp);font-weight:700" }, "+" + c.temp_hp + " temp") : null,
           h("span", { class: "grow" }), h("span", { title: c.ac_bonus ? "Includes " + signed(c.ac_bonus) + " from effects" : null }, h("b", null, c.ac), " AC", c.ac_bonus ? h("small", { class: "ac-bonus" }, " " + signed(c.ac_bonus)) : null)),
         c.conditions.length ? h("div", { class: "c-conds", style: "margin-bottom:8px" }, c.conditions.map((x) => h("span", { class: "tag" }, x))) : null,
-        handoutsPanel(),
         rewindBox(c),
         c.parry && c.parry.pending ? h("div", { class: "parry-box" }, icon("shield", "sm"),
           h("span", { class: "grow" }, h("b", null, "You were hit for " + c.parry.pending.amount + "!"), " " + c.parry.name + ": roll off against the DM. Win and you take " + Math.floor(c.parry.pending.amount / 2) + " instead."),
@@ -727,6 +767,8 @@
           d.spell ? h("button", { type: "button", class: "btn btn-sm", onclick: (ev) => roll({ type: "spell_attack" }, ev) }, "Spell attack " + signed(d.spell.attack)) : null),
         h("div", { class: "stats" }, ABIL.map(([k, label]) => h("button", { type: "button", class: "stat", title: "Roll a " + label + " check", onclick: (ev) => roll({ type: "ability", key: k }, ev) },
           h("b", null, signed(d.mods[k])), h("span", null, label)))),
+        ...(() => { // phones in a fight: these are used from the Turn tab, so here they fold away
+          const list = [
         c.attacks.length ? [h("h4", { class: "lbl", style: "margin:12px 0 4px" }, "Attacks"),
           c.my_turn === false ? h("p", { class: "faint", style: "margin:0 0 6px;font-size:.88rem" }, "Attacks unlock on your turn.") : null,
 
@@ -770,9 +812,13 @@
           : castable(s) && c.can.cast_spells !== false
             ? h("button", { type: "button", class: "btn btn-sm btn-heal" + (casting && casting.index === s.index ? " is-armed" : ""), title: "Then tap who gets it",
               onclick: () => startCast(s) }, icon(s.kind === "heal" ? "heart" : "shield-plus", "sm"), " Cast · " + (L.spellWhat(s) || s.name))
-            : s.kind === "debuff" && !c.my_turn ? h("span", { class: "tag", title: "On your turn" }, L.spellWhat(s) || "debuff") : null))] : null,
+            : s.kind === "debuff" && !c.my_turn ? h("span", { class: "tag", title: "On your turn" }, L.spellWhat(s) || "debuff") : null))] : null];
+          if (!(tabsShowing() && c.in_fight)) return list;
+          const n = (c.attacks || []).length + (c.spells || []).length;
+          return [h("details", { class: "fight-fold", open: fightFold, ontoggle: (ev) => { fightFold = ev.target.open; } },
+            h("summary", { class: "lbl" }, "Attacks & spells (" + n + ")", h("span", { class: "faint" }, " · use them from the Turn tab")), list)];
+        })(),
         !c.in_fight && c.techniques ? L.techniques(c.techniques, { key: "phone-sheet", run: (body) => me("technique", body) }) : null,
-        inventoryBox(c.inventory),
         h("details", { class: "roll-fold", open: rollsOpen, ontoggle: (e) => { rollsOpen = e.target.open; } },
           h("summary", { class: "lbl" }, "Saving throws & skills"),
           h("h4", { class: "lbl", style: "margin:12px 0 4px" }, "Saving throws"),
@@ -793,7 +839,11 @@
     L.bossBar(e ? e.order.filter((o) => o.boss && o.status !== "fled")
       .map((o) => ({ id: o.id, name: o.name, frac: (o.quarters || 0) / 4, text: "", phase: o.phase, portrait: o.portrait,
         tagline: o.tagline || "", fresh: !!o.fresh, down: !o.quarters || ["dead", "defeated"].includes(o.status) })) : []);
-    $("#party").replaceChildren(c ? "" : handoutsPanel() || "", h("h3", { class: "rule-head" }, "Party"),
+    $("#bag").replaceChildren(c && c.inventory ? inventoryBox(c.inventory) : h("p", { class: "faint", style: "margin:0" }, "Nothing carried yet."));
+    $("#notes").replaceChildren(handoutsPanel() || h("div", null, h("h3", { class: "rule-head" }, "Notes & handouts"),
+      h("p", { class: "faint", style: "margin:0" }, "Notes and pictures the DM sends you show up here.")));
+    tabs.update();
+    $("#party").replaceChildren(h("h3", { class: "rule-head" }, "Party"),
       h("ul", { class: "stack-list" }, S.party.map((p) => h("li", null, h("div", { class: "row", style: "justify-content:space-between" },
         h("b", null, p.name), h("span", { class: "num" }, p.current_hp + "/" + p.max_hp + (p.temp_hp ? " +" + p.temp_hp : ""))),
         p.conditions.length || p.status !== "ok" ? h("div", { class: "faint", style: "font-size:.85rem" }, [p.status !== "ok" ? p.status : "", ...p.conditions].filter(Boolean).join(", ")) : null))));
@@ -885,6 +935,7 @@
   function refreshHandoutsPanel() {
     const old = document.querySelector("[data-handouts]"), next = handoutsPanel();
     if (old && next) old.replaceWith(next);
+    tabs.update();
   }
   function newHandouts() {
     const list = S.handouts || [];

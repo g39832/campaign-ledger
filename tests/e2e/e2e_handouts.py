@@ -82,7 +82,7 @@ with sync_playwright() as p:
     # it doesn't pop up again after a reload (it's been seen)
     lux.reload(); lux.wait_for_timeout(3000)
     check(lux.locator(".handout-pop").count() == 0, "after a reload it doesn't pop up again")
-    check(moni.locator("#me .handout-list li").count() == 2 and lux.locator("#me .handout-list li").count() == 1, "on the phones the list is in the character box")
+    check(moni.locator("#notes .handout-list li").count() == 2 and lux.locator("#notes .handout-list li").count() == 1, "on the phones the list is in the Notes panel")
     # the character sheets
     sh = b.new_page(viewport={"width": 1300, "height": 950}); sh.on("pageerror", lambda e: problems.append(f"sheet JS error: {e}"))
     sh.goto(DM_URL + f"/characters/{chars['Moni Easter']['id']}"); sh.wait_for_timeout(1500)

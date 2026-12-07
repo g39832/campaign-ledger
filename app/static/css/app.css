@@ -1711,3 +1711,100 @@ body.no-live-map .map-stage canvas { display: none; }
 .space-gap span { flex: 1; height: 8px; border-radius: 4px; background: rgba(128, 140, 160, .3); }
 .space-gap .is-steven { background: #e0a822; }
 .space-gap .is-us { background: #4fb4ff; box-shadow: 0 0 6px #4fb4ff; }
+
+/* ---------- 2026-12 refresh: player tabs, bigger touch targets, calmer phone header ---------- */
+.play-tabs button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 52px; padding: 6px 2px;
+  background: none; border: 0; border-top: 2px solid transparent; color: var(--text-3); font: 500 .76rem var(--caps); letter-spacing: .04em; cursor: pointer; }
+.play-tabs button .ico { width: 20px; height: 20px; }
+.play-tabs button.is-on { color: var(--text); border-top-color: var(--accent); background: var(--accent-soft); }
+.play-tabs .tab-dot { position: absolute; top: 7px; right: calc(50% - 16px); width: 9px; height: 9px; margin: 0; background: var(--accent); box-shadow: 0 0 0 2px var(--bg-deep); }
+.play-tabs .tab-count { position: absolute; top: 4px; right: calc(50% - 22px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: #fff;
+  font: 700 .7rem/18px var(--sans); font-style: normal; box-shadow: 0 0 0 2px var(--bg-deep); }
+@media (prefers-reduced-motion: no-preference) { .play-tabs .tab-dot:not([hidden]) { animation: pulse 1.4s ease-in-out infinite; } }
+
+@media (max-width: 1100px) {
+  body.tabs-on .play-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); position: fixed; left: 0; right: 0; bottom: 0; z-index: 45;
+    background: var(--bg-deep); border-top: 1px solid var(--line-strong); padding-bottom: env(safe-area-inset-bottom); box-shadow: 0 -8px 16px -10px rgba(0, 0, 0, .7); }
+  body.tabs-on .main { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  body.tabs-on .map-side > [data-tab] { display: none; }
+  body.tabs-on[data-tab="turn"] .map-side > [data-tab="turn"],
+  body.tabs-on[data-tab="me"] .map-side > [data-tab="me"],
+  body.tabs-on[data-tab="bag"] .map-side > [data-tab="bag"],
+  body.tabs-on[data-tab="notes"] .map-side > [data-tab="notes"],
+  body.tabs-on[data-tab="party"] .map-side > [data-tab="party"] { display: block; }
+  body.tabs-on .map-side .panel { padding: 12px 14px; }
+  body.tabs-on .play-grid .map-stage { height: 46vh; height: 46dvh; }
+  body.tabs-on[data-map-size="small"] .play-grid .map-stage { height: 30vh; height: 30dvh; }
+  body.tabs-on[data-map-size="large"] .play-grid .map-stage { height: 62vh; height: 62dvh; }
+  /* the player's header: one tidy line */
+  .page-play .topbar-inner { gap: 10px; min-height: 46px; padding-top: 6px; padding-bottom: 6px; }
+  .page-play .topbar-inner > .muted { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .88rem; }
+  .page-play .save-text { display: none; }
+}
+/* phone or tablet on its side: the map fills the left, tabs sit at the top of the right-hand column */
+@media (orientation: landscape) and (max-width: 1100px) {
+  body.tabs-on .play-tabs { position: sticky; top: 6px; left: auto; right: auto; bottom: auto; padding-bottom: 0; border: 1px solid var(--line-strong); box-shadow: none; }
+  body.tabs-on .main { padding-bottom: 0; }
+  body.tabs-on .play-grid .map-stage, body.tabs-on[data-map-size] .play-grid .map-stage { height: calc(100vh - 12px); height: calc(100dvh - 12px); }
+}
+@media (max-width: 600px) {
+  .page-play .wordmark { font-size: 1.05rem; }
+  .page-play .topbar-inner > .muted { display: none; }
+}
+
+/* fingers, not mouse pointers: every button at least ~44 px tall on touch screens */
+@media (pointer: coarse) {
+  .btn { min-height: 44px; }
+  .btn-sm { min-height: 40px; padding: 6px 11px; }
+  .icon-btn { width: 42px; height: 42px; }
+  .map-tools button { min-height: 44px; min-width: 44px; }
+  .map-zoom .icon-btn { width: 42px; height: 42px; }
+  .roll-grid button { padding: 9px 0; }
+  .pc-card .stat { padding: 10px 4px; }
+  .stack-list .linkish { min-height: 40px; display: inline-flex; align-items: center; gap: 6px; }
+}
+.roll-who.is-on.is-rolling { pointer-events: auto; cursor: pointer; } /* tap the "who is rolling" title to skip to the result */
+#bag > .inv-fold { margin-top: 0; }
+#bag > .inv-fold > summary { border-top: 0; padding-top: 0; }
+/* the Turn tab on phones: whose turn first, your moves, End turn, then the folded turn order */
+.whose-turn { margin: 8px 0 0; font-weight: 700; }
+.whose-turn.is-mine { margin-top: 0; font: 700 1.15rem var(--sans); color: var(--accent); }
+.end-turn-bar { margin-top: 12px; }
+.end-turn-bar .btn { width: 100%; min-height: 48px; }
+.order-fold, .fight-fold { margin-top: 12px; }
+.order-fold > summary, .fight-fold > summary { cursor: pointer; padding: 8px 0; border-top: 1px solid var(--line); list-style-position: inside; }
+.order-fold > .mini-order { margin-top: 6px; }
+.fight-fold > summary .faint { text-transform: none; letter-spacing: 0; font-family: var(--sans); font-size: .8rem; }
+@media (max-width: 1100px) {
+  /* phone tabs: move cards show two lines of rules text (the full text is on the Me tab) */
+  body.tabs-on .your-moves .fight-act { padding: 7px 11px; }
+  body.tabs-on .your-moves .fight-act .faint { flex-basis: 100%; margin-left: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+}
+
+/* ---------- 2026-12 revamp: top menu = six everyday pages + More ---------- */
+.nav-more { position: relative; }
+.nav-more > summary { list-style: none; display: flex; align-items: center; gap: 7px; padding: 8px 12px 9px; color: var(--text-2); white-space: nowrap; border-bottom: 2px solid transparent; font-weight: 500; cursor: pointer; }
+.nav-more > summary::-webkit-details-marker { display: none; }
+.nav-more > summary:hover, .nav-more[open] > summary { color: var(--text); }
+.nav-more > summary.is-active { color: var(--text); border-bottom-color: var(--accent); }
+.nav-more > summary .ico { opacity: .8; }
+.nav-more > .menu { left: auto; right: 0; min-width: 220px; }
+.nav-more .menu-item > span { display: inline-flex; align-items: center; gap: 8px; }
+.nav-more .menu-item.is-current { color: var(--accent); font-weight: 700; }
+@media (max-width: 640px) {
+  .mainnav { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+  .nav-more > summary { flex-direction: column; gap: 2px; padding: 6px 2px 7px; font-size: .74rem; line-height: 1.15; text-align: center; white-space: normal; }
+  .nav-more > summary > .ico:last-child { display: none; }
+}
+/* the dashboard's last session note: the first lines, "Show all" for the rest */
+.excerpt.is-clamped { max-height: 16em; overflow: hidden; -webkit-mask-image: linear-gradient(#000 70%, transparent); mask-image: linear-gradient(#000 70%, transparent); }
+#last-session-more { display: block; margin: 4px 0 6px; font-size: .92rem; }
+.sb-fold > summary { cursor: pointer; list-style: none; }
+.sb-fold > summary::-webkit-details-marker { display: none; }
+.sb-fold > summary::before { content: "▸"; margin-right: 6px; color: var(--text-3); }
+.sb-fold[open] > summary::before { content: "▾"; }
+.sb-fold > summary.rule-head { margin: 0; flex-wrap: nowrap; white-space: nowrap; }
+.sb-fold > summary.rule-head::after { display: none; }
+.sb-fold > summary .count { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sb-fold[open] > summary { margin-bottom: 8px; }
+@media (min-width: 641px) and (max-width: 900px) { .mainnav a, .nav-more > summary { padding-left: 9px; padding-right: 9px; } }

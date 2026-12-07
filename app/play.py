@@ -172,7 +172,9 @@ def play_page():
         from flask import redirect
         return redirect("/join")
     camp = get_db().execute("SELECT name FROM campaigns WHERE id = ?", (ident["campaign_id"],)).fetchone()
-    return render_template("play.html", ident=ident, campaign_name=camp["name"])
+    from .campaigns import get_campaign
+    tabs = bool(get_campaign(ident["campaign_id"])["settings"]["players"].get("phone_tabs", True))
+    return render_template("play.html", ident=ident, campaign_name=camp["name"], phone_tabs=tabs)
 
 
 UNTIL_REST = 100000  # "recharging" for a once-a-long-rest item that's been used

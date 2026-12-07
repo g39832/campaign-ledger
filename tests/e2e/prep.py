@@ -23,3 +23,12 @@ for c in call("GET", "/api/campaigns/1/characters")["characters"]:
 for x in call("GET", "/api/campaigns/1/handouts").get("handouts", []):
     call("DELETE", f"/api/handouts/{x['id']}")
     print("removed handout", x.get("title"))
+
+# The older scripts were written for the one-long-page player screen (they tap buttons in every
+# panel without switching tabs): test copies start with Phone tabs off. e2e_tabs.py switches them on.
+camp = [c for c in call("GET", "/api/campaigns")["campaigns"] if c["id"] == 1][0]
+st = camp["settings"]
+if st["players"].get("phone_tabs", True):
+    st["players"]["phone_tabs"] = False
+    call("PATCH", "/api/campaigns/1", {"changes": {"settings": {"to": st}}})
+    print("phone tabs off")
