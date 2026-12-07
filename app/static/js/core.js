@@ -701,6 +701,7 @@
     let resp;
     try {
       const init = { method, headers: {}, cache: "no-store", keepalive: !!opts.keepalive };
+      if (document.body && document.body.dataset.role === "player") init.headers["X-Ledger-As"] = "player"; // the player's screen acts as the player even in the DM's browser
       if (body instanceof FormData) init.body = body;
       else if (body !== undefined) { init.headers["Content-Type"] = "application/json"; init.body = JSON.stringify(body); }
       resp = await fetch(url, init);

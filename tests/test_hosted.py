@@ -83,3 +83,25 @@ def test_forwarded_address_ignored_from_untrusted_sources(hosted):
 def test_not_hosted_by_default(app):
     s = Api(app.test_client()).get("/api/online")
     assert not s.get("hosted")
+
+
+def test_the_dms_tablet_can_join_as_a_player_too(hosted):
+    """2026-12-07: the DM's tablet (signed in with the DM link) joined as Gnocchi and was sent
+    straight back to /join every time. The player's screen now acts as the player; the DM's
+    pages still act as the DM."""
+    local = Api(hosted.test_client())
+    camp = local.campaign()
+    ch = local.character(camp["id"], name="Gnocchi")
+    code = local.post(f"/api/campaigns/{camp['id']}/join-code", {"action": "new"})["join_code"]
+    key = local.post("/api/dm-key")["key"]
+    tablet = via_tunnel(hosted)
+    assert tablet.get(f"/dm-login?key={key}").status_code == 302
+    t = Api(tablet)
+    t.post("/api/join", {"code": code, "name": "Grayson", "character_id": ch["id"]})
+    r = tablet.get("/play")
+    assert r.status_code == 200, r.headers.get("Location")          # not bounced back to /join
+    state = t.get("/api/play/state")
+    assert state["character"]["id"] == ch["id"]
+    assert tablet.get("/api/rolls?limit=5", headers={"X-Ledger-As": "player"}).status_code == 200
+    assert t.get("/api/online")["hosted"]                            # every other page: still the DM
+    assert b"Go back to it" in tablet.get("/join").data

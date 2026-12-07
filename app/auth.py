@@ -84,7 +84,10 @@ def current_identity():
         stored = get_setting("dm_key_hash")
         if raw and stored and secrets.compare_digest(token_hash(raw), stored):
             ident = {"role": "dm", "name": "DM"}
-    if ident is None:
+    # A browser can hold both the DM's sign-in and a player's (the DM's tablet joined as a player):
+    # the player's screen then acts as that player, every other page as the DM. Before 2026-12-07
+    # the DM always won, so /play bounced straight back to /join on that tablet.
+    if ident is None or _as_player():
         raw = request.cookies.get(PLAYER_COOKIE)
         if raw:
             row = get_db().execute(
@@ -95,6 +98,15 @@ def current_identity():
                          "campaign_id": row["campaign_id"], "character_id": row["character_id"]}
     g.identity = ident
     return ident
+
+
+def _as_player():
+    """This request comes from the player's screen: the page itself, its own API, or anything the
+    page asks for (core.js api() marks it). The live-updates stream is shared, so it isn't counted."""
+    path = request.path or ""
+    if path in ("/play", "/join") or (path.startswith("/api/play/") and path != "/api/play/events"):
+        return True
+    return request.headers.get("X-Ledger-As") == "player"
 
 
 def is_dm():
