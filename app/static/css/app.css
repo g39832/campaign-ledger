@@ -676,6 +676,49 @@ mark { background: var(--brass-soft); color: inherit; padding: 0 1px; }
 @keyframes sh-beat { 0%, 100% { transform: translate(-50%, -50%) scale(1); } 50% { transform: translate(-50%, -50%) scale(1.12); } }
 .fx-starheart.is-calm, .fx-starheart.is-calm * { animation: none !important; transition: none !important; }
 .fx-starheart.is-calm .sh-kicker { opacity: 1; }
+/* The Director's Final Graft (effects.js FX.finalGraft): the mirrored mask cracks and shatters, chimera grafts tear out */
+.fx-graft { position: fixed; inset: 0; z-index: 9600; display: grid; place-content: center; justify-items: center; gap: 4px; padding: 16px;
+  overflow: hidden; cursor: pointer; color: #eef3e4;
+  background: radial-gradient(ellipse at 50% 42%, rgba(22,30,26,.96), rgba(3,6,5,.985) 70%); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: bm-in .5s ease-out; }
+.fx-graft.is-broken { background: radial-gradient(ellipse at 50% 46%, rgba(52,110,58,.96), rgba(20,26,34,.97) 45%, rgba(3,5,4,.985) 75%); }
+.fx-graft.is-out { animation: bm-out .6s ease-in forwards; }
+.fg-flash { position: absolute; inset: 0; background: radial-gradient(circle at 50% 50%, #f2ffe8, #8dff9e 30%, rgba(120,60,200,0) 75%); opacity: 0; pointer-events: none; }
+.fg-stage { position: relative; width: min(84vw, 62vh, 460px); aspect-ratio: 1; }
+.fg-grafts { position: absolute; inset: -6%; filter: drop-shadow(0 0 8px rgba(110,255,140,.5)) drop-shadow(0 6px 10px rgba(0,0,0,.7)); }
+.fg-grafts svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.fg-claw, .fg-tail, .fg-vine { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.fg-claw { stroke: #d9d2bd; stroke-width: 3.2; transition: stroke-dashoffset .7s cubic-bezier(.3,1.4,.5,1); }
+.fg-tail { stroke: #5c8f3e; stroke-width: 4.5; transition: stroke-dashoffset 1.1s ease-out .4s; }
+.fg-sting { fill: #b8ff7a; opacity: 0; transition: opacity .3s 1.4s; }
+.fg-vine { stroke: #8a4fd0; stroke-width: 1.6; opacity: .85; transition: stroke-dashoffset 1s ease-out; }
+.is-grafted .fg-vine, .is-grafted .fg-tail { stroke-dashoffset: 0; }
+.is-grafted .fg-claw { stroke-dashoffset: 0; transition-delay: 1s; }
+.is-grafted .fg-claw:nth-of-type(2n) { transition-delay: 1.2s; }
+.is-grafted .fg-sting { opacity: 1; }
+.fg-body { position: absolute; left: 50%; top: 50%; width: 38%; aspect-ratio: 1; transform: translate(-50%, -50%); z-index: 2; }
+.fg-pic { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; border: 4px solid #7e8b84; box-shadow: 0 0 0 3px rgba(0,0,0,.6), 0 10px 40px rgba(0,0,0,.8); display: block; transition: border-color .4s, box-shadow .6s; }
+.fg-nopic { display: grid; place-items: center; background: #1d2420; font: 700 2.4rem var(--caps); }
+.is-broken .fg-pic { border-color: #8dff9e; box-shadow: 0 0 0 3px rgba(0,0,0,.6), 0 0 50px rgba(110,255,140,.7), 0 0 120px rgba(138,79,208,.45); }
+.fg-mask { position: absolute; inset: 4% 14%; z-index: 3; transition: opacity .15s; filter: drop-shadow(0 4px 10px rgba(0,0,0,.7)); }
+.fg-mask svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.fg-crack { fill: none; stroke: #0b0f12; stroke-width: 1.6; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset .5s ease-out; }
+.is-cracked .fg-crack { stroke-dashoffset: 0; }
+.is-cracked .fg-crack:nth-of-type(2), .is-cracked .fg-crack:nth-of-type(3) { transition-delay: .5s; }
+.is-cracked .fg-crack:nth-of-type(4), .is-cracked .fg-crack:nth-of-type(5) { transition-delay: .9s; }
+.is-broken .fg-mask { opacity: 0; }
+.fg-shard { position: absolute; left: 50%; top: 50%; width: 22%; aspect-ratio: 1; z-index: 4; opacity: 0; transform: translate(-50%, -50%); pointer-events: none;
+  clip-path: polygon(50% 0, 100% 40%, 70% 100%, 10% 70%); background: linear-gradient(135deg, #f2f6f8, #8d9aa4 50%, #3b444c); }
+.fg-ring { position: absolute; left: 50%; top: 50%; width: 34%; aspect-ratio: 1; border-radius: 50%; border: 3px solid #8dff9e; opacity: 0;
+  transform: translate(-50%, -50%); box-shadow: 0 0 24px #8dff9e, inset 0 0 18px rgba(138,79,208,.6); pointer-events: none; }
+.fg-words { display: grid; justify-items: center; gap: 4px; text-align: center; max-width: min(92vw, 640px); position: relative; z-index: 4; }
+.fg-kicker { font: 700 .85rem/1 var(--caps); letter-spacing: .2em; text-transform: uppercase; color: #a8e6a0; opacity: 0; animation: bm-in .6s ease-out .2s forwards; }
+.fg-title { font: 700 clamp(1.9rem, 8vw, 3.4rem)/1.05 var(--caps); color: #eef3e4; text-shadow: 0 0 24px rgba(110,255,140,.55), 0 4px 24px rgba(0,0,0,.8);
+  opacity: 0; transform: translateY(14px); transition: opacity .6s, transform .6s cubic-bezier(.2,1.4,.4,1); overflow-wrap: anywhere; }
+.fg-sub { font-size: clamp(.95rem, 3.6vw, 1.25rem); color: #c9b6e8; font-style: italic; opacity: 0; transition: opacity .6s .3s; overflow-wrap: anywhere; }
+.is-words .fg-title { opacity: 1; transform: none; }
+.is-words .fg-sub { opacity: 1; }
+.fx-graft.is-calm, .fx-graft.is-calm * { animation: none !important; transition: none !important; }
+.fx-graft.is-calm .fg-kicker { opacity: 1; }
 .fx-banner.is-out { animation: fx-out .35s ease-in forwards; }
 .fx-banner-title { font: 700 2rem/1.1 var(--caps); letter-spacing: .03em; color: #f3ead6; overflow-wrap: break-word; }
 .fx-banner-sub { font-size: .95rem; color: #c9b896; margin-top: 4px; overflow-wrap: break-word; }
@@ -1660,3 +1703,11 @@ body.no-live-map .map-stage canvas { display: none; }
 .silo-box .rf-head { color: #e0a822; letter-spacing: .02em; }
 .silo-box.is-over { border-color: var(--line, #666); background: transparent; }
 .silo-box.is-over .rf-head { color: inherit; }
+/* the space chase (play screen + DM map): the gap to Steven's shuttle as a row of lights */
+.space-box { border-color: #4fb4ff; background: rgba(79, 180, 255, .1); }
+.space-box .rf-head { color: #4fb4ff; }
+.space-box.is-over { border-color: var(--line, #666); background: transparent; }
+.space-gap { display: flex; gap: 3px; margin: 6px 0 2px; }
+.space-gap span { flex: 1; height: 8px; border-radius: 4px; background: rgba(128, 140, 160, .3); }
+.space-gap .is-steven { background: #e0a822; }
+.space-gap .is-us { background: #4fb4ff; box-shadow: 0 0 6px #4fb4ff; }

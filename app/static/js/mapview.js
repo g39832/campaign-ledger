@@ -15,6 +15,31 @@
     if (t.hp != null && t.max_hp) return t.hp > 0 && t.hp * 2 <= t.max_hp;
     return t.health === "bloodied";
   }
+  /* The Director in phase 2 (half health or less, still up): Final Graft, chimera claws and a serpent
+     tail behind its token in a toxic glow (effects.js FX.finalGraft is the scene). */
+  function grafted(t) {
+    if (!/^\s*the\s+director\b/i.test(String(t.display || t.name || ""))) return false;
+    if (t.status === "dead" || t.status === "defeated" || t.health === "down") return false;
+    if (t.hp != null && t.max_hp) return t.hp > 0 && t.hp * 2 <= t.max_hp;
+    return t.health === "bloodied";
+  }
+  function drawGrafts(ctx, cx, cy, r) {
+    ctx.save();
+    ctx.shadowColor = "rgba(110,255,140,.6)"; ctx.shadowBlur = r * 0.4; ctx.lineCap = "round"; ctx.lineJoin = "round";
+    ctx.strokeStyle = "#8a4fd0"; ctx.lineWidth = Math.max(1, r * 0.06); // spore tendrils
+    for (const a of [-90, 30, 100, 150]) { const k = a * Math.PI / 180;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.quadraticCurveTo(cx + Math.cos(k + 0.8) * r * 0.9, cy + Math.sin(k + 0.8) * r * 0.9, cx + Math.cos(k) * r * 1.75, cy + Math.sin(k) * r * 1.75); ctx.stroke(); }
+    ctx.strokeStyle = "#5c8f3e"; ctx.lineWidth = Math.max(1, r * 0.16); // the serpent tail, curling round
+    ctx.beginPath(); ctx.moveTo(cx + r * 0.3, cy + r * 0.6);
+    ctx.bezierCurveTo(cx + r * 1.1, cy + r * 1.5, cx + r * 1.85, cy + r * 0.7, cx + r * 1.6, cy); ctx.quadraticCurveTo(cx + r * 1.4, cy - r * 0.5, cx + r * 1.1, cy - r * 0.15); ctx.stroke();
+    ctx.fillStyle = "#b8ff7a"; ctx.beginPath(); ctx.moveTo(cx + r * 1.05, cy - r * 0.3); ctx.lineTo(cx + r * 1.25, cy - r * 0.05); ctx.lineTo(cx + r * 0.95, cy); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "#d9d2bd"; ctx.lineWidth = Math.max(1, r * 0.1); // six hooked claws
+    for (const a of [-150, -115, -65, -30, 205, 335]) { const k = a * Math.PI / 180, x2 = cx + Math.cos(k) * r * 1.6, y2 = cy + Math.sin(k) * r * 1.6;
+      ctx.beginPath(); ctx.moveTo(cx + Math.cos(k) * r * 0.8, cy + Math.sin(k) * r * 0.8);
+      ctx.quadraticCurveTo(cx + Math.cos(k) * r * 1.2 - Math.sin(k) * r * 0.25, cy + Math.sin(k) * r * 1.2 + Math.cos(k) * r * 0.25, x2, y2);
+      ctx.lineTo(x2 + Math.cos(k + 1.9) * r * 0.28, y2 + Math.sin(k + 1.9) * r * 0.28); ctx.stroke(); }
+    ctx.restore();
+  }
   function drawSteelWings(ctx, cx, cy, r) {
     ctx.save();
     ctx.shadowColor = "rgba(120,210,255,.55)"; ctx.shadowBlur = r * 0.35;
@@ -83,6 +108,20 @@
     bunk: { fill: "#7b7973", label: "Bunk bed", silo: true, concrete: true, bunk: true },
     rack: { fill: "#7b7973", label: "Weapon rack", silo: true, concrete: true, rack: true },
     crate: { fill: "#7b7973", label: "Supply crates", silo: true, concrete: true, crate: true },
+    // the space chase: the stolen courier ship in open space (drawSpace)
+    deck: { fill: "#3b4250", label: "Deck plating", space: true, deck: true },
+    hatch: { fill: "#3b4250", label: "Hatch", space: true, deck: true, shipdoor: true },
+    airlock: { fill: "#2a2f38", label: "Airlock (boarding pods latch on here)", space: true, airlock: true },
+    patch: { fill: "#5a5f66", label: "Patched hull", space: true, hullplate: true, patched: true },
+    void: { fill: "#05060d", label: "Open space", space: true, stars: true },
+    hull: { fill: "#5a5f66", label: "Hull", space: true, hullplate: true },
+    viewport: { fill: "#0b1630", label: "Viewport", space: true, viewport: true },
+    helm: { fill: "#3b4250", label: "Helm (stand next to it to fly)", space: true, deck: true, helm: true },
+    gunseat: { fill: "#3b4250", label: "Gun seat (stand next to it to fire)", space: true, deck: true, gun: true },
+    engine: { fill: "#2a2f38", label: "Engine", space: true, engine: true },
+    cargo: { fill: "#3b4250", label: "Cargo containers", space: true, deck: true, cargo: true },
+    berth: { fill: "#3b4250", label: "Crew berth", space: true, deck: true, berth: true },
+    breach: { fill: "#05060d", label: "Hull breach (patch it!)", space: true, breach: true },
   };
   // How each kind of chest looks: body, stripe, light. (Rarity colours live in core.js L.RARITY.)
   const CHEST_LOOK = { supply: ["#6d6f62", "#e0b43a", "#9fdc7a"], military: ["#4e5a3c", "#d07a2a", "#e0b43a"], medical: ["#d8dde0", "#d23b3b", "#7fe0ff"],
@@ -662,6 +701,7 @@
       }
       if (T.plates || T.grate || T.steel || T.blast || T.field || T.sealed || T.turret || T.terminal || T.machine || T.cryo) this.drawSciFi(T, x, y, X, Y, cp);
       if (T.silo) this.drawSilo(kind, T, x, y, X, Y, cp);
+      if (T.space) this.drawSpace(kind, T, x, y, X, Y, cp);
       ctx.restore();
       if (T.tree) {
         ctx.fillStyle = "#3f5f2e"; ctx.beginPath(); ctx.arc(X + cp / 2, Y + cp / 2, cp * 0.62, 0, Math.PI * 2); ctx.fill();
@@ -817,6 +857,118 @@
         ctx.fillStyle = "rgba(120,220,255,.35)"; ctx.strokeStyle = "#9fe6ff"; ctx.lineWidth = cp * 0.05;
         ctx.beginPath(); ctx.ellipse(X + cp / 2, Y + cp / 2, cp * 0.3, cp * 0.42, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         dot(0.5, 0.4, 0.1, "rgba(30,50,60,.6)"); // someone inside
+      }
+    }
+    /* The space chase: open space full of stars, the ship's hull plates, deck plating, hatches and airlocks,
+       the big viewport in the nose, the helm, the gun seats, engines, cargo, berths, and hull breaches. */
+    drawSpace(kind, T, x, y, X, Y, cp) {
+      const ctx = this.ctx, ter = (this.map && this.map.terrain) || {}, at = (a, b) => ter[a + "," + b];
+      const dot = (a, b, r, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(X + a * cp, Y + b * cp, r * cp, 0, Math.PI * 2); ctx.fill(); };
+      const rr = (a, b, w, h, r, fill, stroke) => { ctx.beginPath(); ctx.roundRect(X + a * cp, Y + b * cp, w * cp, h * cp, r * cp); if (fill) { ctx.fillStyle = fill; ctx.fill(); } if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = cp * 0.03; ctx.stroke(); } };
+      const hv = hash(x * 17 + 3, y * 29 + 11);
+      if (T.stars || T.viewport || T.breach) { // a few stars, the same ones every time
+        for (let i = 0; i < 3; i++) {
+          const k = hash(x * 31 + i, y * 13 + i * 7);
+          if (k < 0.55) continue;
+          const a = hash(x + i * 5, y * 3 + 1), b = hash(y + i * 9, x * 7 + 2), big = k > 0.96;
+          ctx.fillStyle = big ? "#fff8e0" : "rgba(220,230,255," + (0.35 + (k - 0.55)).toFixed(2) + ")";
+          ctx.fillRect(X + a * cp, Y + b * cp, cp * (big ? 0.07 : 0.035), cp * (big ? 0.07 : 0.035));
+        }
+        if (T.stars && hv > 0.993) { const g = ctx.createRadialGradient(X + cp / 2, Y + cp / 2, 0, X + cp / 2, Y + cp / 2, cp); // a faint nebula wisp
+          g.addColorStop(0, "rgba(140,90,200,.25)"); g.addColorStop(1, "rgba(140,90,200,0)"); ctx.fillStyle = g; ctx.fillRect(X, Y, cp, cp); }
+      }
+      if (T.viewport) { // thick glass: a blue sheen and a reflection streak, a frame on the inside edge
+        const g = ctx.createLinearGradient(X, Y, X + cp, Y + cp); g.addColorStop(0, "rgba(120,180,255,.18)"); g.addColorStop(1, "rgba(120,180,255,.04)");
+        ctx.fillStyle = g; ctx.fillRect(X, Y, cp, cp);
+        ctx.strokeStyle = "rgba(255,255,255,.25)"; ctx.lineWidth = cp * 0.05; ctx.beginPath(); ctx.moveTo(X + cp * 0.2, Y + cp); ctx.lineTo(X + cp * 0.6, Y); ctx.stroke();
+        ctx.fillStyle = "#6a717b"; ctx.fillRect(X, Y, cp * 0.1, cp);
+      }
+      if (T.deck) { // plates with a seam round each and a rivet in the corners, some scuffed
+        ctx.fillStyle = hv < 0.5 ? "rgba(255,255,255," + (hv * 0.06).toFixed(3) + ")" : "rgba(0,0,0," + ((hv - 0.5) * 0.12).toFixed(3) + ")";
+        ctx.fillRect(X, Y, cp, cp);
+        ctx.strokeStyle = "rgba(0,0,0,.35)"; ctx.lineWidth = cp * 0.03; ctx.strokeRect(X + cp * 0.02, Y + cp * 0.02, cp * 0.96, cp * 0.96);
+        ctx.strokeStyle = "rgba(255,255,255,.06)"; ctx.beginPath(); ctx.moveTo(X + cp * 0.05, Y + cp * 0.06); ctx.lineTo(X + cp * 0.95, Y + cp * 0.06); ctx.stroke();
+        for (const [a, b] of [[0.12, 0.12], [0.88, 0.12], [0.12, 0.88], [0.88, 0.88]]) dot(a, b, 0.03, "rgba(170,180,195,.5)");
+        if (hv > 0.9 && !T.cargo && !T.helm && !T.gun && !T.berth) { ctx.strokeStyle = "rgba(0,0,0,.4)"; ctx.lineWidth = cp * 0.02; // a floor vent
+          for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(X + cp * 0.3, Y + cp * (0.35 + i * 0.1)); ctx.lineTo(X + cp * 0.7, Y + cp * (0.35 + i * 0.1)); ctx.stroke(); } }
+      }
+      if (T.hullplate) { // the hull: heavy overlapping plates, darker towards space
+        const g = ctx.createLinearGradient(X, Y, X, Y + cp); g.addColorStop(0, "rgba(255,255,255,.08)"); g.addColorStop(1, "rgba(0,0,0,.22)");
+        ctx.fillStyle = g; ctx.fillRect(X, Y, cp, cp);
+        ctx.strokeStyle = "rgba(0,0,0,.45)"; ctx.lineWidth = cp * 0.03; ctx.beginPath();
+        const o = (x + y) % 2 ? 0.35 : 0.65; ctx.moveTo(X + o * cp, Y); ctx.lineTo(X + o * cp, Y + cp); ctx.moveTo(X, Y + cp * 0.5); ctx.lineTo(X + o * cp, Y + cp * 0.5); ctx.stroke();
+        for (let i = 0; i < 3; i++) dot(0.15 + i * 0.35, 0.92, 0.025, "rgba(200,205,215,.35)");
+        if (hv > 0.8) { ctx.fillStyle = "rgba(0,0,0,.18)"; ctx.fillRect(X + cp * 0.1, Y + cp * 0.15, cp * 0.25, cp * 0.08); } // scorch
+        if (T.patched) { // a plate welded over the hole, glowing seams
+          rr(0.14, 0.14, 0.72, 0.72, 0.05, "#7b7f86", "rgba(0,0,0,.6)");
+          ctx.strokeStyle = "#ffb347"; ctx.shadowColor = "#ff8c1a"; ctx.shadowBlur = cp * 0.25; ctx.lineWidth = cp * 0.04;
+          ctx.strokeRect(X + cp * 0.14, Y + cp * 0.14, cp * 0.72, cp * 0.72); ctx.shadowBlur = 0;
+        }
+      }
+      if (T.shipdoor) { // a sliding hatch set in the wall, with a green light strip
+        const horiz = at(x - 1, y) === "hull" || at(x + 1, y) === "hull";
+        ctx.save(); ctx.translate(X + cp / 2, Y + cp / 2); if (!horiz) ctx.rotate(Math.PI / 2); ctx.translate(-cp / 2, -cp / 2);
+        ctx.fillStyle = "#59616d"; ctx.fillRect(0, cp * 0.25, cp, cp * 0.5);
+        ctx.fillStyle = "rgba(0,0,0,.5)"; ctx.fillRect(cp * 0.485, cp * 0.25, cp * 0.03, cp * 0.5);
+        ctx.fillStyle = "#5fdc9a"; ctx.shadowColor = "#5fdc9a"; ctx.shadowBlur = cp * 0.2; ctx.fillRect(cp * 0.1, cp * 0.45, cp * 0.8, cp * 0.06); ctx.shadowBlur = 0;
+        ctx.restore();
+      }
+      if (T.airlock) { // a round outer door: hazard ring, red light (pods latch on here)
+        dot(0.5, 0.5, 0.44, "#e0a822");
+        ctx.fillStyle = "#1a1a1a"; for (let i = 0; i < 8; i++) { ctx.beginPath(); ctx.moveTo(X + cp / 2, Y + cp / 2); ctx.arc(X + cp / 2, Y + cp / 2, cp * 0.44, i * Math.PI / 4, i * Math.PI / 4 + Math.PI / 8); ctx.fill(); }
+        dot(0.5, 0.5, 0.32, "#4c535d"); dot(0.5, 0.5, 0.22, "#363c45");
+        ctx.strokeStyle = "rgba(0,0,0,.5)"; ctx.lineWidth = cp * 0.03; ctx.beginPath(); ctx.moveTo(X + cp * 0.28, Y + cp / 2); ctx.lineTo(X + cp * 0.72, Y + cp / 2); ctx.stroke();
+        ctx.shadowColor = "#ff3b30"; ctx.shadowBlur = cp * 0.35; dot(0.5, 0.5, 0.06, "#ff3b30"); ctx.shadowBlur = 0;
+      }
+      if (T.helm) { // the pilot's console: a curved screen and the yoke
+        rr(0.06, 0.12, 0.88, 0.76, 0.12, "#22272f", "rgba(0,0,0,.7)");
+        const g = ctx.createLinearGradient(X, Y + cp * 0.2, X, Y + cp * 0.5); g.addColorStop(0, "#5fe8ff"); g.addColorStop(1, "#1a6f88");
+        rr(0.16, 0.2, 0.68, 0.28, 0.06, null); ctx.fillStyle = g; ctx.shadowColor = "#5fe8ff"; ctx.shadowBlur = cp * 0.3; ctx.fill(); ctx.shadowBlur = 0;
+        ctx.strokeStyle = "rgba(10,40,60,.8)"; ctx.lineWidth = cp * 0.02; ctx.beginPath(); ctx.moveTo(X + cp * 0.2, Y + cp * 0.4); ctx.lineTo(X + cp * 0.4, Y + cp * 0.3); ctx.lineTo(X + cp * 0.55, Y + cp * 0.36); ctx.lineTo(X + cp * 0.8, Y + cp * 0.26); ctx.stroke();
+        ctx.strokeStyle = "#c9ced6"; ctx.lineWidth = cp * 0.06; ctx.beginPath(); ctx.arc(X + cp / 2, Y + cp * 0.68, cp * 0.16, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+        dot(0.5, 0.74, 0.05, "#c9ced6");
+      }
+      if (T.gun) { // a gun turret seat: the ring mount and twin barrels pointing out through the hull
+        const up = y < 14 ? -1 : 1;
+        dot(0.5, 0.5, 0.4, "#2b3038"); ctx.strokeStyle = "#e0a822"; ctx.lineWidth = cp * 0.04; ctx.beginPath(); ctx.arc(X + cp / 2, Y + cp / 2, cp * 0.4, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = "#9aa2ad"; ctx.fillRect(X + cp * 0.34, Y + cp * (up < 0 ? 0 : 0.5), cp * 0.1, cp * 0.5); ctx.fillRect(X + cp * 0.56, Y + cp * (up < 0 ? 0 : 0.5), cp * 0.1, cp * 0.5);
+        dot(0.5, 0.5, 0.17, "#4b525c"); dot(0.5, 0.5, 0.07, "#ff5a3c");
+      }
+      if (T.engine) { // a big thruster nozzle, glowing blue towards the stern
+        const g = ctx.createRadialGradient(X + cp * 0.3, Y + cp / 2, 0, X + cp * 0.3, Y + cp / 2, cp * 0.6);
+        g.addColorStop(0, "#d8f4ff"); g.addColorStop(0.3, "#4fb4ff"); g.addColorStop(1, "rgba(20,60,120,0)");
+        ctx.fillStyle = g; ctx.fillRect(X, Y, cp, cp);
+        ctx.strokeStyle = "#7c848f"; ctx.lineWidth = cp * 0.08; ctx.beginPath(); ctx.arc(X + cp * 0.45, Y + cp / 2, cp * 0.34, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = "rgba(0,0,0,.45)"; ctx.lineWidth = cp * 0.025; for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; ctx.beginPath(); ctx.moveTo(X + cp * (0.45 + Math.cos(a) * 0.2), Y + cp * (0.5 + Math.sin(a) * 0.2)); ctx.lineTo(X + cp * (0.45 + Math.cos(a) * 0.32), Y + cp * (0.5 + Math.sin(a) * 0.32)); ctx.stroke(); }
+      }
+      if (T.cargo) { // a strapped cargo container, orange or blue
+        const col = hv < 0.5 ? "#c06a2b" : "#2f6aa8";
+        ctx.shadowColor = "rgba(0,0,0,.5)"; ctx.shadowBlur = cp * 0.12; rr(0.08, 0.1, 0.84, 0.8, 0.04, col); ctx.shadowBlur = 0;
+        ctx.strokeStyle = "rgba(0,0,0,.35)"; ctx.lineWidth = cp * 0.025; ctx.beginPath();
+        for (let i = 1; i < 5; i++) { ctx.moveTo(X + cp * (0.08 + i * 0.168), Y + cp * 0.1); ctx.lineTo(X + cp * (0.08 + i * 0.168), Y + cp * 0.9); }
+        ctx.stroke();
+        ctx.fillStyle = "#1d1f24"; ctx.fillRect(X + cp * 0.08, Y + cp * 0.44, cp * 0.84, cp * 0.08); // the strap
+        ctx.fillStyle = "rgba(255,255,255,.75)"; ctx.font = "bold " + Math.round(cp * 0.16) + "px monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText("VOSS", X + cp / 2, Y + cp * 0.27);
+      }
+      if (T.berth) { // a sleeping pod set into the wall
+        rr(0.08, 0.08, 0.84, 0.84, 0.18, "#4a5260", "rgba(0,0,0,.6)");
+        rr(0.16, 0.16, 0.68, 0.22, 0.08, "#dfe4ea");
+        ctx.fillStyle = "#3d6b8f"; ctx.fillRect(X + cp * 0.14, Y + cp * 0.46, cp * 0.72, cp * 0.38);
+        dot(0.82, 0.18, 0.04, "#5fdc9a");
+      }
+      if (T.breach) { // a torn hole: ragged metal round the edge, air streaming out, a red glow
+        ctx.shadowColor = "#ff3b30"; ctx.shadowBlur = cp * 0.5;
+        ctx.fillStyle = "#7b8089"; ctx.beginPath();
+        for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, r = 0.46 - hash(x * 3 + i, y * 5) * 0.12; ctx.lineTo(X + cp * (0.5 + Math.cos(a) * r), Y + cp * (0.5 + Math.sin(a) * r)); }
+        ctx.closePath(); ctx.fill(); ctx.shadowBlur = 0;
+        ctx.fillStyle = "#020309"; ctx.beginPath();
+        for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, r = 0.3 - hash(x + i * 7, y * 3 + i) * 0.1; ctx.lineTo(X + cp * (0.5 + Math.cos(a) * r), Y + cp * (0.5 + Math.sin(a) * r)); }
+        ctx.closePath(); ctx.fill();
+        dot(0.42, 0.45, 0.025, "#fff8e0"); dot(0.58, 0.56, 0.02, "rgba(220,230,255,.8)");
+        ctx.strokeStyle = "rgba(230,240,255,.4)"; ctx.lineWidth = cp * 0.025; ctx.setLineDash([cp * 0.08, cp * 0.06]); // air rushing in to the hole
+        for (const [a, b] of [[0.1, 0.2], [0.9, 0.3], [0.15, 0.85], [0.85, 0.8]]) { ctx.beginPath(); ctx.moveTo(X + a * cp, Y + b * cp); ctx.lineTo(X + cp * (0.5 + (a - 0.5) * 0.45), Y + cp * (0.5 + (b - 0.5) * 0.45)); ctx.stroke(); }
+        ctx.setLineDash([]);
       }
     }
     /* The missile silo. Concrete that varies square to square (pour joints, cracks, stains, painted
@@ -1033,6 +1185,7 @@
         if (c.kind === "papers" && / body$/.test(c.name || c.label || "")) { this.drawBody(c, cp, ox, oy); continue; }
         if (c.kind === "papers") { this.drawPapers(c, cp, ox, oy); continue; }
         if (c.kind === "abort" || c.kind === "escape") { this.drawSiloControl(c, cp, ox, oy); continue; }
+        if (c.kind === "breach") continue; // the hole (or its patch) is drawn as the ground
         const [body, stripe, light] = CHEST_LOOK[c.kind] || CHEST_LOOK.supply;
         const small = c.kind === "drop", big = c.kind === "legendary" || c.kind === "vault";
         const w = cp * (small ? 0.56 : big ? 0.86 : 0.76), hgt = cp * (small ? 0.38 : 0.5);
@@ -1240,6 +1393,7 @@
       if (t.hidden || t.combatant_hidden) ctx.globalAlpha = 0.55;
       const winged = starWinged(t);
       if (winged) drawSteelWings(ctx, cx, cy, r);
+      if (grafted(t)) drawGrafts(ctx, cx, cy, r);
       ctx.shadowColor = "rgba(0,0,0,.45)"; ctx.shadowBlur = cp * 0.12; ctx.shadowOffsetY = cp * 0.04;
       if (t.is_current) { ctx.beginPath(); ctx.arc(cx, cy, r + cp * 0.12, 0, Math.PI * 2); ctx.fillStyle = "#e0714f"; ctx.fill(); }
       ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);

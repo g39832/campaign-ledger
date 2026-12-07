@@ -1102,10 +1102,12 @@
     });
   }
   /* A boss's own phase 2 moment, instead of the plain banner: Steven Voss drives his shard of the
-     Hollow Star into his chest and grows steel wings (effects.js FX.starHeart). null = the banner. */
+     Hollow Star into his chest and grows steel wings (effects.js FX.starHeart); the Director's mask
+     shatters and the chimera grafts tear out (FX.finalGraft). null = the banner. */
   function phase2Scene(name) {
     if (!window.FX || !FX.starHeart) return null;
     if (/^\s*steven\s+voss\b/i.test(String(name || ""))) return (b) => FX.starHeart({ name: "Steven Voss", portrait: b.portrait });
+    if (/^\s*the\s+director\b/i.test(String(name || "")) && FX.finalGraft) return (b) => FX.finalGraft({ name: "The Director", portrait: b.portrait });
     return null;
   }
 
@@ -1348,6 +1350,9 @@
           k.name + " · " + k.hp + "/" + k.max_hp))) : null;
       const needs = m.targets === "none" ? false : !st.targets.size;
       const direct = m.targets === "none" && !m.pick_clone && m.key !== "clone_calling";
+      if (m.ready && m.area && opts.aim) return h("div", { class: "tech-row spell-row does-damage", "data-key": m.key },
+        h("div", { class: "sr-main" }, h("div", { class: "sr-name" }, h("b", null, m.name), ...tags), h("div", { class: "faint sr-what" }, m.info)),
+        h("button", { type: "button", class: "btn btn-sm btn-primary", "data-aim": m.key, onclick: () => opts.aim(m) }, icon("swords", "sm"), " Aim it"));
       const btn = m.ready ? (open || direct
         ? h("button", { type: "button", class: "btn btn-sm btn-primary", "data-go": m.key, disabled: open && (needs || (m.pick_clone && !st.clones.size)),
           onclick: (e) => go(m, e.currentTarget) }, open && !direct ? "Go" : m.button)
@@ -1372,7 +1377,7 @@
 
   /* ---- loot: what's in a chest, by rarity ----------------------------------------------------- */
   const RARITY = { common: ["Common", "#b9b4a8"], uncommon: ["Uncommon", "#5fc46a"], rare: ["Rare", "#4f9cf0"], epic: ["Epic", "#b06cf0"], legendary: ["Legendary", "#f0a43a"] };
-  const CHEST_ICON = { supply: "backpack", military: "swords", medical: "heart-pulse", vault: "shield", experimental: "zap", legendary: "crown", drop: "backpack", papers: "scroll-text", abort: "key-round", escape: "footprints" };
+  const CHEST_ICON = { supply: "backpack", military: "swords", medical: "heart-pulse", vault: "shield", experimental: "zap", legendary: "crown", drop: "backpack", papers: "scroll-text", abort: "key-round", escape: "footprints", breach: "circle-alert" };
   /** A list of items: name, rarity, how many, what it does; opts.take(item) / opts.remove(item) add buttons. */
   function lootList(items, opts) {
     opts = opts || {};

@@ -53,6 +53,9 @@ def create(conn, cid, theme, level=1, seed=None, name=None, prev=None, prefix=""
     elif theme == "silo":  # and the missile silo (tougher each level down; the launch bay at the bottom)
         from .silo import furnish as silo_furnish
         silo_furnish(conn, mid)
+    elif theme == "space":  # and the space chase (crew aboard, the chase itself)
+        from .space import furnish as space_furnish
+        space_furnish(conn, mid)
     return mid
 
 
@@ -213,6 +216,28 @@ def api_silo(map_id):
     return jsonify(_maps().dm_state(map_id))
 
 
+@bp.post("/maps/<int:map_id>/space")
+def api_space(map_id):
+    """The DM runs the space chase by hand. {action: tail | planet | closer | further | board | breach | reset}"""
+    from . import space
+    action = str((request.get_json(silent=True) or {}).get("action") or "")
+    with tx() as conn:
+        if action in space.OUTCOMES:
+            space.decide(conn, map_id, action)
+        elif action in ("closer", "further"):
+            space.nudge(conn, map_id, -1 if action == "closer" else 1)
+        elif action == "board":
+            space.board(conn, map_id)
+        elif action == "breach":
+            if space.open_breach(conn, map_id) is None:
+                raise F.ApiError("There's nowhere left for a breach")
+        elif action == "reset":
+            space.reset(conn, map_id)
+        else:
+            raise F.ApiError("Pick what happens")
+    return jsonify(_maps().dm_state(map_id))
+
+
 @bp.post("/maps/<int:map_id>/next-level")
 def api_next(map_id):
     """The DM takes the party down the stairs now (or opens the next level to get it ready)."""
@@ -297,14 +322,15 @@ def api_reroll(map_id):
         _reveal_box(conn, map_id, start["box"], True)
         look_around(conn, map_id)
         M._bump(conn, map_id)
-        if d["theme"] in ("futureprison", "lab", "silo"):  # new rooms: new enemies and chests
+        if d["theme"] in ("futureprison", "lab", "silo", "space"):  # new rooms: new enemies and chests
             from .lab import furnish as lab_furnish
             from .prison import clear, furnish
             from .silo import furnish as silo_furnish
+            from .space import furnish as space_furnish
             clear(conn, map_id)
             if d["theme"] == "silo":
                 conn.execute("DELETE FROM map_tokens WHERE map_id = ? AND label = 'Steven Voss'", (map_id,))
-            {"lab": lab_furnish, "silo": silo_furnish}.get(d["theme"], furnish)(conn, map_id)
+            {"lab": lab_furnish, "silo": silo_furnish, "space": space_furnish}.get(d["theme"], furnish)(conn, map_id)
     return jsonify(M.dm_state(map_id))
 
 

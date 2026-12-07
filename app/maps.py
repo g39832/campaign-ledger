@@ -29,11 +29,16 @@ TERRAIN = ("floor", "wall", "water", "difficult", "pit", "door", "foliage",
            "terminal", "machinery", "cryo",
            # the missile silo (app/silo_layout.py): walkable ones first, then the solid ones
            "concrete", "hazard", "catwalk", "cable", "coolant", "silodoor", "lift", "pad", "escape",
-           "concretewall", "beacon", "shaft", "missile", "fueltank", "pipes", "reactor", "console", "bunk", "rack", "crate")
+           "concretewall", "beacon", "shaft", "missile", "fueltank", "pipes", "reactor", "console", "bunk", "rack", "crate",
+           # the space chase (app/space_layout.py): walkable ones first, then the solid ones
+           "deck", "hatch", "airlock", "patch",
+           "void", "hull", "viewport", "helm", "gunseat", "engine", "cargo", "berth", "breach")
 # The silo's walls, the open launch shaft, the missiles and the heavy things in its rooms.
 SILO_SOLID = {"concretewall", "beacon", "shaft", "missile", "fueltank", "pipes", "reactor", "console", "bunk", "rack", "crate"}
 # Steel walls, sealed doors and big machines: nobody walks into or through them.
-SCIFI_SOLID = {"bulkhead", "sealed", "panel", "redlight", "camera", "turret", "terminal", "machinery", "cryo"} | SILO_SOLID
+# The space chase: open space, the hull and what's bolted to the deck.
+SPACE_SOLID = {"void", "hull", "viewport", "helm", "gunseat", "engine", "cargo", "berth", "breach"}
+SCIFI_SOLID = {"bulkhead", "sealed", "panel", "redlight", "camera", "turret", "terminal", "machinery", "cryo"} | SILO_SOLID | SPACE_SOLID
 # Squares a token can't stand in when the app places tokens for you.
 BLOCKING = {"wall", "pit", "water", "lava", "tree", "table", "rock"} | SCIFI_SOLID
 # Solid squares nobody can walk into or through (a player's move is refused).
@@ -308,6 +313,8 @@ def dm_state(map_id):
     m["chests"] = chests_for(conn, map_id, "dm")
     from .silo import public as silo_public
     m["silo"] = silo_public(conn, m)
+    from .space import public as space_public
+    m["space"] = space_public(conn, m)
     from .campaigns import get_campaign
     roam_open = bool(get_campaign(m["campaign_id"])["settings"]["players"].get("roam_open", True))
     return {"map": m, "tokens": tokens_for(conn, map_id, enc["current_id"] if enc and enc["status"] == "active" else None),
@@ -401,6 +408,8 @@ def player_view(conn, map_id, player):
     public["chests"] = chests_for(conn, map_id, "player", m)
     from .silo import public as silo_public
     public["silo"] = silo_public(conn, m)  # the launch bay: countdown, keys, how it ended
+    from .space import public as space_public
+    public["space"] = space_public(conn, m)  # the chase: the gap, the helm, the guns, breaches
     visible = {t["id"] for t in tokens}
     zones = [z for z in fight_zones(conn, map_id, enc) if z["token"] in visible]
     return {"map": public, "tokens": tokens, "pings": recent_pings(map_id), "zones": zones}

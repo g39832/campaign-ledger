@@ -42,8 +42,8 @@ def test_old_prison_is_unchanged():
 # ---- enemies ----------------------------------------------------------------------------------
 
 def test_ten_enemies_with_their_own_stats_moves_and_tactics():
-    from app.prison_monsters import LAB_NAMES, SILO_NAMES
-    assert len(NAMES) == 10 and set(NAMES) | set(LAB_NAMES) | set(SILO_NAMES) == set(TACTICS)  # (the lab's and silo's have tactics too)
+    from app.prison_monsters import LAB_NAMES, SILO_NAMES, SPACE_NAMES
+    assert len(NAMES) == 10 and set(NAMES) | set(LAB_NAMES) | set(SILO_NAMES) | set(SPACE_NAMES) == set(TACTICS)  # (the lab's, silo's and space chase's have tactics too)
     blocks = [BY_NAME[n] for n in NAMES]
     assert len({(b["max_hp"], b["ac"], b["cr"]) for b in blocks}) == 10, "different health, defense and difficulty"
     assert BY_NAME["Prison Warden"]["boss"] and BY_NAME["Prison Warden"]["phase2"]

@@ -13,7 +13,9 @@ control and combos. Seven moves, each a spell row on his sheet with `technique: 
 His weapon is his "Slash" attack row (+2 to hit, 2d8+4): every "weapon damage" below is that.
 His technique save DC is 8 + proficiency + Dexterity.
 
-- Phantom Blade: a sweep at every enemy picked within 10 ft (one attack roll each). Each one hit is
+- Phantom Blade (2026-12-06, Grayson: a cone again that he can move): a 15 ft cone out of Yamato that he
+  points on the map (drag to turn it); every enemy in it is hit-checked with ONE attack roll against each
+  one's AC, one damage roll (like the old Wide Slash). Each one hit is
   knocked back 10 ft or Slowed (half speed until the end of its next turn). The DM picks per enemy;
   left on "by size" it goes: Medium or smaller knocked back, Large slowed, Huge or bigger only hurt.
 - Upper Slash: one enemy within 5 ft. On a hit it's Launched until its own next turn starts:
@@ -56,9 +58,11 @@ STORM_DR = 3            # damage he doesn't take per hit until his next turn aft
 SHEATHED = "Storm Wave: blade sheathed"
 MIRAGE = "Mirage"
 
+PHANTOM_CONE = 15  # Phantom Blade's cone, in feet
+
 TECHNIQUES = {
     "phantom_blade": {"name": "Phantom Blade", "cooldown": 2, "clones": "", "targets": "many", "action": True,
-                      "info": "Wide slash at every enemy you pick within 10 ft · knocks back or slows (DM picks; by size)"},
+                      "info": "15 ft cone out of you: point it on the map · hits every enemy in it · knocks back or slows (DM picks; by size)"},
     "storm_wave": {"name": "Storm Wave", "cooldown": 5, "clones": "uses up all", "targets": "one", "action": True,
                    "info": "Ultimate · turn 1 sheathe, a later turn release at an enemy within 10 ft · every clone out adds the weapon dice (max 3) · Dex save for half · -3 damage taken per hit until your next turn"},
     "upper_slash": {"name": "Upper Slash", "cooldown": 1, "clones": "", "targets": "one", "action": True,
@@ -274,7 +278,8 @@ def state(conn, eid, cb_id, ch):
                     "info": t["info"], "stage": stage, "ready": not why, "why": why,
                     "button": {"storm_wave": {"": "Sheathe", "sheathed": "Sheathed", "release": "Release Storm Wave"}[stage],
                                "mirage": "End Mirage" if stage == "on" else "Use"}.get(key, "Use"),
-                    "mirage_dc": mirage_dc(len(clones)) if key == "mirage" else None})
+                    "mirage_dc": mirage_dc(len(clones)) if key == "mirage" else None,
+                    "area": {"kind": "cone", "size": PHANTOM_CONE} if key == "phantom_blade" else None})
     return {"moves": out, "weapon": {"bonus": bonus, "damage": dmg}, "dc": _dc(ch),
             "clones": [{"id": k["id"], "name": k["name"], "hp": k["hp"], "max_hp": k["max_hp"]} for k in clones],
             "foes": [{"id": f["id"], "name": f["name"]} for f in _foes(ctx, me)] if live else [],
@@ -356,10 +361,10 @@ def _engine(ctx, caster_id, spec, targets, viewer, free=True):
 def _phantom_blade(ctx, me, ch, name, cd, targets, clones, data, viewer):
     from .movement import check_reach, shove
     _need_targets(ctx, me, targets, name)
-    check_reach(ctx.conn, ctx.enc["id"], me["id"], targets, 10, name)
+    check_reach(ctx.conn, ctx.enc["id"], me["id"], targets, PHANTOM_CONE, name)
     bonus, dmg = _weapon(ch)
     res = _engine(ctx, me["id"], {"name": name, "effect": "damage", "dice": dmg, "hit": "attack", "attack_bonus": bonus,
-                                  "damage_type": "slashing"}, targets, viewer)
+                                  "damage_type": "slashing", "area": f"{PHANTOM_CONE} ft cone"}, targets, viewer)
     picks = data.get("rider") if isinstance(data.get("rider"), dict) else {}
     lines = [res["summary"]]
     for r in res["targets"]:

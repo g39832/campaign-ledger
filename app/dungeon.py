@@ -32,13 +32,18 @@ THEMES = {
     "silo": {"name": "Missile silo", "bg": "#16171a", "exit_word": "the freight lift",
              "about": "Four levels down a concrete missile silo round one great launch shaft: Voss's machines on every level, "
                       "and at the bottom the launch bay, a giant robot, three missiles, and Steven Voss by his escape lift."},
+    "space": {"name": "Space chase", "bg": "#05060d",
+              "about": "A stolen Voss courier ship chasing Steven's shuttle to a giant planet: hold the helm to close the gap, "
+                       "man the guns against boarding pods, patch hull breaches, and get shot down onto the planet at the end."},
 }
 # what you can't walk through (doors and rubble you can)
 SOLID = {"wall", "pit", "water", "lava", "tree", "table", "rock",
          # the abandoned (sci-fi) prison: steel walls, sealed doors, machines
          "bulkhead", "sealed", "panel", "camera", "turret", "redlight", "terminal", "machinery", "cryo",
          # the missile silo (app/silo_layout.py)
-         "concretewall", "beacon", "shaft", "missile", "fueltank", "pipes", "reactor", "console", "bunk", "rack", "crate"}
+         "concretewall", "beacon", "shaft", "missile", "fueltank", "pipes", "reactor", "console", "bunk", "rack", "crate",
+         # the space chase (app/space_layout.py)
+         "void", "hull", "viewport", "helm", "gunseat", "engine", "cargo", "berth", "breach"}
 ROOM_NAMES = ["Guard post", "Storeroom", "Shrine", "Barracks", "Library", "Armory", "Crypt", "Kitchen", "Well room", "Trophy hall",
               "Torture chamber", "Old chapel", "Workshop", "Collapsed hall"]
 BOSS_NAMES = {"dungeon": ["The Throne Room", "The Bone Hall", "The Black Altar"], "cave": ["The Great Cavern", "The Lair", "The Deep Pool"],
@@ -47,7 +52,7 @@ BOSS_NAMES = {"dungeon": ["The Throne Room", "The Bone Hall", "The Black Altar"]
               "desert": ["The Sunken Tomb", "The Sun Temple", "The Pharaoh's Vault"], "ice": ["The Frozen Throne", "The Glacier Heart", "The Frost Wyrm's Den"],
               "sewer": ["The Great Cistern", "The Rat King's Nest", "The Outflow"], "volcano": ["The Magma Forge", "The Fire Lord's Seat", "The Caldera"],
               "futureprison": ["The Warden's Command Deck", "Central Control", "The Execution Chamber"],
-              "lab": ["Containment hall", "Quarantine wing", "Specimen hold"], "silo": ["Freight lift"]}
+              "lab": ["Containment hall", "Quarantine wing", "Specimen hold"], "silo": ["Freight lift"], "space": ["The bridge"]}
 
 
 def _k(x, y):
@@ -493,6 +498,10 @@ def generate(theme="dungeon", seed=None, level=1):
         from .silo_layout import generate as silo_generate
         g = silo_generate(seed, level, path_len)
         g["terrain"] = _floor_back(g["terrain"], g["rooms"], "concretewall", g["cols"], g["rows"])
+        return dict(g, theme=theme, seed=seed, bg_color=THEMES[theme]["bg"])
+    if theme == "space":  # the chase: one ship in open space (app/space_layout.py)
+        from .space_layout import generate as space_generate
+        g = space_generate(seed, level, path_len)
         return dict(g, theme=theme, seed=seed, bg_color=THEMES[theme]["bg"])
     for attempt in range(20):  # a layout where the stairs can't be reached is thrown away
         rnd = random.Random(seed + attempt * 7919)

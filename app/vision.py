@@ -14,7 +14,8 @@ import math
 
 VISION_FT = 40
 OPAQUE = {"wall", "rock", "tree", "bulkhead", "sealed", "panel", "camera", "turret", "redlight", "machinery",
-          "concretewall", "beacon", "pipes", "missile", "fueltank", "reactor"}  # the missile silo
+          "concretewall", "beacon", "pipes", "missile", "fueltank", "reactor",  # the missile silo
+          "hull", "engine"}  # the space chase
 
 
 def _ft_per_square(m):

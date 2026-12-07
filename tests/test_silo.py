@@ -249,3 +249,46 @@ def test_only_the_story_enemies_keep_their_pictures(tmp_path):
     conn = sqlite3.connect(path)
     pics = dict(conn.execute("SELECT name, portrait FROM creatures").fetchall())
     assert {n for n, p in pics.items() if p} == {"Steven Voss", "Ironclad Harlan", "The Director"}
+
+
+def test_no_healing_items_anywhere_in_the_silo(api, joined, tmp_path):
+    """2026-12-06: the silo's crates hold only credits; crates already made lose any healing items (v24)."""
+    import json
+    import random
+    import sqlite3
+
+    from app import db as DB
+    from app import loot as LOOT
+    for seed in range(200):
+        assert all(i["type"] == "coins" for i in LOOT.roll_chest("silo", seed)), seed
+    crates = 0
+    for st in _levels(api, joined["camp"]):
+        for c in st["map"]["chests"]:
+            assert c["kind"] != "lab"
+            if c["kind"] == "silo":
+                crates += 1
+                api.post(f"/api/chests/{c['id']}/roll", {})
+        for c in api.get(f"/api/maps/{st['map']['id']}")["map"]["chests"]:
+            assert all(i["type"] != "med" for i in c.get("loot") or []), c
+    assert crates, "the silo still has its (money-only) crates"
+
+    path = tmp_path / "old.sqlite3"
+    DB.migrate(str(path))
+    conn = sqlite3.connect(path)
+    conn.execute("PRAGMA foreign_keys = OFF")
+    conn.execute("INSERT INTO maps (id, uid, campaign_id, name, dungeon, created_at, updated_at) VALUES (1, 'm', 1, 'S', ?, 'x', 'x')",
+                 (json.dumps({"theme": "silo", "level": 1}),))
+    rolled = LOOT.roll_chest("lab", 7)
+    assert any(i["type"] == "med" for i in rolled)
+    conn.execute("INSERT INTO chests (uid, map_id, kind, x, y, label, loot, added, created_at, updated_at) "
+                 "VALUES ('a', 1, 'lab', 3, 4, 'Silo Supply Crate', ?, '[]', 'x', 'x')", (json.dumps(rolled),))
+    conn.execute("INSERT INTO chests (uid, map_id, kind, x, y, label, added, created_at, updated_at) "
+                 "VALUES ('b', 1, 'lab', 5, 4, 'Silo Supply Crate', ?, 'x', 'x')", (json.dumps([LOOT.make("stim", random.Random(1))]),))
+    conn.execute("PRAGMA user_version = 23")
+    conn.commit()
+    conn.close()
+    DB.migrate(str(path))
+    conn = sqlite3.connect(path)
+    for kind, loot, added in conn.execute("SELECT kind, loot, added FROM chests"):
+        assert kind == "silo"
+        assert all(i["type"] != "med" for i in json.loads(loot or "[]") + json.loads(added))

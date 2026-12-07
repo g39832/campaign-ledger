@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 
 from flask import current_app, g
 
-SCHEMA_VERSION = 23
+SCHEMA_VERSION = 25
 
 MIGRATIONS = {
     1: """
@@ -461,6 +461,10 @@ MIGRATIONS = {
     22: lambda conn: importlib.import_module(".silo", __package__).swap_door_note(conn),
     # v23 (2026-11-30): pictures only on the story enemies (Steven Voss, Ironclad Harlan, The Director).
     23: lambda conn: importlib.import_module(".prison_monsters", __package__).remove_basic_portraits(conn),
+    # v24 (2026-12-06): no healing items in the missile silo; its crates hold only credits now.
+    24: lambda conn: importlib.import_module(".silo", __package__).strip_healing(conn),
+    # v25 (2026-12-06): the Director's phase 2 (Final Graft: chimera moves, 50 ft.), also on the one already in a fight.
+    25: lambda conn: importlib.import_module(".prison_monsters", __package__).update_director(conn),
 }
 
 

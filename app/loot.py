@@ -104,11 +104,17 @@ CHESTS = {
     # loose papers in the laboratory (app/lab_papers.py): what they say is set when they're put down
     "papers": {"name": "Loose papers", "items": (0, 0), "odds": {"common": 100}, "types": [], "coins": None, "magic": 0,
                "about": "Notes and clues to read (the reader gets them as a handout)."},
+    # the missile silo's crates (app/silo.py): money only, no healing items anywhere in the silo (2026-12-06)
+    "silo": {"name": "Silo Supply Crate", "items": (0, 0), "odds": {"common": 100}, "types": [], "coins": ("2d8", "gp"),
+             "magic": 0, "money": "lab", "about": "Some credits. No healing items."},
     # the missile silo's launch bay (app/silo.py): the three abort keys and Steven's escape lift (nothing inside)
     "abort": {"name": "Launch abort key", "items": (0, 0), "odds": {"common": 100}, "types": [], "coins": None, "magic": 0,
               "about": "Turn all three to stop the launch."},
     "escape": {"name": "Steven's escape lift", "items": (0, 0), "odds": {"common": 100}, "types": [], "coins": None, "magic": 0,
                "about": "Reach it to stop Steven getting away (the missiles launch)."},
+    # the space chase (app/space.py): a hole in the hull, patched by a hero next to it (nothing inside)
+    "breach": {"name": "Hull breach", "items": (0, 0), "odds": {"common": 100}, "types": [], "coins": None, "magic": 0,
+               "about": "Patch it to stop the ship slowing down."},
     "drop": {"name": "Dropped gear", "items": (0, 0), "odds": {"common": 100}, "types": [], "coins": None, "magic": 0,
              "about": "What a fallen enemy was carrying."},
 }

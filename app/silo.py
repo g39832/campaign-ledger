@@ -88,6 +88,17 @@ def swap_door_note(conn):
                  (BODY, notes, BODY))
 
 
+def strip_healing(conn):
+    """No healing items in the silo (2026-12-06): crates already on silo maps become money-only crates, and
+    anything healing already rolled or added into a chest there is taken out."""
+    ids = [r[0] for r in conn.execute("SELECT id FROM maps WHERE dungeon LIKE '%\"silo\"%'")]
+    for mid in ids:
+        conn.execute("UPDATE chests SET kind = 'silo' WHERE map_id = ? AND kind = 'lab'", (mid,))
+        for cid, loot, added in conn.execute("SELECT id, loot, added FROM chests WHERE map_id = ?", (mid,)).fetchall():
+            keep = [json.dumps([i for i in json.loads(v) if i.get("type") != "med"]) if v else v for v in (loot, added)]
+            conn.execute("UPDATE chests SET loot = ?, added = ? WHERE id = ?", (keep[0], keep[1], cid))
+
+
 def _note(title, text, rnd):
     return {"id": "%08x" % rnd.getrandbits(32), "name": title, "qty": 1, "rarity": "common", "type": "note", "weight": 0, "desc": text}
 
@@ -165,7 +176,7 @@ def furnish(conn, map_id, foes_only=False):
         if foes_only:
             M._bump(conn, map_id)
             return
-        chest("lab", check, "Silo Supply Crate")
+        chest("silo", check, "Silo Supply Crate")
         _papers(conn, map_id, level, [check], used, m, rnd)
         for i, (x, y) in enumerate(abort_spots()):
             add_chest(conn, map_id, "abort", x, y, None, False, f"Launch abort key {i + 1}", "placed", [], 1)
@@ -192,7 +203,7 @@ def furnish(conn, map_id, foes_only=False):
     spots = middle[:]
     rnd.shuffle(spots)
     for r in spots[:CRATES_PER_LEVEL]:
-        chest("lab", r, "Silo Supply Crate")
+        chest("silo", r, "Silo Supply Crate")
     _papers(conn, map_id, level, [r for r in middle if r not in spots[:CRATES_PER_LEVEL]] or middle, used, m, rnd)
     M._bump(conn, map_id)
 

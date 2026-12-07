@@ -123,7 +123,7 @@ def _dm_reply(map_id, **extra):
 @bp.get("/api/chest-kinds")
 def api_kinds():
     return jsonify({"kinds": [{"key": k, "name": v["name"], "about": v["about"], "lock": v.get("lock", "")}
-                              for k, v in LOOT.CHESTS.items() if k not in ("drop", "papers", "abort", "escape")],
+                              for k, v in LOOT.CHESTS.items() if k not in ("drop", "papers", "abort", "escape", "breach")],
                     "cards": LOOT.CARDS, "rarities": [{"key": k, "name": LOOT.RARITY_NAME[k]} for k in LOOT.RARITIES]})
 
 
@@ -342,10 +342,12 @@ def api_play_open(chest_id):
         if not next_to(t, r["x"], r["y"]):
             raise F.ApiError("Walk up to it first: stand next to the chest", status=403)
         name = r["label"] or LOOT.CHESTS.get(r["kind"], LOOT.CHESTS["supply"])["name"]
-        silo_kind = r["kind"] in ("abort", "escape")
+        silo_kind = r["kind"] in ("abort", "escape", "breach")  # the launch bay's controls, the ship's breaches
+        story = None
         if silo_kind:  # the launch bay: refused once it's all over
-            from .silo import use
-            use(conn, m, r, ch)
+            from . import silo, space
+            story = space if r["kind"] == "breach" else silo
+            story.use(conn, m, r, ch)
         if not r["opened"]:
             if r["locked_by"] and not LOOT.has_item(ch, r["locked_by"]) and not LOOT.has_item(ch, "Omega clearance badge"):
                 raise F.ApiError(f"Locked. It needs a {r['locked_by']}", status=403, needs=r["locked_by"])
@@ -358,9 +360,8 @@ def api_play_open(chest_id):
                      if r["kind"] == "papers" else
                      f"{ch['name']} opens the {name}" + (f" with the {r['locked_by']}" if r["locked_by"] else ""))
             _maps()._bump(conn, m["id"])
-            if silo_kind:  # the third key turned, or Steven reached: the ending
-                from .silo import after_use
-                after_use(conn, m, r, ch)
+            if silo_kind:  # the third key turned, or Steven reached: the ending (or a breach patched)
+                story.after_use(conn, m, r, ch)
         if r["kind"] == "papers":  # whoever reads it gets it as a handout (once each)
             _read_papers(conn, m, r, ch)
         r = _row(conn, chest_id)

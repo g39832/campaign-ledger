@@ -199,3 +199,20 @@ def test_phone_uses_techniques_on_his_turn_only(api, battlemap, monkeypatch):
     api.post(f"/api/encounters/{eid}/set-turn", {"combatant_id": by["Bandit 2"]["id"]})
     err = pa.post("/api/play/me/technique", {"index": t["phantom_blade"]["index"], "targets": [by["Bandit 1"]["id"]], "op_id": "u2"}, 403)
     assert "your turn" in err["error"]
+
+
+def test_phantom_blade_is_a_cone_he_aims_and_reaches_15_ft(api, battlemap, monkeypatch):
+    """2026-12-06: Phantom Blade is a 15 ft cone again (the phone points it on the map, every enemy in it is hit)."""
+    eid, by, _ = fight(api, battlemap, monkeypatch, clones=0)
+    me = next(c for c in api.get(f"/api/encounters/{eid}")["combatants"] if c["id"] == by["Aria"]["id"])
+    pb = next(m for m in me["techniques"]["moves"] if m["key"] == "phantom_blade")
+    assert pb["area"] == {"kind": "cone", "size": Y.PHANTOM_CONE} and "cone" in pb["info"]
+    b1 = tok(api.get(f"/api/maps/{battlemap['mid']}"), "Bandit 1")
+    aria = tok(api.get(f"/api/maps/{battlemap['mid']}"), "Aria")
+    api.post(f"/api/tokens/{b1['id']}/move", {"x": aria["x"] + 3, "y": aria["y"], "free": True})  # 15 ft away: in the cone
+    st = tech(api, eid, by, "phantom_blade", targets=[by["Bandit 1"]["id"]])
+    assert "Phantom Blade" in st["technique"]["summary"]
+    from pathlib import Path
+    js = (Path(__file__).resolve().parents[1] / "app/static/js")
+    assert 'startAimUse({ index: m.index, name: m.name }, m.area, "technique")' in (js / "play.js").read_text(encoding="utf-8")
+    assert '"data-aim": m.key' in (js / "core.js").read_text(encoding="utf-8")

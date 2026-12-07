@@ -97,6 +97,48 @@ NAMES = [m["name"] for m in PRISON_MONSTERS]
 # --- the laboratory (app/lab.py): five floors, the enemies get tougher the higher you climb -------
 LAB_HOMEBREW = "Homebrew enemy from the laboratory."
 # (2026-11-09, Grayson: the troops are weaker: 1 lower AC, and to hit only +1 or +2, +3 at most; the Head Researcher unchanged)
+# The Director's phase 2 (2026-12-06, Grayson: "make a second phase for the director"). At half HP the
+# mirrored mask cracks and it injects every Project Chimera sample into itself at once: claws, a serpent
+# tail, a second maw, spore sacs. Faster (50 ft.), and the chimera moves below (the fight engine's short
+# form, like Steven's: conditions, push and pull, areas and cooldowns all work in a fight).
+# core.js L.phase2Scene plays effects.js FX.finalGraft for it; mapview.js draws the grafts on its token.
+FINAL_GRAFT = ("Final Graft (phase 2). At half HP the mirrored mask cracks and the Director drives every Project Chimera "
+               "sample into its own veins at once. Its body tears open into a chimera: hooked claws, a serpent tail, a second "
+               "maw down its chest, spore sacs along its back. It moves 50 ft. and gains the chimera moves.")
+DIRECTOR_PHASE2 = "\n".join([
+    "Chimera Maw: +8 to hit, 4d10+4 piercing damage, reach 10 ft, look bite",
+    "Serpent Tail: +8 to hit, 3d8+4 poison damage, Poisoned 1 rounds, pull 15 ft, reach 15 ft, 1 turn cooldown, look venom",
+    "Rending Pounce: +8 to hit, 3d10+4 slashing damage, Prone 1 rounds, push 10 ft, reach 10 ft, 2 turn cooldown, look slash",
+    "Spore Burst: +8 to hit, 6d6 poison damage, Poisoned 1 rounds, 20 ft radius, range 0, 3 turn cooldown, look venom",
+    "Hive Scream: +8 to hit, 4d8 psychic damage, Frightened 1 rounds, push 15 ft, 30 ft cone, range 0, 4 turn cooldown, look arcane",
+])
+
+
+def update_director(conn):
+    """v25: the Director already in the library and in fights gets its phase 2 (the moves, 50 ft. in phase 2,
+    the Final Graft trait). Its other attacks, HP and anything else the DM changed stay as they are."""
+    import json
+    from .monster_book import BY_NAME
+    new = BY_NAME["The Director"]
+
+    def traits(old):
+        lines = [x for x in str(old or "").split("\n") if x.strip() and not x.startswith("Final Graft (phase 2)")]
+        return "\n".join(lines[:-1] + [FINAL_GRAFT] + lines[-1:] if lines and lines[-1] == LAB_HOMEBREW else lines + [FINAL_GRAFT])
+
+    for row in conn.execute("SELECT id, traits FROM creatures WHERE name = 'The Director'").fetchall():
+        conn.execute("UPDATE creatures SET phase2 = ?, has_phase2 = 1, speed = ?, traits = ? WHERE id = ?",
+                     (new["phase2"], new["speed"], traits(row[1]), row[0]))
+    for row in conn.execute("SELECT id, statblock FROM combatants WHERE name LIKE 'The Director%' AND kind = 'enemy'").fetchall():
+        try:
+            sb = json.loads(row[1] or "{}")
+        except ValueError:
+            continue
+        if sb.get("base_name", "The Director") != "The Director":
+            continue
+        sb.update(phase2=new["phase2"], has_phase2=True, speed=new["speed"], traits=traits(sb.get("traits")))
+        conn.execute("UPDATE combatants SET statblock = ? WHERE id = ?", (json.dumps(sb), row[0]))
+
+
 LAB_MONSTERS = [
     _m("Lab Assistant Drone", "Small construct, unaligned", "1/2", 16, 12, "fly 30 ft. (hover)", (6, 15, 12, 8, 12, 3), [
         "Sedative Needle. Melee Weapon Attack: +1 to hit, reach 5 ft. Hit: 5 (1d6 + 2) poison damage, look venom.",
@@ -143,7 +185,7 @@ LAB_MONSTERS = [
     # Yamato and Gnocchi (levels 4-5) WITH Zephyra (level 15) at their side: lots of HP and two legendary
     # resistances so Zephyra's big spells don't end it in a round, and (Grayson, 2026-11-15) harder-hitting attacks: +7, DC 15.
     # About 70 damage a round if everything lands.
-    _boss(_m("The Director", "Medium humanoid (augmented), neutral evil", "10", 300, 15, "30 ft.", (12, 16, 18, 20, 16, 18), [
+    _boss(_m("The Director", "Medium humanoid (augmented), neutral evil", "10", 300, 15, "30 ft. (50 ft. in phase 2)", (12, 16, 18, 20, 16, 18), [
         "Multiattack. The Director makes two attacks: Graft Claw up close or Gene Ray at range, in any mix; Mind Splice can take the place of one.",
         "Graft Claw. Melee Weapon Attack: +7 to hit, reach 10 ft. Hit: 17 (3d8 + 4) slashing damage, look slash.",
         "Gene Ray. Ranged Spell Attack: +7 to hit, range 60 ft. Hit: 19 (3d10 + 3) necrotic damage, look venom.",
@@ -155,13 +197,14 @@ LAB_MONSTERS = [
                "hidden lift behind the safe. The DM decides whether it gets away.",
                "Interest in Stone (DM only, don't say it out loud). The Director watches any creature that fights with "
                "stone or earth very closely, and would rather capture it than kill it: it never aims Splice Spray at it.",
+               FINAL_GRAFT,
                LAB_HOMEBREW],
        resistances="poison, acid", condition_immunities="poisoned, frightened",
        senses="darkvision 60 ft., passive Perception 16", languages="Common, five others"),
         boss=True, tagline="Director of Project Chimera", legendary_per_round=2, legendary_resistance=2, has_phase2=True,
         legendary="Shift. The Director moves up to 15 ft. without provoking opportunity attacks.\n"
                   "Lash. Graft Claw. Melee Weapon Attack: +7 to hit, reach 10 ft. Hit: 17 (3d8 + 4) slashing damage, look slash.",
-        phase2="Final Graft. Chimera Maw. Melee Weapon Attack: +8 to hit, reach 10 ft. Hit: 26 (4d10 + 4) piercing damage, look bite.",
+        phase2=DIRECTOR_PHASE2,
         loot="The key to the Director's safe (one rare magic item), a pouch of lab credits, and a sealed folder stamped "
              "E SERIES — CONFIDENTIAL (the DM decides when it's opened)."),
 ]
@@ -235,6 +278,36 @@ SILO_MONSTERS = [
 ]
 SILO_NAMES = [m["name"] for m in SILO_MONSTERS]
 
+# ---- the space chase (2026-12-06): Voss boarding crews, cutting in from pods (app/space.py) -----------
+SPACE_HOMEBREW = "Homebrew enemy from the space chase."
+SPACE_MONSTERS = [
+    _m("Voss Hull Crawler", "Small construct, unaligned", "1", 22, 14, "30 ft., climb 30 ft.", (8, 16, 12, 4, 10, 3), [
+        "Cutter Torch. Melee Weapon Attack: +5 to hit, reach 5 ft. Hit: 7 (1d8 + 3) fire damage, look flames.",
+        "Rivet Spit. Ranged Weapon Attack: +5 to hit, range 30/60 ft. Hit: 5 (1d4 + 3) piercing damage, look arrow.",
+    ], traits=["Mag Clamps. It walks on walls and ceilings, and a hull breach can't pull it.",
+               "Hull Cutter (DM). Next to the hull at the end of its turn, it can cut a new breach instead of attacking.",
+               SPACE_HOMEBREW],
+       immunities="poison, psychic", vulnerabilities="lightning", condition_immunities="poisoned, charmed, frightened",
+       senses="darkvision 60 ft., passive Perception 10"),
+    _m("Voss Boarding Trooper", "Medium humanoid (human), lawful evil", "2", 45, 15, "30 ft.", (14, 14, 14, 10, 11, 9), [
+        "Multiattack. The trooper makes two attacks with its shock baton, or fires its breach shotgun once.",
+        "Shock Baton. Melee Weapon Attack: +4 to hit, reach 5 ft. Hit: 6 (1d8 + 2) lightning damage, look sparks.",
+        "Breach Shotgun. Ranged Weapon Attack: +4 to hit, range 15/45 ft. Hit: 11 (2d8 + 2) piercing damage, look laser.",
+    ], traits=["Mag Boots. A hull breach can't pull it, and it can't be knocked prone.",
+               "Sealed Suit. It breathes fine in vacuum.", SPACE_HOMEBREW],
+       senses="passive Perception 11", languages="Common"),
+    _m("Voss Void Marine", "Medium humanoid (human), lawful evil", "4", 68, 17, "30 ft.", (16, 14, 16, 11, 12, 10), [
+        "Multiattack. The marine makes two pulse rifle attacks.",
+        "Pulse Rifle. Ranged Weapon Attack: +6 to hit, range 80/240 ft. Hit: 8 (1d10 + 3) radiant damage, look laser.",
+        "Combat Knife. Melee Weapon Attack: +5 to hit, reach 5 ft. Hit: 6 (1d6 + 3) slashing damage, look slash.",
+        "Grav Grenade (Recharge 5–6). 10-ft. radius sphere within 60 ft.: each creature in it must make a DC 13 Strength save, taking 14 (4d6) force damage on a failure, or half as much on a success, look arcane.",
+    ], traits=["Mag Boots. A hull breach can't pull it, and it can't be knocked prone.",
+               "Sealed Suit. It breathes fine in vacuum.",
+               "Squad Leader. Voss boarders within 30 ft. of it that can see it can't be frightened.", SPACE_HOMEBREW],
+       condition_immunities="frightened", senses="passive Perception 13", languages="Common"),
+]
+SPACE_NAMES = [m["name"] for m in SPACE_MONSTERS]
+
 # How each one fights (app/ai.py):
 #   target: nearest | weakest (lowest HP share) | isolated (farthest from its friends)
 #   style:  melee (walk up and hit) | ranged (stay at range, back off from melee) | kite (fly, never stay next to a foe) | adaptive
@@ -264,6 +337,10 @@ TACTICS = {
     "Point-Defense Turret": {"target": "nearest", "style": "ranged", "keep": 0},
     "Ironclad Walker": {"target": "nearest", "style": "melee"},
     "Ironclad Harlan": {"target": "nearest", "style": "melee"},
+    # the space chase
+    "Voss Hull Crawler": {"target": "isolated", "style": "melee"},
+    "Voss Boarding Trooper": {"target": "nearest", "style": "melee"},
+    "Voss Void Marine": {"target": "nearest", "style": "ranged", "keep": 4},
 }
 
 

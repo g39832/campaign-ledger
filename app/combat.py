@@ -636,6 +636,8 @@ def next_turn(ctx, _auto_depth=0):
         ctx.log("round", f"Round {ctx.enc['round']} begins")
         from .silo import round_begins
         round_begins(ctx)  # the missile silo's launch countdown
+        from .space import round_begins as chase_round
+        chase_round(ctx)  # the space chase: the gap, boarders, breaches
     ctx.save_enc(current_id=chosen["id"])
     ctx.log("turn", f"{chosen['name']}'s turn")
     _tick(ctx, chosen["id"], "start")

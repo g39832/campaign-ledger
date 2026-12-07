@@ -103,7 +103,7 @@
     if (action === "start" && window.FX) { FX.banner("Roll for initiative!", (s.room_fight.rolled || []).length + " rolled", "crit"); FX.sound("start"); }
     if (window.Dice && Dice.poll) Dice.poll();
   });
-  const THEME_NAME = { dungeon: "Dungeon", cave: "Cave", prison: "Prison", jungle: "Jungle", swamp: "Swamp", desert: "Desert ruins", ice: "Ice cavern", sewer: "Sewer", volcano: "Volcano", futureprison: "Abandoned prison", lab: "Laboratory", silo: "Missile silo" };
+  const THEME_NAME = { dungeon: "Dungeon", cave: "Cave", prison: "Prison", jungle: "Jungle", swamp: "Swamp", desert: "Desert ruins", ice: "Ice cavern", sewer: "Sewer", volcano: "Volcano", futureprison: "Abandoned prison", lab: "Laboratory", silo: "Missile silo", space: "Space chase" };
   try { // just made on the Maps page: a little moment as it opens
     if (sessionStorage.getItem("map-made") === String(MID)) { sessionStorage.removeItem("map-made"); setTimeout(() => window.FX && FX.descend(S.map.name, "Your new map is ready"), 300); }
   } catch (e) { /* ignore */ }
@@ -125,6 +125,27 @@
         btn("Missiles down", "aborted", "", "Tap again: missiles down, Steven escapes"),
         btn("Catch Steven", "caught", "", "Tap again: Steven caught, missiles launch"),
         btn("Launch now", "timeout", "btn-quiet", "Tap again: missiles launch, Steven escapes")));
+  }
+  /* The space chase: the gap to Steven's shuttle, the helm, the guns, breaches and boarders (app/space.py). */
+  function spacePanel() {
+    const s = S.map.space;
+    if (!s) return null;
+    const go = (action) => act("POST", "/api/maps/" + MID + "/space", { action }, (st) => { if (st) apply(st); });
+    const btn = (label, action, cls, confirm) => { const b = h("button", { type: "button", class: "btn btn-sm " + (cls || "") }, label);
+      if (confirm) L.armed(b, () => go(action), confirm); else b.onclick = () => go(action); return b; };
+    const ends = { tail: "Right on his tail: shot down within sight of the capital.", planet: "Lost in the clouds: shot down far out in the wilds." };
+    if (s.outcome) return h("div", { class: "room-fight silo-box space-box is-over" }, h("div", { class: "rf-head" }, icon("flag", "sm"), h("b", null, ends[s.outcome])),
+      h("p", { style: "margin:4px 0 8px" }, "Everyone got a handout saying where they came down."), btn("Undo: start the chase again", "reset", "btn-quiet", "Tap again to start the chase again"));
+    return h("div", { class: "room-fight silo-box space-box" },
+      h("div", { class: "rf-head" }, icon("compass", "sm"), h("b", null, "Steven's shuttle: " + s.gap + " away · " + s.rounds_left + " round" + (s.rounds_left === 1 ? "" : "s") + " to the planet")),
+      h("div", { class: "space-gap", "aria-hidden": "true" }, ...Array.from({ length: s.max_gap + 1 }, (_, i) => h("span", { class: i === 0 ? "is-steven" : i === s.gap ? "is-us" : "" }))),
+      h("p", { style: "margin:4px 0 8px" }, (s.on ? "" : "The chase moves when a fight is running here (each new round). ")
+        + "Helm: " + (s.helm ? "someone's flying (closer each round)" : "nobody (he pulls away each round)") + ". Guns manned: " + s.guns + " of 2 (each shoots down a boarding pod). "
+        + (s.breaches ? "Open breaches: " + s.breaches + " (each slows the ship). " : "") + "Boarding pods in " + s.next_wave + " round" + (s.next_wave === 1 ? "" : "s") + "."),
+      h("div", { class: "row", style: "gap:6px;flex-wrap:wrap" },
+        btn("Closer", "closer"), btn("Further", "further", "btn-quiet"),
+        btn("Boarding pods now", "board", "", "Tap again: pods latch on"), btn("Hull breach now", "breach", "", "Tap again: a breach blows open"),
+        btn("On his tail", "tail", "", "Tap again: they end right behind Steven"), btn("Lost him", "planet", "btn-quiet", "Tap again: they lose him in the clouds")));
   }
   function renderDungeon() {
     const box = $("#dungeon-panel"), d = S.map.dungeon;
@@ -193,13 +214,18 @@
         h("button", { type: "button", class: "btn btn-sm" + (foes ? " btn-quiet" : ""), onclick: () => { $("#monster-panel").scrollIntoView({ behavior: "smooth", block: "start" }); setTimeout(() => $("#mon-q").focus(), 400); } },
           icon("map-pin", "sm"), " Add monsters")));
     box.replaceChildren(
-      h("h3", { class: "rule-head" }, (THEME_NAME[d.theme] || "Map") + (d.theme === "lab" ? " · floor " + d.level + " of 5" : d.theme === "silo" ? " · level " + d.level + " of 4" : " · level " + d.level)),
+      h("h3", { class: "rule-head" }, (THEME_NAME[d.theme] || "Map") + (d.theme === "lab" ? " · floor " + d.level + " of 5" : d.theme === "silo" ? " · level " + d.level + " of 4" : d.theme === "space" ? "" : " · level " + d.level)),
       siloPanel(),
+      spacePanel(),
       fightBox,
       joinBox,
       steps,
       h("div", { class: "row", style: "gap:6px;margin:4px 0 8px" }, newLayout),
-      h("p", { class: "faint", style: "font-size:.86rem;margin:0 0 6px" }, d.theme === "silo"
+      h("p", { class: "faint", style: "font-size:.86rem;margin:0 0 6px" }, d.theme === "space"
+        ? "The party starts in the cargo hold. Voss crew are hidden on the bridge and at one gun: walking in starts the fight, and the chase runs while a fight does. "
+          + "A hero next to the helm closes the gap; next to a gun seat, shoots down boarding pods. Breaches open in the hold or engine room: a hero next to one can patch it. "
+          + "Either way it ends with the ship shot down onto the giant planet."
+        : d.theme === "silo"
         ? (d.exit ? "Rooms light up for the players as heroes walk in, or tap Show. The freight lift is in the room on the far right: a hero who steps on it (with no fight going here) takes everyone down to level " + (d.level + 1) + "."
           : "The bottom: the launch bay. Ironclad Harlan (the robot) guards three missiles. Steven Voss stands on his gantry by his escape lift and doesn't fight.")
         : d.theme === "lab"

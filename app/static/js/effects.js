@@ -173,6 +173,9 @@
       tone(a, { type: "sine", from: 120, to: 40, dur: 0.6, vol: 0.5 }); noise(a, { dur: 0.4, vol: 0.4, freq: 240 });
       [523, 784, 1047, 1568].forEach((f, i) => tone(a, { type: "triangle", from: f, dur: 1.3, vol: 0.13, delay: 0.08 + i * 0.05 }));
       tone(a, { type: "sawtooth", from: 82, to: 78, dur: 2.2, vol: 0.1, delay: 0.2 }); },
+    graft: (a) => { // a wet tearing snarl: a low growl sliding down, a hiss of spores over it
+      tone(a, { type: "sawtooth", from: 140, to: 48, dur: 1.1, vol: 0.2 }); tone(a, { type: "sawtooth", from: 147, to: 52, dur: 1.0, vol: 0.12, delay: 0.04 });
+      noise(a, { dur: 0.7, vol: 0.2, freq: 900, delay: 0.05 }); noise(a, { dur: 1.2, vol: 0.08, freq: 4200, delay: 0.3 }); },
     scrap: (a) => { for (let i = 0; i < 8; i++) noise(a, { dur: 0.05, vol: 0.18, freq: 2500 + Math.random() * 3000, delay: i * 0.11 + Math.random() * 0.05 }); },
     clank: (a) => { tone(a, { type: "square", from: 1400 + Math.random() * 600, to: 900, dur: 0.07, vol: 0.06 }); noise(a, { dur: 0.06, vol: 0.2, freq: 3200 }); },
     wingsweep: (a) => { // steel wings snap open: a rush of air and a ringing blade
@@ -315,6 +318,85 @@
     return { close: go };
   }
 
+  /** The Director at half health ("Final Graft"): its mirrored mask cracks, shatters outward, and it drives
+     every Project Chimera sample into itself at once: hooked claws, a serpent tail and spore tendrils tear out
+     around it in a toxic green glow. About eight seconds; tap to skip. opts: {name, portrait (upload name)}. */
+  function finalGraft(opts) {
+    opts = opts || {};
+    const old = document.querySelector(".fx-graft"); if (old) old.remove();
+    const mk = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; };
+    const el = mk("div", "fx-graft" + (calm() || !prefs.effects ? " is-calm" : ""));
+    el.setAttribute("role", "status");
+    el.setAttribute("aria-label", (opts.name || "The Director") + "'s mask shatters and it grafts every chimera sample into itself");
+    const stage = mk("div", "fg-stage");
+    // the grafts, drawn behind the body: six hooked claws, a serpent tail curling round, spore tendrils
+    const claw = (a, len) => { const r = a * Math.PI / 180, c = Math.cos(r), sn = Math.sin(r), x1 = 50 + c * 18, y1 = 50 + sn * 18, x2 = 50 + c * len, y2 = 50 + sn * len;
+      const hx = x2 + Math.cos(r + 1.9) * 7, hy = y2 + Math.sin(r + 1.9) * 7;
+      return `<path class="fg-claw" pathLength="1" d="M${x1.toFixed(1)},${y1.toFixed(1)} Q${(50 + c * len * 0.7 - sn * 6).toFixed(1)},${(50 + sn * len * 0.7 + c * 6).toFixed(1)} ${x2.toFixed(1)},${y2.toFixed(1)} L${hx.toFixed(1)},${hy.toFixed(1)}"/>`; };
+    const claws = [-150, -115, -65, -30, 205, 335].map((a, i) => claw(a, 40 + (i % 2) * 6)).join("");
+    const tail = `<path class="fg-tail" pathLength="1" d="M58,66 C78,86 96,70 90,52 C86,40 72,40 72,50 C72,58 82,58 82,51"/><path class="fg-sting" d="M80,48 L86,46 L83,53 Z"/>`;
+    const vines = [[-90, 44], [150, 38], [30, 40], [100, 36]].map(([a, len]) => { const r = a * Math.PI / 180;
+      return `<path class="fg-vine" pathLength="1" d="M50,50 q${(Math.cos(r + 0.8) * 14).toFixed(1)},${(Math.sin(r + 0.8) * 14).toFixed(1)} ${(Math.cos(r) * len).toFixed(1)},${(Math.sin(r) * len).toFixed(1)}"/>`; }).join("");
+    const grafts = mk("div", "fg-grafts", `<svg viewBox="0 0 100 100" aria-hidden="true">${vines}${tail}${claws}</svg>`);
+    const body = mk("div", "fg-body");
+    if (opts.portrait) { const img = mk("img", "fg-pic"); img.src = "/api/uploads/" + opts.portrait; img.alt = ""; body.append(img); }
+    else body.append(mk("div", "fg-pic fg-nopic", "TD"));
+    // the mirrored mask over its face, and the cracks that run across it
+    const mask = mk("div", "fg-mask", `<svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="fg-mirror" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f2f6f8"/><stop offset=".45" stop-color="#8d9aa4"/><stop offset=".55" stop-color="#3b444c"/><stop offset="1" stop-color="#c9d3da"/></linearGradient></defs>
+      <ellipse cx="50" cy="50" rx="34" ry="44" fill="url(#fg-mirror)" class="fg-face"/>
+      <path class="fg-crack" pathLength="1" d="M50,8 L46,26 L55,38 L44,52 L52,66 L47,92"/><path class="fg-crack" pathLength="1" d="M46,26 L28,30 L18,44"/>
+      <path class="fg-crack" pathLength="1" d="M55,38 L72,34 L82,50"/><path class="fg-crack" pathLength="1" d="M44,52 L24,62"/><path class="fg-crack" pathLength="1" d="M52,66 L74,72 L78,84"/></svg>`);
+    body.append(mask);
+    const shards = [];
+    for (let i = 0; i < 9; i++) { const sh = mk("div", "fg-shard"); sh.style.setProperty("--a", (i * 40 + Math.random() * 20) + "deg"); body.append(sh); shards.push(sh); }
+    const ring = mk("div", "fg-ring"), flash = mk("div", "fg-flash");
+    stage.append(grafts, body, ring);
+    const say = mk("div", "fg-words");
+    const kicker = mk("div", "fg-kicker"); kicker.textContent = (opts.name || "The Director") + " is at half health";
+    const title = mk("div", "fg-title"); title.textContent = "Final Graft";
+    const sub = mk("div", "fg-sub"); sub.textContent = "Phase 2 — every Chimera sample at once";
+    say.append(kicker, title, sub);
+    el.append(flash, stage, say);
+    document.body.append(el);
+    let done = false;
+    const timers = [];
+    const later = (ms, fn) => timers.push(setTimeout(() => { if (!done) fn(); }, ms));
+    ensureLayer(); layer.style.zIndex = "9700";
+    const go = () => { if (done) return; done = true; timers.forEach(clearTimeout); el.classList.add("is-out");
+      setTimeout(() => { el.remove(); if (!document.querySelector(".fx-graft")) layer.style.zIndex = ""; }, 600); };
+    later(700, () => el.addEventListener("click", go));
+    if (el.classList.contains("is-calm")) { // no movement: the finished look, then the words
+      el.classList.add("is-cracked", "is-broken", "is-grafted", "is-words");
+      sound("graft");
+      later(4200, go);
+      return { close: go };
+    }
+    const anim = (node, frames, o) => node.animate ? node.animate(frames, Object.assign({ fill: "forwards", easing: "ease-in-out" }, o)) : null;
+    // 1) the mask cracks, line by line (0.6 s - 2 s)
+    later(600, () => { el.classList.add("is-cracked"); sound("clank"); });
+    later(1100, () => sound("clank"));
+    later(1500, () => { sound("clank"); anim(body, [{ transform: "translate(-50%,-50%)" }, { transform: "translate(calc(-50% - 4px),-50%)" }, { transform: "translate(calc(-50% + 4px),-50%)" }, { transform: "translate(-50%,-50%)" }], { duration: 260 }); });
+    // 2) it shatters outward in a toxic flash (2.2 s)
+    later(2200, () => {
+      el.classList.add("is-broken"); sound("graft");
+      anim(flash, [{ opacity: 0 }, { opacity: 0.9, offset: 0.12 }, { opacity: 0 }], { duration: 900, easing: "ease-out" });
+      anim(ring, [{ transform: "translate(-50%,-50%) scale(.1)", opacity: 1 }, { transform: "translate(-50%,-50%) scale(3.2)", opacity: 0 }], { duration: 1100, easing: "cubic-bezier(.1,.7,.3,1)" });
+      shards.forEach((sh, i) => { const a = parseFloat(sh.style.getPropertyValue("--a")) * Math.PI / 180, d = 160 + Math.random() * 140;
+        anim(sh, [{ transform: "translate(-50%,-50%) rotate(0deg)", opacity: 1 },
+          { transform: `translate(calc(-50% + ${(Math.cos(a) * d).toFixed(0)}px), calc(-50% + ${(Math.sin(a) * d).toFixed(0)}px)) rotate(${(Math.random() * 720 - 360).toFixed(0)}deg)`, opacity: 0 }],
+          { duration: 1000 + i * 40, easing: "cubic-bezier(.15,.8,.3,1)" }); });
+      anim(stage, [{ transform: "translate(0,0)" }, { transform: "translate(-7px,3px)" }, { transform: "translate(6px,-4px)" }, { transform: "translate(-3px,2px)" }, { transform: "translate(0,0)" }], { duration: 420 });
+      burst(body, "crit", 40);
+    });
+    // 3) the grafts tear out around it (3 s - 5 s): tendrils first, then the tail, then the claws
+    later(3000, () => { el.classList.add("is-grafted"); sound("quake"); });
+    later(4300, () => sound("graft"));
+    later(5200, () => el.classList.add("is-words"));
+    later(9500, go);
+    return { close: go };
+  }
+
   function sound(name) {
     if (!prefs.sounds || !SOUNDS[name]) return;
     const a = ac();
@@ -323,7 +405,7 @@
   }
 
   window.FX = {
-    float, flash, banner, burst, sound, descend, starHeart,
+    float, flash, banner, burst, sound, descend, starHeart, finalGraft,
     get prefs() { return Object.assign({}, prefs); },
     set(k, v) { prefs[k] = v; save(); if (k === "sounds" && v) { ac(); sound("ping"); } },
   };

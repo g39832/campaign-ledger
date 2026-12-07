@@ -282,6 +282,16 @@
     const k = using;
     if (!k || k.busy || (!k.chosen.size && !k.cells)) return;
     k.busy = true; render();
+    if (k.what === "technique") { // Yamato's Phantom Blade, aimed as a cone: every enemy in it
+      const d = await me("technique", { index: k.index, targets: [...k.chosen] });
+      if (d && d.technique) {
+        toast(d.technique.summary, "ok", { ms: 9000 });
+        if (window.FX) { FX.banner(d.technique.name + "!", "", "crit"); FX.sound("crit"); }
+        using = null;
+      } else { k.busy = false; k.aim = false; using = null; }
+      render();
+      return;
+    }
     try {
       const d = await api("POST", "/api/play/me/use", Object.assign({ what: k.what, index: k.index, targets: [...k.chosen], op_id: L.uid() },
         k.as ? { as: k.as } : {}, k.cells ? { cells: k.cells } : {}));
@@ -323,7 +333,8 @@
       const order = (S.encounter && S.encounter.order) || [], inside = (k.inside || []).map((id) => order.find((o) => o.id === id)).filter(Boolean);
       return h("div", { id: "use-box", class: "fight-aim" },
         h("div", { class: "fa-head" }, icon("swords", "sm"), h("b", null, k.name)),
-        h("p", { class: "fa-ask" }, "Drag on the map to point it. Everyone in it is hit — teammates too, so tap them to spare them."),
+        h("p", { class: "fa-ask" }, k.what === "technique" ? "Drag on the map to point it. Every enemy in it is hit (your teammates are safe)."
+          : "Drag on the map to point it. Everyone in it is hit — teammates too, so tap them to spare them."),
         inside.length ? h("div", { class: "roll-row", style: "margin-bottom:8px" }, inside.map((o) => {
           const mate = o.kind !== "enemy", spared = k.spared.has(o.id);
           return h("button", { type: "button", class: "btn btn-sm" + (spared ? "" : " is-armed"), disabled: k.busy, style: spared ? "text-decoration:line-through;opacity:.6" : null,
@@ -381,9 +392,9 @@
   }
   /* An area (Wide Slash's cone): it comes out of your token; drag on the map to turn it, see who
      it catches (teammates too: friendly fire, tap them to spare them), then Use. */
-  function startAimUse(s) {
-    const me = (S.mapTokens || []).find((t) => t.own), ar = L.spellView(s).area;
-    if (!S.map || !me || !ar) { startUse("spell", s.index, s.name, false, s.targets); return; }
+  function startAimUse(s, area, what) {
+    const me = (S.mapTokens || []).find((t) => t.own), ar = area || L.spellView(s).area;
+    if (!S.map || !me || !ar) { if (!what) startUse("spell", s.index, s.name, false, s.targets); return; }
     casting = null;
     const from = [me.x + me.size / 2, me.y + me.size / 2], fromR = me.size / 2;
     const foes = (S.mapTokens || []).filter((t) => t.combatant_id && !t.own && foes_ids().has(t.combatant_id));
@@ -397,7 +408,7 @@
     if (ar.kind !== "cone" && ar.kind !== "line") [shape.x, shape.y] = view.clampAim(shape.x, shape.y);
     view.aim.hits = new Set(MapView.tokensInShape(shape, S.map, S.mapTokens).map((t) => t.id));
     view.tool = "aim";
-    using = { what: "spell", index: s.index, name: s.name, single: false, aim: true, spared: new Set(), chosen: new Set(), busy: false, result: null, ground: !!s.terrain };
+    using = { what: what || "spell", index: s.index, name: s.name, single: false, aim: true, spared: new Set(), chosen: new Set(), busy: false, result: null, ground: !!s.terrain };
     caughtByAim();
     render();
     $("#hint").textContent = s.name + ": drag on the map to point it" + (ar.kind === "cone" || ar.kind === "line" ? " (it comes out of you)" : "") + ", then Use.";
@@ -411,8 +422,8 @@
     if (!u || !view.aim) return;
     const ids = [...view.aim.hits].map((id) => (S.mapTokens || []).find((t) => t.id === id)).filter((t) => t && t.combatant_id && t.combatant_id !== mine)
       .map((t) => t.combatant_id);
-    u.inside = ids;
-    u.chosen = new Set(ids.filter((id) => !u.spared.has(id)));
+    u.inside = u.what === "technique" ? ids.filter((id) => foes_ids().has(id)) : ids;
+    u.chosen = new Set(u.inside.filter((id) => !u.spared.has(id)));
   }
   function stopAimUse() { view.aim = null; view.tool = "select"; view.draw(); }
   const useBtn = (what, index, name, single, max, reach) => h("button", { type: "button", class: "btn btn-sm btn-primary" + (using && using.what === what && using.index === index ? " is-armed" : ""),
@@ -658,6 +669,7 @@
     const fs = m && m.fight_starting;
     $("#turns").replaceChildren(
       m && m.silo ? siloBox(m.silo) : null,
+      m && m.space ? spaceBox(m.space) : null,
       fs ? h("div", { class: "room-fight" }, h("div", { class: "rf-head" }, icon("swords", "sm"), h("b", null, "Enemies in " + fs.room + "!")),
         h("p", { style: "margin:4px 0 0" }, (fs.what || fs.by + " walked in on them") + ". Hold still: the DM is rolling initiative.")) : null,
       ch && ch.in_fight ? L.reactionBox(ch, (kind, body) => me("react", Object.assign({ kind }, body)), { you: true, burn: !ch.my_turn }) : null,
@@ -673,7 +685,7 @@
       S.character && S.character.my_turn ? L.turnStrip({ actions: S.character.actions, move: S.character.move, reaction: S.character.reaction }, { big: true, title: "You have" }) : null,
       S.character && S.character.my_turn ? h("div", { style: "margin-top:8px" }, endTurnBtn()) : null,
       S.character && S.character.my_turn ? yourMoves(S.character) : null,
-      S.character && S.character.in_fight && S.character.techniques ? L.techniques(S.character.techniques, { key: "phone", run: (body) => me("technique", body) }) : null,
+      S.character && S.character.in_fight && S.character.techniques ? L.techniques(S.character.techniques, { key: "phone", run: (body) => me("technique", body), aim: S.map ? (m) => startAimUse({ index: m.index, name: m.name }, m.area, "technique") : null }) : null,
 
       acting() ? h("div", { style: "margin-top:8px" }, endTurnBtn(acting())) : null,
       acting() ? cloneMoves(acting()) : null,
@@ -917,12 +929,12 @@
         h("button", { type: "button", class: "btn btn-sm", "data-door": x + "," + y, onclick: () => openDoor(x, y) }, v === "panel" ? "Push it" : "Use a card"))));
   }
   // the missile silo's launch bay: turn an abort key, or stop Steven at his lift (app/silo.py)
-  const SILO_WORD = { abort: ["Turn the key", "Turned"], escape: ["Stop him!", "Reached"] };
+  const SILO_WORD = { abort: ["Turn the key", "Turned"], escape: ["Stop him!", "Reached"], breach: ["Patch it", "Patched"] };
   function siloRow(c) {
-    const s = S.map && S.map.silo, over = !!(s && s.outcome), [go, done] = SILO_WORD[c.kind];
+    const s = S.map && (c.kind === "breach" ? null : S.map.silo), over = !!(s && s.outcome), [go, done] = SILO_WORD[c.kind];
     return h("div", { class: "nearby-row" }, icon(L.CHEST_ICON[c.kind], "sm"),
       h("span", { class: "grow" }, c.kind === "escape" ? "Steven Voss's escape lift" : c.name,
-        h("span", { class: "faint" }, c.opened ? " · " + done.toLowerCase() : c.kind === "escape" ? " · the missiles will launch" : "")),
+        h("span", { class: "faint" }, c.opened ? " · " + done.toLowerCase() : c.kind === "escape" ? " · the missiles will launch" : c.kind === "breach" ? " · takes your action" : "")),
       h("button", { type: "button", class: "btn btn-sm " + (c.kind === "escape" ? "btn-danger" : "btn-primary"), "data-chest": c.id, disabled: c.opened || over,
         onclick: async (ev) => {
           ev.currentTarget.disabled = true;
@@ -930,6 +942,19 @@
           catch (e) { toast(e.message, "error"); if (window.FX) FX.sound("denied"); }
           load(true);
         } }, c.opened ? done : go));
+  }
+  // the space chase: how far ahead Steven's shuttle is, and what the ship needs (app/space.py)
+  function spaceBox(s) {
+    if (!s) return null;
+    const end = { tail: "Right on his tail, all the way down.", planet: "You lost him in the clouds." }[s.outcome];
+    if (end) return h("div", { class: "room-fight silo-box space-box is-over" }, h("div", { class: "rf-head" }, icon("flag", "sm"), h("b", null, end)));
+    return h("div", { class: "room-fight silo-box space-box" },
+      h("div", { class: "rf-head" }, icon("compass", "sm"), h("b", null, "Steven's shuttle: " + s.gap + " away")),
+      h("div", { class: "space-gap", "aria-hidden": "true" }, ...Array.from({ length: s.max_gap + 1 }, (_, i) => h("span", { class: i === 0 ? "is-steven" : i === s.gap ? "is-us" : "" }))),
+      h("p", { style: "margin:4px 0 0" }, (s.helm ? "Someone's at the helm: you're gaining on him. " : "Nobody's at the helm: he's pulling away. Stand next to it to fly. ")
+        + (s.breaches ? s.breaches + " hull breach" + (s.breaches === 1 ? "" : "es") + " slowing the ship: patch " + (s.breaches === 1 ? "it" : "them") + "! " : "")
+        + "Boarding pods in " + s.next_wave + " round" + (s.next_wave === 1 ? "" : "s") + " (a hero at each gun shoots one down). "
+        + s.rounds_left + " round" + (s.rounds_left === 1 ? "" : "s") + " to the planet."));
   }
   function siloBox(s) {
     if (!s) return null;
