@@ -795,6 +795,15 @@
     const cur = aim, c = fighter(cur.by), a = cur.act, targets = caught(c);
     const ground = a.cast && a.cast.spell.terrain;
     if (!targets.length && !ground) { toast("Nobody's in it yet. Drag on the map to aim it.", "error"); return; }
+    if (a.technique) { // Yamato's Phantom Blade: every enemy in the cone, through the technique (rolls, knockback, cooldown)
+      const foes = targets.filter((x) => !isAlly(c, x)).map((x) => x.id);
+      if (!foes.length) { toast("No enemies in it. Drag on the map to aim it.", "error"); return; }
+      view.aim = null; aim = null; setTool("select"); renderSelected();
+      api("POST", "/api/encounters/" + EID() + "/technique", { op_id: L.uid(), caster_id: c.id, index: a.technique.index, targets: foes })
+        .then((d) => { if (d && d.technique) toast(d.technique.summary, "ok", { ms: 9000 }); enc = null; refresh(true); })
+        .catch((e) => toast(e.message, "error"));
+      return;
+    }
     if (a.cast) { castNow(c, a, targets.map((x) => x.id)); return; }
     const at = view.aim ? [view.aim.shape.x, view.aim.shape.y] : null; // where the area was (an earthquake shakes from there)
     view.aim = null; aim = null; setTool("select"); renderSelected();
@@ -1046,6 +1055,8 @@
         + (x.extra_moves != null ? " · " + x.extra_moves + " extra move" + (x.extra_moves === 1 ? "" : "s") + " left" : "") + (x.dmg_mult > 1 ? " · damage ×" + x.dmg_mult : "")))) : null,
       castBox, aiming, res,
       c.techniques ? L.techniques(c.techniques, { dm: true, key: "m" + c.id,
+        // Phantom Blade: point the cone on the map like any area move, then Confirm (2026-12-07 Grayson)
+        aim: (m) => startAim(c, { name: m.name, aimArea: m.area, technique: m }),
         run: (body) => api("POST", "/api/encounters/" + EID() + "/technique", Object.assign({ op_id: L.uid(), caster_id: c.id }, body))
           .then((d) => { enc = null; refresh(true); return d; }).catch((e) => { toast(e.message, "error"); return null; }),
         spot: (fid) => api("POST", "/api/encounters/" + EID() + "/mirage-spot", { op_id: L.uid(), caster_id: c.id, enemy_id: fid })
