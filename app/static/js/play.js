@@ -775,7 +775,9 @@
         const again = document.querySelector('#turns .tech-row[data-key="' + m.key + '"]');
         if (again) again.scrollIntoView({ block: "center", behavior: "smooth" });
       } }));
-    const on = !!(S.map && (mine || k) && (hotMoves.length || techMoves.length || picking));
+    // 2026-12-07 Grayson: no moves strip over the map (moves and End turn are in the Turn drawer); the bar
+    // only comes up while picking who or aiming, for its Use / Cancel
+    const on = !!(S.map && (mine || k) && picking);
     bar.hidden = !on; document.body.classList.toggle("hotbar-on", on);
     if (!on) { bar.replaceChildren(); return; }
     if (picking) {

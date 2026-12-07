@@ -1947,3 +1947,6 @@ body.drawers .boss-bar { position: absolute; top: 62px; left: 50%; transform: tr
   body.drawers .map-side, body.drawers .hotbar, body.drawers .roam-pad { right: 64px; }
   body.drawers .map-zoom { right: 64px; }
 }
+
+/* 2026-12-07 Grayson: no hint line over the player's map ("Drag your token to move...") */
+body.page-play .map-hint { display: none !important; }

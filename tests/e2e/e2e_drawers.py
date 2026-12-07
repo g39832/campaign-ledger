@@ -119,7 +119,7 @@ with sync_playwright() as p:
     # Lux's turn: the moves are on the map, the panel stays shut
     enc = room["encounter_id"]; lux = next(c for c in call("GET", f"/api/encounters/{enc}")["combatants"] if c["name"] == who)
     call("POST", f"/api/encounters/{enc}/set-turn", {"combatant_id": lux["id"]}); ph.wait_for_timeout(3500)
-    check(shown(ph, "#hotbar") and ph.locator("#hotbar .hb-move").count() >= 2, "his turn: his moves are in the bar over the map")
+    check(not shown(ph, "#hotbar") and not shown(ph, "#hint"), "his turn: no moves strip or hint line over the map (Grayson, 2026-12-07)")
     check(not drawer_open(ph), "and no panel pops over the map")
     check(shown(ph, "[data-tab-btn=turn] .tab-dot"), "the Turn icon shows a dot")
     check("Your turn" in ph.locator("#hud-turn").inner_text(), "the turn card says it's his turn")
@@ -127,16 +127,17 @@ with sync_playwright() as p:
         check(not overlaps(ph, a, bb), f"his turn: {a} and {bb} don't overlap")
     ph.screenshot(path=f"{SHOTS}/drawers_phone_turn_{engine.NAME}.png")
     tap(ph, "[data-tab-btn=bag]"); ph.screenshot(path=f"{SHOTS}/drawers_phone_bag_{engine.NAME}.png"); tap(ph, "#drawer-close")
-    # a move from the bar: a heal or boost on a teammate (the bar asks who; the panel stays out of the way)
-    hb = ph.locator("#hotbar .hb-move.is-heal")
+    # a move from the Turn drawer: a heal or boost on a teammate (the drawer gets out of the way, the bar asks who)
+    tap(ph, "[data-tab-btn=turn]")
+    hb = ph.locator("#turns .fight-act.is-heal")
     if hb.count():
-        name = hb.first.inner_text().strip()
+        name = hb.first.inner_text().strip().splitlines()[0]
         hb.first.tap(); ph.wait_for_timeout(500)
         check(name in ph.locator("#hotbar").inner_text() and "Cancel" in ph.locator("#hotbar").inner_text() and not drawer_open(ph),
               f"tapping {name}: the bar asks who, the map stays clear")
         tap(ph, "#hotbar .btn:has-text('Cancel')")
     else:
-        check(False, "a heal or boost is in the bar")
+        check(False, "a heal or boost is in the Turn drawer")
     # sideways and on an iPad and a laptop
     ph.set_viewport_size({"width": 844, "height": 390}); ph.wait_for_timeout(800)
     layout_checks(ph, "phone on its side", True); ph.screenshot(path=f"{SHOTS}/drawers_phone_side_{engine.NAME}.png")

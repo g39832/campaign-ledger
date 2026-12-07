@@ -68,9 +68,9 @@ with sync_playwright() as p:
     pg.evaluate("document.querySelectorAll('.boss-moment,.handout-pop').forEach(e => e.remove())")
     acts = lambda: pg.evaluate("fetch('/api/play/state').then(r => r.json())")["character"]["actions"]
     check(acts()["left"] == 2, "Gnocchi's turn: 2 actions")
-    totem = pg.locator("#hotbar .hb-move", has_text="Totem Spirit")
-    check(totem.count() == 1, "the bar has Totem Spirit: Bear")
-    check("is-free" in (totem.first.get_attribute("class") or ""), "marked as free (no action)")
+    pg.locator("[data-tab-btn=turn]").click(); pg.wait_for_timeout(500)
+    totem = pg.locator("#turns .fight-act", has_text="Totem Spirit")
+    check(totem.count() == 1, "the Turn drawer has Totem Spirit: Bear")
     totem.first.click(); pg.wait_for_timeout(2500)
     check(pg.locator("#hotbar .btn", has_text="Cast").count() == 0, "one tap: no Cast/Cancel bar")
     check(acts()["left"] == 2, "still 2 actions left")
@@ -78,8 +78,9 @@ with sync_playwright() as p:
     check(any(isinstance(x, dict) and x.get("resist_all") for x in me["conditions"]), "the Bear Totem is on her")
     pg.screenshot(path=f"{SHOTS_DIR}/bear_totem_{engine.NAME}.png")
 
-    hug = pg.locator("#hotbar .hb-move", has_text="Bear Hug")
-    check(hug.count() == 1, "the bar has Bear Hug")
+    pg.locator("[data-tab-btn=turn]").click(); pg.wait_for_timeout(500)
+    hug = pg.locator("#turns .fight-act", has_text="Bear Hug")
+    check(hug.count() >= 1, "the Turn drawer has Bear Hug")
     # Bear Hug at the dummy the way the phone sends it
     gidx = next(i for i, a in enumerate(attacks) if a["name"] == "Bear Hug")
     r = pg.evaluate("""([i, t]) => fetch('/api/play/me/use', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Ledger-As': 'player'},

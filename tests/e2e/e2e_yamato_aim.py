@@ -23,6 +23,9 @@ camp = 1
 call("POST", f"/api/campaigns/{camp}/test-room/end")
 for pl in call("GET", f"/api/campaigns/{camp}/players")["players"]:
     call("DELETE", f"/api/players/{pl['id']}")
+st = [c for c in call("GET", "/api/campaigns")["campaigns"] if c["id"] == camp][0]["settings"]
+st["players"]["phone_tabs"] = True  # the live game's player screen: map + drawers
+call("PATCH", f"/api/campaigns/{camp}", {"changes": {"settings": {"to": st}}})
 chars = {c["name"]: c for c in call("GET", f"/api/campaigns/{camp}/characters")["characters"]}
 room = call("POST", f"/api/campaigns/{camp}/test-room")["test_room"]
 enc, mid = room["encounter_id"], room["map_id"]
@@ -42,12 +45,17 @@ with sync_playwright() as p:
     pg.wait_for_selector("#char-field:not([hidden])"); pg.select_option("select[name=character_id]", value=str(chars["Yamato"]["id"]))
     pg.click("button[type=submit]"); pg.wait_for_url(re.compile("/play")); pg.wait_for_timeout(3000)
     pg.evaluate("document.querySelectorAll('.boss-moment,.handout-pop').forEach(e => e.remove())")
-    blade = pg.locator("#hotbar .hb-move", has_text="Phantom Blade")
-    check(blade.count() == 1, "the bar has Phantom Blade")
+    check(not pg.locator("#hotbar").is_visible(), "no moves strip over the map")
+    check(not pg.locator("#hint").is_visible(), "no hint line over the map")
+    pg.locator("[data-tab-btn=turn]").click(); pg.wait_for_timeout(500)
+    blade = pg.locator('#turns .tech-row[data-key="phantom_blade"] button', has_text="Aim it")
+    check(blade.count() == 1, "the Turn drawer has Phantom Blade: Aim it")
     blade.first.click(); pg.wait_for_timeout(700)
     st = pg.evaluate("({tool: window.__view.tool, dir: window.__view.aim && window.__view.aim.shape.dir, drawer: document.body.classList.contains('drawer-open'), bar: document.getElementById('hotbar').innerText})")
     check(st["tool"] == "aim" and st["dir"] is not None, f"tap it: aiming on the map ({st['tool']}, dir {st['dir']})")
     check(not st["drawer"], "the side drawer stays shut")
+    sx = pg.evaluate("[document.scrollingElement.scrollLeft, document.scrollingElement.scrollWidth, innerWidth]")
+    check(sx[0] == 0, f"the page hasn't slid sideways (scrollLeft {sx[0]}, width {sx[1]} vs {sx[2]})")
     check("drag on the map" in st["bar"], f"the bar says drag to point it ({st['bar'][:80]!r})")
     pg.screenshot(path=f"{SHOTS_DIR}/yamato_aim_1_{engine.NAME}.png")
     # point it straight down (south of Yamato): drag on the map
@@ -69,6 +77,13 @@ with sync_playwright() as p:
         ok = d is not None and abs(((d - want + 180) % 360) - 180) <= 10
         check(ok, f"drag toward {want}°: the cone faces {d}°")
     pg.screenshot(path=f"{SHOTS_DIR}/yamato_aim_2_{engine.NAME}.png")
+    x, y = screen(cx + 3, cy)  # point it back at the dummy, then Use
+    pg.mouse.move(x, y); pg.mouse.down(); pg.mouse.move(x + 2, y + 2); pg.mouse.move(x, y); pg.mouse.up(); pg.wait_for_timeout(400)
+    use = pg.locator("#hotbar .btn", has_text="Use on")
+    check(use.count() == 1 and "Use on 1" in use.inner_text(), f"aimed at the dummy: Use on 1 ({use.inner_text() if use.count() else '-'})")
+    use.click(); pg.wait_for_timeout(9000)
+    toasts = pg.evaluate("[...document.querySelectorAll('.toast')].map(t => t.innerText)")
+    check(any("uses Phantom Blade" in t for t in toasts), f"Use: Phantom Blade goes off ({toasts[:1]})")
     ctx.close(); b.close()
 call("POST", f"/api/campaigns/{camp}/test-room/end")
 check(not problems, "no page errors" + ("" if not problems else ": " + "; ".join(problems[:3])))
