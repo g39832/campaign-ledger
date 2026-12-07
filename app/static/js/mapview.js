@@ -291,6 +291,7 @@
     static fxStyle(name, kind, type) {
       const t = (String(name || "") + " " + String(type || "")).toLowerCase();
       if (kind === "heal") return "heal";
+      if (/bear ?hug|hug|squeeze|crush(?:ing)? grip|constrict/.test(t)) return "hug";
       if (/fireball/.test(t)) return "fireball";
       if (/flame ?strike/.test(t)) return "flamestrike";
       if (kind === "buff") return /arsenal|shield of faith|aegis|\bward\b|bless/.test(t) ? "ward" : /blur|mirror image|displace/.test(t) ? "blur" : "shimmer";
@@ -312,12 +313,12 @@
       // a look picked on the attack form wins over the guess from its name
       const LOOK = { slash: "slash", punch: "punch", bite: "bite", arrow: "arrow", flames: "fire", frost: "ice", sparks: "lightning",
         holy: "radiant", venom: "poison", arcane: "arcane", rock: "earth", quake: "earth", laser: "laser",
-        fireball: "fireball", flamestrike: "flamestrike", wither: "wither", ward: "ward", blur: "blur", summon: "summon" };
+        fireball: "fireball", flamestrike: "flamestrike", wither: "wither", ward: "ward", blur: "blur", summon: "summon", hug: "hug" };
       let style = LOOK[fx.style] || MapView.fxStyle(fx.name, fx.kind, fx.type);
       const start = performance.now() - (age || 0) * 1000;
       const COLORS = { fire: "#ff7a2f", ice: "#8fdcff", lightning: "#fff27a", radiant: "#ffe9a3", poison: "#8fe36b", arcane: "#c08bff",
         arrow: "#e8d9b5", slash: "#ffffff", punch: "#ffd28a", bite: "#ffffff", earth: "#b98a55", heal: "#9fdc7a", shimmer: "#f3d58a", laser: "#ff3b30",
-        fireball: "#ff7a2f", flamestrike: "#ffcf5a", wither: "#9b5de5", ward: "#ffe08a", blur: "#bfe3ff", summon: "#ffe9a3" };
+        fireball: "#ff7a2f", flamestrike: "#ffcf5a", wither: "#9b5de5", ward: "#ffe08a", blur: "#bfe3ff", summon: "#ffe9a3", hug: "#c98d4e" };
       const color = COLORS[style] || "#ffffff", hows = fx.how || [];
       // Earth Shatter: an earth move with a radius shakes the map and splits the ground across all of it
       // (or any move given the Earthquake look: without a radius it shakes 10 ft around who it hits)
@@ -1655,6 +1656,42 @@
           ctx.lineWidth = cp * 0.05; const c2 = d + Math.PI / 2;
           ctx.beginPath(); ctx.moveTo(bx - Math.cos(d) * L2 * 0.45 - Math.cos(c2) * cp * 0.12, by - Math.sin(d) * L2 * 0.45 - Math.sin(c2) * cp * 0.12);
           ctx.lineTo(bx - Math.cos(d) * L2 * 0.45 + Math.cos(c2) * cp * 0.12, by - Math.sin(d) * L2 * 0.45 + Math.sin(c2) * cp * 0.12); ctx.stroke();
+        }
+      } else if (f.style === "hug") { // Bear Hug: a bear spirit's huge arms swing in round them, then squeeze
+        const close = Math.min(1, q / 0.35), squeeze = q > 0.35 ? Math.sin((q - 0.35) / 0.65 * Math.PI * 3) : 0;
+        const rr = R * (1.9 - 0.95 * close) * (1 - 0.08 * Math.max(0, squeeze) * (miss ? 0 : 1));
+        // the spirit's glow behind them
+        const g = ctx.createRadialGradient(tx, ty, 0, tx, ty, R * 1.6);
+        g.addColorStop(0, `rgba(201,141,78,${0.35 * close})`); g.addColorStop(1, "rgba(201,141,78,0)");
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(tx, ty, R * 1.6, 0, Math.PI * 2); ctx.fill();
+        // a faint bear head rising above them
+        const hy = ty - R * (1.05 + 0.25 * close), hr = R * 0.55;
+        ctx.globalAlpha = Math.max(0, fade) * 0.55 * close;
+        ctx.fillStyle = "#8a5a2b"; ctx.shadowColor = "#e0a060"; ctx.shadowBlur = cp * 0.5;
+        ctx.beginPath(); ctx.arc(tx, hy, hr, 0, Math.PI * 2); ctx.fill();
+        for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(tx + s * hr * 0.72, hy - hr * 0.7, hr * 0.32, 0, Math.PI * 2); ctx.fill(); }
+        ctx.fillStyle = "#d9a86c"; ctx.beginPath(); ctx.ellipse(tx, hy + hr * 0.3, hr * 0.42, hr * 0.3, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#2a1608"; for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(tx + s * hr * 0.35, hy - hr * 0.12, hr * 0.09, 0, Math.PI * 2); ctx.fill(); }
+        ctx.globalAlpha = Math.max(0, fade) * (miss ? 0.55 : 1);
+        // the two arms: thick furry arcs closing from the sides, claws at the ends
+        ctx.lineCap = "round";
+        const sweep = 1.0 + 1.5 * close; // from behind their shoulders round to the front, paws meeting below
+        for (const s of [-1, 1]) {
+          const start = s < 0 ? Math.PI + 0.9 : -0.9, end = start - s * sweep;
+          ctx.strokeStyle = "#6b4220"; ctx.lineWidth = cp * 0.34; ctx.shadowColor = "#e0a060"; ctx.shadowBlur = cp * 0.3;
+          ctx.beginPath(); ctx.arc(tx, ty, rr, Math.min(start, end), Math.max(start, end)); ctx.stroke();
+          ctx.strokeStyle = "#a8713d"; ctx.lineWidth = cp * 0.18; ctx.shadowBlur = 0;
+          ctx.beginPath(); ctx.arc(tx, ty, rr, Math.min(start, end), Math.max(start, end)); ctx.stroke();
+          const ex = tx + Math.cos(end) * rr, ey = ty + Math.sin(end) * rr, fwd = end - s * Math.PI / 2; // the paw, claws forward
+          ctx.fillStyle = "#6b4220"; ctx.beginPath(); ctx.arc(ex, ey, cp * 0.22, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = "#f4ead8"; ctx.lineWidth = cp * 0.04;
+          for (let c = -1; c <= 1; c++) { const d = fwd + c * 0.4;
+            ctx.beginPath(); ctx.moveTo(ex + Math.cos(d) * cp * 0.18, ey + Math.sin(d) * cp * 0.18); ctx.lineTo(ex + Math.cos(d) * cp * 0.36, ey + Math.sin(d) * cp * 0.36); ctx.stroke(); }
+        }
+        if (!miss && q > 0.35) { // squeeze lines puffing out on each squeeze
+          ctx.strokeStyle = `rgba(255,220,170,${Math.max(0, squeeze) * 0.9})`; ctx.lineWidth = cp * 0.05;
+          for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.2, r0 = rr * 1.15, r1 = rr * (1.35 + 0.2 * Math.max(0, squeeze));
+            ctx.beginPath(); ctx.moveTo(tx + Math.cos(a) * r0, ty + Math.sin(a) * r0); ctx.lineTo(tx + Math.cos(a) * r1, ty + Math.sin(a) * r1); ctx.stroke(); }
         }
       } else if (f.style === "blur") { // Blur: ghostly copies sliding off to the sides
         ctx.lineWidth = cp * 0.06;

@@ -605,6 +605,10 @@ def spell_info(spell):
         "death_ward": bool(spell.get("death_ward")),
         # Totem Spirit: Bear (Gnocchi): while it's on, every kind of damage but psychic is halved
         "resist_all": bool(spell.get("resist_all")),
+        # only ever on the caster (Totem Spirit: Bear): no picking, it just goes on them
+        "self_only": bool(spell.get("self_only")),
+        # doesn't use one of the turn's actions (Totem Spirit: Bear)
+        "no_action": bool(spell.get("no_action")),
         # Goblin's Rage (Gnocchi): the first time a hit would drop them to 0 HP in a fight, they drop to 1 instead
         "last_stand": bool(spell.get("last_stand")),
         # Time Reversal (a magic ring): the creature whose turn just ended takes it again (app/rewind.py)

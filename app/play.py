@@ -909,6 +909,8 @@ def api_me_cast():
         raise F.ApiError("That spell isn't on your sheet any more")
     if spell["summon"] and not targets:
         return _summon_from_phone(ident, char_id, index, data)
+    if spell["self_only"]:
+        targets = [char_id]  # Totem Spirit: Bear: only ever on the one casting it
     if not isinstance(targets, list) or not targets or len(targets) > 12 or not all(isinstance(t, int) and not isinstance(t, bool) for t in targets):
         raise F.ApiError("Pick who the spell is for")
     targets = list(dict.fromkeys(targets))
@@ -936,7 +938,8 @@ def api_me_cast():
         if mine and len(cbs) == len(targets):
             ctx = Ctx(conn, mine["encounter_id"], viewer=ident)
             from .movement import check_action
-            check_action(conn, mine["id"], "spells")
+            if not spell["no_action"]:
+                check_action(conn, mine["id"], "spells")
             from .spells import remember, snapshot as undo_snapshot
             snap = undo_snapshot(ctx)
             result = engine_cast(ctx, mine["id"], {"spell": index, "targets": [cbs[t] for t in targets], "slot": data.get("slot")}, ident)

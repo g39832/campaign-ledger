@@ -647,6 +647,8 @@ def cast(ctx, caster_id, data, viewer=None):
         raise F.ApiError(f"{sp['name']} is a technique: use it from the Techniques panel")
     if not sp["kind"]:
         raise F.ApiError(f"{sp['name']} is only notes — set what it does (damage, healing, buff or debuff) on the Spells tab")
+    if sp.get("self_only"):
+        targets = [caster["id"]]  # Totem Spirit: Bear: only ever on the caster
     if sp["zone"]:
         # an area around the caster (Spirit Guardians): whoever's in it now, enemies only
         from .movement import foes_in_zone, zone_half
@@ -861,7 +863,7 @@ def cast(ctx, caster_id, data, viewer=None):
         return {"cast_id": cast_id, "spell": sp["name"], "caster": caster["name"], "targets": results, "rolls": roller.ids,
                 "summary": "; ".join(lines)}
     from .combat import used_a_move
-    if not legendary and not data.get("_no_action"):  # a legendary action isn't one of its own actions
+    if not legendary and not data.get("_no_action") and not sp.get("no_action"):  # a legendary action isn't one of its own actions
         used_a_move(ctx, caster["id"], sp["name"])  # (_no_action: a technique spends its one action itself)
     if sp["per_rest"] and caster["linked"] and sp.get("row_index") is not None:
         ch = _char(ctx.conn, caster["character_id"])
@@ -1219,7 +1221,8 @@ def api_cast(eid):
                 caster_id = int(data["caster_id"])
             except (TypeError, ValueError):
                 raise F.ApiError("Who is casting?")
-            check_hero_action(conn, caster_id, "spells")
+            if not spell_from(ctx, ctx.combatant(caster_id), data)[0].get("no_action"):
+                check_hero_action(conn, caster_id, "spells")
             snap = snapshot(ctx)
             out = cast(ctx, caster_id, data, viewer)
             remember(ctx, out.get("cast_id") or uuid.uuid4().hex[:12], snap, out, caster_id)

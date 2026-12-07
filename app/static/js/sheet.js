@@ -524,7 +524,7 @@
       const harmful = does === "damage" || does === "debuff";
       const lasting = does === "buff" || does === "debuff" || (does === "damage" && (s.condition || s.ongoing));
       // the rarer effects, folded away until needed (open when one is set)
-      const extras = [s.death_ward, s.resist_all, s.roll_mod, s.dmg_mod, s.adv, s.temp_hp, s.max_hp, s.ongoing, s.repeat_save, s.ac, s.terrain, s.summon, s.parry, s.force_save, s.aura, s.zone, s.summon_count, s.summon_max, s.on_death].some((x) => x != null && x !== "" && x !== false && x !== 0);
+      const extras = [s.death_ward, s.resist_all, s.self_only, s.no_action, s.roll_mod, s.dmg_mod, s.adv, s.temp_hp, s.max_hp, s.ongoing, s.repeat_save, s.ac, s.terrain, s.summon, s.parry, s.force_save, s.aura, s.zone, s.summon_count, s.summon_max, s.on_death].some((x) => x != null && x !== "" && x !== false && x !== 0);
       const burst = s.on_death || null;
       const setBurst = (k, val) => set(i, "on_death", val === null ? null : Object.assign({ save: "dex", dc: 10, reach: 5 }, burst || {}, k ? { [k]: val } : {}), true);
       const more = does ? h("details", { class: "spell-more", "data-key": "spell-more-" + i, open: extras ? true : null },
@@ -536,6 +536,8 @@
           does !== "heal" ? field("Advantage", pick(i, "adv", ADV_PICK)) : null,
           does === "buff" || does === "heal" ? field("Temp HP", text(i, "temp_hp", { short: true, placeholder: "1d4+4", title: "False Life: 1d4+4" })) : null,
           does === "buff" ? chk(i, "resist_all", "Resistance to all damage except psychic (half damage)", !!s.resist_all, "Totem Spirit: Bear — lasts the whole fight") : null,
+          does === "buff" || does === "heal" ? chk(i, "self_only", "Only on the caster (one tap, no picking)", !!s.self_only, "Totem Spirit: Bear") : null,
+          chk(i, "no_action", "Doesn't use an action", !!s.no_action, "Free: it doesn't count against the turn's actions"),
           does === "buff" ? chk(i, "death_ward", "Death Ward: the first time they'd drop to 0 HP, they drop to 1 instead", !!s.death_ward) : null,
           does === "buff" ? field("More max HP", num(i, "max_hp", { min: 0, max: 100, placeholder: "e.g. 5", title: "Aid: 5. It goes away again when the effect ends." })) : null,
           field("Every turn", h("div", { class: "row", style: "gap:4px;flex-wrap:nowrap" },

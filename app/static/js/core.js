@@ -132,6 +132,8 @@
     else if (s.prime && s.reaction) bits.push("cast it first on your turn");
     if (s.reaction === "sentinel") bits.push("reaction: an enemy next to you attacks someone else, and you strike it");
     if (s.resist_all) bits.push("resistance to all damage except psychic (half damage) for the whole fight");
+    if (s.self_only) bits.push("only on you: one tap and it's on");
+    if (s.no_action) bits.push("doesn't use an action");
     if (s.per_rest && Number(s.rest_uses) > 1) bits.push(Math.max(0, Number(s.rest_uses) - (Number(s.spent) || 0)) + " of " + s.rest_uses + " uses left before a long rest");
     if (s.death_ward) bits.push("the first time they'd drop to 0 HP, they drop to 1 instead (then it ends)");
     if (s.clone_swap) bits.push("teleport to one of your clones: you swap places with it (15 ft of movement, no action)");
@@ -528,7 +530,7 @@
      what the move does. Empty = guessed from its name. */
   const LOOKS = [["", "Auto (from its name)"], ["slash", "Slash"], ["punch", "Punch"], ["bite", "Bite"], ["arrow", "Arrow"],
     ["flames", "Fire"], ["frost", "Ice"], ["sparks", "Lightning"], ["holy", "Radiant"], ["venom", "Poison"], ["arcane", "Magic"],
-    ["rock", "Earth"], ["quake", "Earthquake"], ["laser", "Laser"]];
+    ["rock", "Earth"], ["quake", "Earthquake"], ["laser", "Laser"], ["hug", "Bear hug"]];
   const LOOK_RE = /\s*,?\s*\blook\s+(slash|punch|bite|arrow|flames|frost|sparks|holy|venom|arcane|rock|quake|laser)\b/i;
   const lookOf = (line) => { const m = LOOK_RE.exec(String(line || "")); return m ? m[1].toLowerCase() : ""; };
   const unLook = (line) => String(line || "").replace(LOOK_RE, "");

@@ -451,6 +451,7 @@
     const mine = S.character, chosen = new Set();
     if (s.targets === 1 && /\bself\b/i.test(s.notes || "") && mine) chosen.add(mine.id);
     casting = { spell: L.spellView(s), index: s.index, chosen, slot: s.level || null, busy: false, result: null, at: null };
+    if (s.self_only && mine) { chosen.add(mine.id); render(); castNow(); return; } // Totem Spirit: Bear: one tap, on you
     if (s.summon && S.map) { view.tool = "place"; view.mark = null; } // tap the map where it appears
     render();
     if (s.summon && S.map) { // bring the map into view: the next tap on it is where the clone appears
@@ -641,7 +642,7 @@
       else if (aimsAtFoes(s) && s.area && S.map) out.push(card(L.KIND_ICON[s.kind] || "zap", s.name, info, () => startAimUse(s)));
       else if (aimsAtFoes(s)) out.push(card(L.KIND_ICON[s.kind] || "zap", s.name, info, () => startUse("spell", s.index, s.name, s.targets === 1 || !s.area, s.targets)));
       else if (s.terrain && S.map) out.push(card("castle", s.name, info, () => startAimUse(s)));
-      else if ((castable(s) || s.summon) && c.can.cast_spells !== false) out.push(card(L.KIND_ICON[s.kind] || "heart", s.name, info, () => startCast(s), { heal: true }));
+      else if ((castable(s) || s.summon) && c.can.cast_spells !== false) out.push(card(L.KIND_ICON[s.kind] || "heart", s.name, info, () => startCast(s), { heal: true, free: !!s.no_action }));
     });
     if (!out.length) return null;
     return h("div", { class: "fight-acts your-moves", style: "margin-top:10px" },
