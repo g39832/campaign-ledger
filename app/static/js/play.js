@@ -675,7 +675,8 @@
      With the setting off, the old one long page. */
   const tabs = (() => {
     const TABS = ["turn", "me", "bag", "notes", "party"], TITLES = { turn: "Turn", me: "Your character", bag: "Bag", notes: "Notes & handouts", party: "Party" };
-    let cur = "turn", open = false, wasMyTurn = null, wasPicking = false, lastUrgent = "";
+    let cur = "turn", open = false, wasMyTurn = null, wasPicking = false;
+    const seenUrgent = new Set();
     try { const t = sessionStorage.getItem("play-tab"); if (TABS.includes(t)) cur = t; } catch (e) { /* ignore */ }
     const show = (o) => {
       open = !!o && drawers;
@@ -710,11 +711,12 @@
           // a pick on the map: get out of the way; your turn with no map to show the bar on: open Turn
           if (picking && !wasPicking) show(false);
           if (mine && wasMyTurn === false && !S.map) set("turn");
-          // something that needs you now opens its panel (once each time it appears)
-          const urgent = document.querySelector("#turns .react-box") ? "turn:react" : document.querySelector("#me .parry-box") ? "me:parry"
-            : document.querySelector("#turns .room-fight") ? "turn:room" : "";
-          if (urgent && urgent !== lastUrgent) set(urgent.split(":")[0]);
-          lastUrgent = urgent;
+          // something that needs you now opens its panel: once for each new one (keyed by what it says, so a
+          // redraw that briefly drops and re-adds the same box doesn't pop the drawer open again), and a reaction
+          // or parry never on your own turn (2026-12-07 Grayson: "the side menu keeps popping up after every attack")
+          const box = (!mine && (document.querySelector("#turns .react-box") || document.querySelector("#me .parry-box"))) || document.querySelector("#turns .room-fight:not(.silo-box)");
+          const urgent = box ? (box.closest("#me") ? "me" : "turn") + ":" + box.textContent.replace(/\s+/g, " ").slice(0, 160) : "";
+          if (urgent && !seenUrgent.has(urgent)) { seenUrgent.add(urgent); set(urgent.split(":")[0]); }
         } else {
           if (mine && wasMyTurn === false) set("turn");
           if (picking) { if (cur !== "turn") set("turn"); }

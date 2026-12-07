@@ -400,7 +400,18 @@
       $$("[data-dice-open]").forEach((b) => b.addEventListener("click", () => this.toggle()));
     },
     isOpen() { return this.dock.classList.contains("is-open"); },
+    /* A roll opens the dice panel to show it, then closes it again once the dice have landed
+       (2026-12-07 Grayson: "the side menu keeps popping up after every attack"). Opened by hand: it stays. */
+    autoOpen() {
+      if (!this.isOpen() && prefs.speed !== "dramatic" && !this.mapOverlayActive()) { this.toggle(true); this._auto = true; }
+    },
+    autoClose(run) {
+      Promise.resolve(run).then(() => setTimeout(() => {
+        if (this._auto && this._lastRun === run && !this.playing) { this._auto = false; this.toggle(false); }
+      }, 1500));
+    },
     toggle(force) {
+      if (force === undefined) this._auto = false; // the reader opened or closed it: leave it as they want
       const open = force ?? !this.isOpen();
       this.dock.classList.toggle("is-open", open);
       $$("[data-dice-open]").forEach((b) => b.setAttribute("aria-expanded", open));
@@ -459,7 +470,7 @@
       if (ev && (ev.ctrlKey || ev.altKey || ev.metaKey)) mode = "disadvantage";
       const body = Object.assign({ mode, visibility: prefs.visibility, op_id: uid() }, req);
       if (document.body.dataset.campaign) body.campaign_id = Number(document.body.dataset.campaign);
-      if (!this.isOpen() && prefs.speed !== "dramatic" && !this.mapOverlayActive()) this.toggle(true);
+      this.autoOpen();
       return new Promise((resolve) => {
         L.Save.push({
           run: () => api("POST", "/api/rolls", body),
@@ -468,6 +479,7 @@
             if (d.watching) toast("Not your turn: only you" + (d.roll.visibility === "dm" ? " and the DM" : "") + " see this roll.", null, { ms: 3500 });
             if (this.mode !== "normal" && !(ev && (ev.shiftKey || ev.ctrlKey || ev.altKey))) this.setMode("normal");
             const run = this.animate(d.roll);
+            this.autoClose(run);
             if (!opts.wait) { resolve(d.roll); return; }
             let done = false;
             const go = () => { if (!done) { done = true; resolve(d.roll); } };
@@ -479,19 +491,20 @@
       });
     },
     // a roll the server made (death saves, hit dice): add it to the history and roll it on screen
-    show(roll) { if (!roll) return; this.addHistory([roll]); this.animate(roll); if (!this.isOpen() && prefs.speed !== "dramatic" && !this.mapOverlayActive()) this.toggle(true); },
+    show(roll) { if (!roll) return; this.addHistory([roll]); this.autoClose(this.animate(roll)); this.autoOpen(); },
     // every roll a spell made (attack, damage, each save): into the history, then rolled one after another
     async showAll(rolls) {
       rolls = (rolls || []).filter(Boolean);
       if (!rolls.length || !this.dock) return;
       this.addHistory(rolls);
-      if (!this.isOpen() && prefs.speed !== "dramatic" && !this.mapOverlayActive()) this.toggle(true);
+      this.autoOpen();
       // the first roll at full speed; the rest of the same move (its damage, the saves) a bit quicker
       for (const [i, r] of rolls.entries()) {
         const later = i > 0 ? { duration: Math.min(DURATION[prefs.speed] || 0, 2000), hold: 1700 } : {};
         const guard = (DURATION[prefs.speed] || 0) + HOLD_MS + 6000; // never hang a cast on an animation
         await Promise.race([this.animate(r, Object.assign({ quiet: r !== rolls[0] && r.kind !== "attack" }, later)), new Promise((ok) => setTimeout(ok, guard))]);
       }
+      this.autoClose(this._lastRun);
     },
     /* Wait until the dice on screen (and any new ones someone else just rolled) have landed, so
        results, HP and attack animations never show before the roll that decides them. */
