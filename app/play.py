@@ -260,7 +260,8 @@ def _own_character(conn, char_id):
     out["clones"] = [{"id": k["id"], "name": k["name"], "hp": k["hp"], "max_hp": k["max_hp"], "my_turn": cf["current_id"] == k["id"],
                       "ac": k["ac"], "reaction_ready": reaction_ready(conn, k["id"]),
                       "actions": acts_of(conn, k["id"]), "move": (lambda t: t and {x: t[x] for x in ("my_turn", "speed", "used", "left", "held", "budget", "from")})(turn_info(conn, k["id"])),
-                      "attacks": [{x: a[x] for x in ("index", "name", "damage", "reach")} for a in clone_attacks(k)]} for k in clones]
+                      "attacks": [dict({x: a[x] for x in ("index", "name", "damage", "reach", "area", "save", "cooldown")},
+                                       recharging=cooldown_left(k["conditions"], a["name"], cf["eid"]) if a["cooldown"] else 0) for a in clone_attacks(k)]} for k in clones]
     from .yamato import state as technique_state
     out["techniques"] = technique_state(conn, fight["eid"] if fight else None, fight["cb_id"] if fight else None, c) if fight else         technique_state(conn, None, None, c)
     out["in_fight"] = conn.execute("SELECT 1 FROM combatants cb JOIN encounters e ON e.id = cb.encounter_id "
@@ -974,7 +975,7 @@ def _attack_spec(row, c):
     if not expr:
         raise F.ApiError(f"{(row.get('name') or 'That attack').strip()} has no damage dice to roll — ask the DM")
     return {"name": (row.get("name") or "Attack").strip() or "Attack", "effect": "damage", "dice": expr, "level": 0,
-            "damage_type": next((t for t in DAMAGE_TYPES if re.search(rf"{t}", text, re.I)), ""), "hit": "attack",
+            "damage_type": next((t for t in DAMAGE_TYPES if re.search(rf"\b{t}\b", text, re.I)), ""), "hit": "attack",
             "attack_bonus": dice.attack_bonus(str(row.get("bonus") or "")) or 0, "cooldown": parse_cooldown(row),
             "dmg_mult": dmg_mult(row) if stance_mult(row) == 1 else 1, "notes": str(row.get("notes") or "")[:300], "move": True}
 
@@ -1081,6 +1082,9 @@ def api_me_use():
             check_reach(conn, mine["encounter_id"], mine["id"], targets, row["reach"] if clone else melee_reach(row), (row.get("name") or "That attack").strip())
         from .spells import remember, snapshot as undo_snapshot
         snap = undo_snapshot(ctx)
+        aim = data.get("aim_at")  # where an area was aimed (the map draws the blast there)
+        if isinstance(aim, list) and len(aim) == 2 and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in aim):
+            extra["aim_at"] = [round(float(aim[0]), 2), round(float(aim[1]), 2)]
         result = engine_cast(ctx, mine["id"], dict({"spell": spell, "targets": targets, "slot": data.get("slot")}, **extra), ident)
         remember(ctx, result["cast_id"], snap, result, mine["id"], ident["id"])
         conn.execute("UPDATE encounters SET rev = rev + 1, updated_at = ? WHERE id = ?", (now_iso(), ctx.enc["id"]))

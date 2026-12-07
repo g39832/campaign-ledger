@@ -457,7 +457,8 @@ def add_fx(map_id, fx):
     store[map_id] = keep[-40:]
 
 
-LOOKS = ("slash", "punch", "bite", "arrow", "flames", "frost", "sparks", "holy", "venom", "arcane", "rock", "quake", "laser")
+LOOKS = ("slash", "punch", "bite", "arrow", "flames", "frost", "sparks", "holy", "venom", "arcane", "rock", "quake", "laser",
+         "fireball", "flamestrike", "wither", "ward", "blur", "summon")
 
 
 def attack_fx(conn, enc_id, attacker_id, hits, name, kind="damage", damage_type="", area=None, style=""):

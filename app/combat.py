@@ -489,7 +489,7 @@ def api_delete_finished(cid):
 def _first_eligible(ctx, order):
     skip = set(ctx.settings["skip_statuses"])
     for c in order:
-        if c["status"] not in skip:
+        if c["status"] not in skip and not (c.get("statblock") or {}).get("no_turn"):
             return c
     return order[0] if order else None
 
@@ -613,8 +613,8 @@ def _step(ctx, direction):
         j = raw % n
         if raw >= n or raw < 0:
             wrapped = True
-        if order[j]["status"] not in skip:
-            chosen = order[j]
+        if order[j]["status"] not in skip and not (order[j].get("statblock") or {}).get("no_turn"):
+            chosen = order[j]  # (a training dummy in the test room never takes a turn)
             break
     if chosen is None:  # everyone is skipped; just move one place
         raw = idx + direction
@@ -1465,6 +1465,11 @@ def apply_hp(ctx, cid, data, by=None):
         from .maps import attack_fx
         attack_fx(ctx.conn, ctx.enc["id"], None, [(cid, "saved")], ward["name"], "heal", "", None, "holy")
     if c["linked"] and before["hp"] > 0 and v["hp"] == 0:
+        # a summon bound to its summoner's life (Lux's Sun Hawk) is gone when they drop to death saves
+        from .play import dismiss
+        for k in [k for k in ctx.combatants() if k.get("follows") == cid and (k["statblock"] or {}).get("leaves_when_down")]:
+            dismiss(ctx, k)
+            note += f"; {k['name']} vanishes"
         prone = knocked_prone(c["conditions"])
         if prone is not None:
             ctx.set_vitals(c, conditions=prone)

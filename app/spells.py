@@ -159,6 +159,29 @@ def save_bonus(ctx, t, ability):
     return ability_mod((sb.get("abilities") or {}).get(ability, 10))
 
 
+def _grappling(ctx, caster, t):
+    """The Grappler feat: the attacker has it on their sheet and the target is Grappled by them."""
+    if not caster.get("linked"):
+        return False
+    feats = str(_char(ctx.conn, caster["character_id"]).get("features") or "")
+    if not re.search(r"\bgrappler\b", feats, re.I):
+        return False
+    return any(str(x.get("name") or "").strip().lower() == "grappled" and (x.get("source") or {}).get("caster") == caster["id"]
+               for x in (t.get("conditions") or []) if isinstance(x, dict) and not x.get("expired"))
+
+
+def _backlash(ctx, roller, sp, caster, t, dc, cast_id):
+    """Holy Arsenal's price: the one it lands on saves (Constitution) or is Blinded for a round."""
+    made, _total, how = roll_save(roller, t, sp["backlash"], dc, sp["name"])
+    if made:
+        return f"{SHORT[sp['backlash']]} save {how}: not {sp['backlash_condition'].lower()}"
+    cond = {"id": uuid.uuid4().hex[:12], "name": sp["backlash_condition"], "note": sp["name"], "rounds_left": sp["backlash_rounds"],
+            "tick": "start", "tick_on": t["id"], "encounter_id": ctx.enc["id"], "auto_expire": True, "expired": False,
+            "applied_round": ctx.enc["round"], "source": {"cast": cast_id, "caster": caster["id"], "spell": sp["name"], "conc": False}}
+    put_effect(ctx, t, cond)
+    return f"{SHORT[sp['backlash']]} save {how}: {sp['backlash_condition']} for {sp['backlash_rounds']} round{'s' if sp['backlash_rounds'] != 1 else ''}"
+
+
 def roll_save(roller, t, ability, dc, why):
     """The target rolls a saving throw. Returns (made it, total, text)."""
     mode, reason = save_mode(t["conditions"], ability)
@@ -403,6 +426,8 @@ def summon(ctx, caster, sp, at=None):
     if sp.get("on_death"):
         statblock["on_death"] = dict(sp["on_death"], name=sp["on_death"].get("name") or sp["name"])
     statblock.update(ac=ac, max_hp=hp, from_spell=sp["name"])
+    if sp.get("leaves_when_down"):
+        statblock["leaves_when_down"] = True
     if sp.get("relay"):
         statblock["relay"] = True  # Steven Voss's drones: echo his spells, copy spells cast near them (app/relay.py)
     side = "enemy" if caster["kind"] == "enemy" else "npc"  # a boss's summons fight on the boss's side
@@ -435,6 +460,8 @@ def summon(ctx, caster, sp, at=None):
             ctx.conn.execute("INSERT INTO map_tokens (uid, map_id, kind, combatant_id, x, y, size, hidden, created_at, updated_at) "
                              "VALUES (?,?,?,?,?,?,1,0,?,?)", (uuid.uuid4().hex, m["id"], side, cid, x, y, now_iso(), now_iso()))
         _bump(ctx.conn, m["id"])
+    from .maps import attack_fx
+    attack_fx(ctx.conn, ctx.enc["id"], None, [(i, "auto") for i in new_ids], sp["name"], "buff", "", None, "summon")
     return f"{', '.join(names)} {'appears' if len(names) == 1 else 'appear'} and will act right after {caster['name']}"
 
 
@@ -731,6 +758,8 @@ def cast(ctx, caster_id, data, viewer=None):
             res.update(how="crit" if crit else "hit" if landed else "miss", roll=swing["total"], vs=t["ac"])
         elif lands == "attack":
             mode, why = attack_mode(caster["conditions"], t["conditions"], melee)
+            if _grappling(ctx, caster, t):  # Grappler feat (Moni): advantage on whoever she's holding
+                mode, why = ("normal", why + ["Grappler"]) if mode == "disadvantage" else ("advantage", (why if mode == "advantage" else []) + ["Grappler: grappled by you"])
             mods = attack_mods(caster["conditions"])
             r = roller.roll(with_mods("1d20" + _signed(attack_bonus), mods), sp["name"], mode=mode)
             nat = r["natural"]
@@ -795,6 +824,8 @@ def cast(ctx, caster_id, data, viewer=None):
             res["effect"], res["effect_how"] = cond["name"], got
             parts.append({"added": cond["name"], "refreshed": cond["name"] + " (renewed)", "already": f"already {cond['name']}"}[got]
                          + (f" {cond['ac']:+d} AC" if cond.get("ac") and got != "already" else ""))
+            if sp.get("backlash") and got != "already" and nums.get("dc"):
+                parts.append(_backlash(ctx, roller, sp, caster, t, nums["dc"], cast_id))
         verdict = {"attack": "hit" if landed else "missed", "save": "failed the save" if res["how"] == "failed" else "saved"}.get(lands, "")
         if crit:
             verdict = "CRIT"
@@ -851,7 +882,8 @@ def cast(ctx, caster_id, data, viewer=None):
     ctx.log("spell", head + (": " + "; ".join(lines) if lines else ""))
     from .maps import attack_fx
     attack_fx(ctx.conn, ctx.enc["id"], caster["id"], [(r["id"], r["how"]) for r in own], sp["name"],
-              "heal" if sp["kind"] == "heal" else "buff" if helps else sp["kind"], sp["damage_type"], sp["area"] if not sp["zone"] else None,
+              "heal" if sp["kind"] == "heal" else "buff" if helps else sp["kind"], sp["damage_type"],
+              (dict(sp["area"], **({"at": data["aim_at"]} if data.get("aim_at") else {})) if sp["area"] else None) if not sp["zone"] else None,
               str(data["spell"].get("look") or "") if isinstance(data.get("spell"), dict) else "")
     return {"cast_id": cast_id, "spell": sp["name"], "kind": sp["kind"], "caster": caster["name"], "slot": slot if sp["level"] else 0,
             "spent": spent, "lands": lands, "targets": results, "summary": head + (": " + "; ".join(lines) if lines else ""),
@@ -1020,10 +1052,29 @@ def clone_attacks(c):
         name = re.split(r"[+\-]?\d", line, maxsplit=1)[0].strip(" :—-") or "Attack"
         hit = re.search(r"([+-]\s*\d+)\s*to\s*hit", line, re.I)
         reach = re.search(r"\breach\s*(\d+)", line, re.I)
-        out.append({"index": len(out), "name": name, "damage": expr, "bonus": int(hit.group(1).replace(" ", "")) if hit else 0,
-                    "reach": int(reach.group(1)) if reach else 5,
-                    "spec": {"name": name, "effect": "damage", "dice": expr, "level": 0, "damage_type": "", "hit": "attack",
-                             "attack_bonus": int(hit.group(1).replace(" ", "")) if hit else 0, "cooldown": 0, "dmg_mult": 1, "notes": "", "move": True}})
+        from .rules import DAMAGE_TYPES, parse_area
+        save = re.search(r"\b(str|dex|con|int|wis|cha)[a-z]*\s+sav", line, re.I)
+        area = parse_area(line) if save else None
+        cool = re.search(r"(\d+)[\s-]*(?:turn|round)s?\s+cooldown", line, re.I)
+        dtype = next((d for d in DAMAGE_TYPES if d and re.search(rf"\b{d}\b", line, re.I)), "")
+        dc = re.search(r"\bDC\s*(\d+)", line, re.I)
+        look = re.search(r"\blook\s+([a-z]+)", line, re.I)
+        spec = {"name": name, "effect": "damage", "dice": expr, "level": 0, "damage_type": dtype, "hit": "attack",
+                "attack_bonus": int(hit.group(1).replace(" ", "")) if hit else 0, "cooldown": int(cool.group(1)) if cool else 0,
+                "dmg_mult": 1, "notes": "", "move": True}
+        if look:
+            spec["look"] = look.group(1).lower()
+        if save:  # an area with a save (the Sun Hawk's Flame Strike): everyone in it saves for half
+            spec.update(hit=save.group(1).lower(), force_save=True, save_half=True, upcast="", concentration=False)
+            spec.pop("attack_bonus")
+            if area:
+                spec["area"] = f"{area['size']} ft {area['kind']}" + (f", range {area['range']}" if area.get("range") else "")
+            if dc:
+                spec["dc"] = int(dc.group(1))
+        out.append({"index": len(out), "name": name, "damage": expr + (f" {dtype}" if dtype else ""), "bonus": spec.get("attack_bonus", 0),
+                    "reach": (area["range"] + area["size"]) if area else int(reach.group(1)) if reach else 5,
+                    "area": area and {"kind": area["kind"], "size": area["size"], "range": area.get("range") or 0},
+                    "save": save.group(1).lower() if save else "", "cooldown": spec["cooldown"], "spec": spec})
     return out
 
 

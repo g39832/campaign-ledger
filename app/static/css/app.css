@@ -1869,3 +1869,8 @@ body.no-live-map .map-stage canvas { display: none; }
 body.hotbar-on .map-hint { bottom: 76px; }
 body.hotbar-on .roam-pad { display: none; }
 @media (max-width: 640px) { body.hotbar-on .map-hint { display: none; } }
+
+/* the test battle room's bar, on every DM page while it's open (2026-12-07) */
+.test-room-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 16px; padding: 10px 14px;
+  border: 1px solid rgba(243, 213, 138, .45); border-radius: 10px; background: rgba(243, 213, 138, .09); }
+.test-room-bar .btn:first-of-type { margin-left: auto; }

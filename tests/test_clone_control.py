@@ -53,7 +53,7 @@ def test_his_player_runs_the_clone_on_its_turn(api, battlemap):
     # on his own turn the clone stays put
     me = pa.get("/api/play/state")
     k = me["character"]["clones"][0]
-    assert k["name"] == "Yamato clone" and not k["my_turn"] and k["attacks"] == [{"index": 0, "name": "Slash", "damage": "2d8", "reach": 5}]
+    assert k["name"] == "Yamato clone" and not k["my_turn"] and k["attacks"] == [{"index": 0, "name": "Slash", "damage": "2d8", "reach": 5, "area": None, "save": "", "cooldown": 0, "recharging": 0}]
     assert tok(me["map"], "Yamato clone")["pet"] and not tok(me["map"], "Yamato clone")["movable"]
     pa.post(f"/api/play/tokens/{ct['id']}/move", {"x": 11, "y": 3}, 403)
     pa.post("/api/play/me/use", {"what": "attack", "index": 0, "targets": [by["Bandit 2"]["id"]], "as": clone["id"]}, 403)

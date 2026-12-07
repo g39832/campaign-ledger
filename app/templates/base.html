@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}{{ campaign.name if campaign else "Campaign Ledger" }}{% endblock %} · Campaign Ledger</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2 29 9.5v13L16 30 3 22.5v-13z' fill='%23c8553d'/%3E%3Cpath d='M16 8 23 20H9z' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=183">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=184">
 {% block head %}{% endblock %}
 </head>
 <body class="page-{{ section }}" data-role="dm"{% if campaign %} data-campaign="{{ campaign.id }}"{% endif %}>
@@ -78,6 +78,13 @@
 </header>
 
 <main id="main" class="main {% block main_class %}{% endblock %}">
+{% if test_room %}
+<div class="test-room-bar" role="status">
+  {{ icon("swords", "sm") }} <b>Test battle room is open</b> <span class="faint">— practice only: everyone goes back to how they were when you end it</span>
+  {% if test_room.map_id %}<a class="btn btn-sm" href="{{ url_for('pages.map_edit', map_id=test_room.map_id) }}">Open it</a>{% endif %}
+  <button class="btn btn-sm btn-primary" type="button" data-test-room="end">End test &amp; put everyone back</button>
+</div>
+{% endif %}
 {% block content %}{% endblock %}
 </main>
 
@@ -85,9 +92,24 @@
 <div id="conflicts" class="conflicts" aria-live="assertive"></div>
 {% set role = "dm" %}{% include "_dice_dock.html" %}
 
-<script src="{{ url_for('static', filename='js/core.js') }}?v=183"></script>
-<script src="{{ url_for('static', filename='js/effects.js') }}?v=183"></script>
-<script src="{{ url_for('static', filename='js/dice.js') }}?v=183"></script>
+<script src="{{ url_for('static', filename='js/core.js') }}?v=184"></script>
+<script src="{{ url_for('static', filename='js/effects.js') }}?v=184"></script>
+<script src="{{ url_for('static', filename='js/dice.js') }}?v=184"></script>
 {% block scripts %}{% endblock %}
+<script>
+  // the test battle room: open it (dashboard) or end it (the bar on every page)
+  document.addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-test-room]");
+    if (!b || !window.L) return;
+    const end = b.dataset.testRoom === "end";
+    if (end && b.dataset.armed !== "1") { b.dataset.armed = "1"; b.textContent = "Tap again to end the test"; setTimeout(() => { b.dataset.armed = ""; b.textContent = "End test & put everyone back"; }, 4000); return; }
+    b.disabled = true;
+    try {
+      const d = await L.api("POST", "/api/campaigns/{{ campaign.id if campaign else 0 }}/test-room" + (end ? "/end" : ""), {});
+      if (end) { L.toast("Test over: everyone is back how they were.", "ok"); setTimeout(() => location.assign("/"), 600); }
+      else if (d.test_room && d.test_room.map_id) location.assign("/map/" + d.test_room.map_id);
+    } catch (err) { L.toast(err.message, "error"); b.disabled = false; }
+  });
+</script>
 </body>
 </html>

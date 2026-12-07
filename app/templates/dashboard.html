@@ -11,6 +11,7 @@
   <div class="actions">
     <button class="btn" type="button" id="new-session">{{ icon("feather", "sm") }} New session note</button>
     <a class="btn" href="{{ url_for('pages.combat_list') }}#new">{{ icon("swords", "sm") }} New encounter</a>
+    {% if not test_room %}<button class="btn" type="button" data-test-room="open" title="The whole party on an arena map with training dummies, shared with the players. Nothing done there sticks.">{{ icon("swords", "sm") }} Test battle room</button>{% endif %}
   </div>
 </div>
 

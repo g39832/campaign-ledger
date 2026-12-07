@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 
 from flask import current_app, g
 
-SCHEMA_VERSION = 25
+SCHEMA_VERSION = 26
 
 MIGRATIONS = {
     1: """
@@ -465,6 +465,9 @@ MIGRATIONS = {
     24: lambda conn: importlib.import_module(".silo", __package__).strip_healing(conn),
     # v25 (2026-12-06): the Director's phase 2 (Final Graft: chimera moves, 50 ft.), also on the one already in a fight.
     25: lambda conn: importlib.import_module(".prison_monsters", __package__).update_director(conn),
+    # v26 (2026-12-07): the test battle room (app/test_room.py): what everyone was like before it, to put back after.
+    26: lambda conn: None if any(r[1] == "test_room" for r in conn.execute("PRAGMA table_info(encounters)"))
+    else conn.execute("ALTER TABLE encounters ADD COLUMN test_room TEXT NOT NULL DEFAULT ''"),
 }
 
 

@@ -48,8 +48,10 @@ def _fight(campaign, enc_id=None):
 def _shell(section, campaign, fight_id=None, **ctx):
     # page_fight: the fight on this page (the Combat | Map switch); fight: what the top menu jumps to
     page_fight = _fight(campaign, fight_id) if fight_id else None
+    from .test_room import running as test_room_running
     return dict(section=section, campaign=campaign, campaigns=[c for c in list_campaigns() if not c["archived"]],
-                page_fight=page_fight, fight=page_fight or _fight(campaign), **ctx)
+                page_fight=page_fight, fight=page_fight or _fight(campaign),
+                test_room=test_room_running(get_db(), campaign["id"]) if campaign else None, **ctx)
 
 
 def _require_campaign():

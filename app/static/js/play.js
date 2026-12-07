@@ -297,7 +297,8 @@
     }
     try {
       const d = await api("POST", "/api/play/me/use", Object.assign({ what: k.what, index: k.index, targets: [...k.chosen], op_id: L.uid() },
-        k.as ? { as: k.as } : {}, k.cells ? { cells: k.cells } : {}));
+        k.as ? { as: k.as } : {}, k.cells ? { cells: k.cells } : {},
+        k.shape && k.shape.kind !== "cone" && k.shape.kind !== "line" ? { aim_at: [k.shape.x, k.shape.y] } : {}));
       if (d.cast && window.Dice && Dice.showAll) await Dice.showAll(d.cast.rolls || []); // hit or miss once the dice land
       k.result = d.cast || null;
       const hows = d.cast ? d.cast.targets.map((t) => t.how) : [];
@@ -402,7 +403,7 @@
   /* An area (Wide Slash's cone): it comes out of your token; drag on the map to turn it, see who
      it catches (teammates too: friendly fire, tap them to spare them), then Use. */
   function startAimUse(s, area, what) {
-    const me = (S.mapTokens || []).find((t) => t.own), ar = area || L.spellView(s).area;
+    const k0 = acting(), me = (k0 && (S.mapTokens || []).find((t) => t.combatant_id === k0.id)) || (S.mapTokens || []).find((t) => t.own), ar = area || L.spellView(s).area;
     if (!S.map || !me || !ar) { if (!what) startUse("spell", s.index, s.name, false, s.targets); return; }
     casting = null;
     const from = [me.x + me.size / 2, me.y + me.size / 2], fromR = me.size / 2;
@@ -417,7 +418,8 @@
     if (ar.kind !== "cone" && ar.kind !== "line") [shape.x, shape.y] = view.clampAim(shape.x, shape.y);
     view.aim.hits = new Set(MapView.tokensInShape(shape, S.map, S.mapTokens).map((t) => t.id));
     view.tool = "aim";
-    using = { what: what || "spell", index: s.index, name: s.name, single: false, aim: true, spared: new Set(), chosen: new Set(), busy: false, result: null, ground: !!s.terrain };
+    using = { what: what || "spell", index: s.index, name: s.name, single: false, aim: true, spared: new Set(), chosen: new Set(), busy: false, result: null, ground: !!s.terrain,
+      shape, as: k0 ? k0.id : null };
     caughtByAim();
     render();
     $("#hint").textContent = s.name + ": drag on the map to point it" + (ar.kind === "cone" || ar.kind === "line" ? " (it comes out of you)" : "") + ", then Use.";
@@ -429,7 +431,7 @@
   function caughtByAim() {
     const u = using, mine = myCb();
     if (!u || !view.aim) return;
-    const ids = [...view.aim.hits].map((id) => (S.mapTokens || []).find((t) => t.id === id)).filter((t) => t && t.combatant_id && t.combatant_id !== mine)
+    const ids = [...view.aim.hits].map((id) => (S.mapTokens || []).find((t) => t.id === id)).filter((t) => t && t.combatant_id && t.combatant_id !== mine && t.combatant_id !== u.as)
       .map((t) => t.combatant_id);
     u.inside = u.what === "technique" ? ids.filter((id) => foes_ids().has(id)) : ids;
     u.chosen = new Set(u.inside.filter((id) => !u.spared.has(id)));
@@ -577,9 +579,20 @@
   // the clone's moves on its turn: just its own attacks (Yamato's clone: Slash)
   function cloneMoves(k) {
     const noActs = !!(k.actions && !k.actions.left);
-    const out = (k.attacks || []).map((a) => h("button", { type: "button", class: "fight-act", disabled: noActs,
-      onclick: () => startUse("attack", a.index, a.name, true, 0, a.reach) }, icon("swords", "sm"), h("b", null, a.name),
-      h("span", { class: "faint" }, a.damage + " · reaches " + a.reach + " ft")));
+    hotMoves = [];
+    const out = (k.attacks || []).map((a) => {
+      // an area with a save (the Sun Hawk's Flame Strike): aimed on the map from where the summon is
+      const run = a.area && S.map ? () => startAimUse({ index: a.index, name: a.name }, a.area, "attack")
+        : () => startUse("attack", a.index, a.name, true, 0, a.reach);
+      const info = a.recharging ? "recharging · ready in " + a.recharging + " turn" + (a.recharging === 1 ? "" : "s")
+        : a.area ? a.damage + " · " + a.area.size + " ft " + a.area.kind + (a.area.range ? " · range " + a.area.range + " ft" : "") + (a.save ? " · " + a.save.toUpperCase() + " save for half" : "")
+          + (a.cooldown ? " · " + a.cooldown + "-turn cooldown" : "")
+        : a.damage + " · reaches " + a.reach + " ft" + (a.cooldown ? " · " + a.cooldown + "-turn cooldown" : "");
+      const off = noActs || !!a.recharging;
+      hotMoves.push({ ic: a.area ? "flame" : "swords", name: a.name, info, run, off });
+      return h("button", { type: "button", class: "fight-act", disabled: off, onclick: run }, icon(a.area ? "flame" : "swords", "sm"), h("b", null, a.name),
+        h("span", { class: "faint" }, info));
+    });
     const dismiss = L.twoTapBtn("dismiss:" + k.id, { class: "btn btn-sm btn-quiet", title: "Send " + k.name + " away (no burst)" },
       () => [icon("x", "sm"), " Dismiss " + k.name], "Tap again to dismiss " + k.name,
       () => me("dismiss", { as: k.id }).then((d) => { if (d) toast(k.name + " is gone.", "ok"); }));
@@ -684,7 +697,7 @@
 
   /* The bar over the map (2026-12): on your turn your moves sit on the map itself, so nobody has
      to scroll down to them. Tap one, then tap who on the map; the bar shows that step and Cancel. */
-  function hotbar(ch, mine) {
+  function hotbar(ch, mine, k) {
     const bar = $("#hotbar");
     if (!bar) return;
     const picking = (using && !using.result) || (casting && !casting.result);
@@ -701,7 +714,7 @@
         const again = document.querySelector('#turns .tech-row[data-key="' + m.key + '"]');
         if (again) again.scrollIntoView({ block: "center", behavior: "smooth" });
       } }));
-    const on = !!(S.map && mine && (hotMoves.length || techMoves.length || picking));
+    const on = !!(S.map && (mine || k) && (hotMoves.length || techMoves.length || picking));
     bar.hidden = !on; document.body.classList.toggle("hotbar-on", on);
     if (!on) { bar.replaceChildren(); return; }
     if (picking) {
@@ -717,12 +730,13 @@
         h("button", { type: "button", class: "btn btn-sm", disabled: k.busy, onclick: () => { if (using && using.aim) stopAimUse(); if (casting) placeDone(); using = null; casting = null; render(); } }, "Cancel"));
       return;
     }
-    const acts = ch && ch.actions;
+    const acts = k ? k.actions : ch && ch.actions;
     bar.replaceChildren(
+      k ? h("span", { class: "hb-ask" }, h("b", null, k.name)) : null,
       acts ? h("span", { class: "hb-acts" + (acts.left ? "" : " is-out"), title: "Actions left this turn" }, String(acts.left), h("small", null, acts.left === 1 ? "action" : "actions")) : null,
       ...hotMoves.concat(techMoves).map((m) => h("button", { type: "button", class: "hb-move" + (m.heal ? " is-heal" : "") + (m.free ? " is-free" : ""), disabled: m.off, title: m.info || m.name, onclick: m.run },
         icon(m.ic, "sm"), h("span", null, m.name))),
-      endTurnBtn());
+      endTurnBtn(k || undefined));
   }
 
   function render() {
@@ -784,8 +798,8 @@
         h("details", { class: "order-fold", open: foldOrder, ontoggle: (ev) => { if (ev.target.open !== foldOrder) orderOpen = ev.target.open; } },
           h("summary", { class: "lbl" }, "Round " + e.round + " · turn order"), orderList)]
       : [h("h3", { class: "rule-head" }, e ? "Round " + e.round : "Turn order"), orderList, whoseTurn, ...myTurnBits]));
-    if (!mineNow) hotMoves = [];
-    hotbar(ch, mineNow);
+    if (!mineNow && !acting()) hotMoves = [];
+    hotbar(ch, mineNow, mineNow ? null : acting());
     $("#turns").querySelectorAll("details.mate-fold").forEach((d) => { d.open = mateOpen; d.addEventListener("toggle", () => { mateOpen = d.open; }); });
 
     const c = S.character;

@@ -291,7 +291,10 @@
     static fxStyle(name, kind, type) {
       const t = (String(name || "") + " " + String(type || "")).toLowerCase();
       if (kind === "heal") return "heal";
-      if (kind === "buff") return "shimmer";
+      if (/fireball/.test(t)) return "fireball";
+      if (/flame ?strike/.test(t)) return "flamestrike";
+      if (kind === "buff") return /arsenal|shield of faith|aegis|\bward\b|bless/.test(t) ? "ward" : /blur|mirror image|displace/.test(t) ? "blur" : "shimmer";
+      if (/blight|wither|necrotic|\bharm\b|inflict/.test(t)) return "wither";
       if (/bite|fang|jaw|chomp|maw/.test(t)) return "bite";
       if (/\b(bow|arrow|crossbow|dart|sling|javelin|shot|shoot)/.test(t)) return "arrow";
       if (/fire|flame|burn|scorch|inferno|ember/.test(t)) return "fire";
@@ -308,10 +311,13 @@
     attackFx(fx, age) {
       // a look picked on the attack form wins over the guess from its name
       const LOOK = { slash: "slash", punch: "punch", bite: "bite", arrow: "arrow", flames: "fire", frost: "ice", sparks: "lightning",
-        holy: "radiant", venom: "poison", arcane: "arcane", rock: "earth", quake: "earth", laser: "laser" };
-      const style = LOOK[fx.style] || MapView.fxStyle(fx.name, fx.kind, fx.type), start = performance.now() - (age || 0) * 1000;
+        holy: "radiant", venom: "poison", arcane: "arcane", rock: "earth", quake: "earth", laser: "laser",
+        fireball: "fireball", flamestrike: "flamestrike", wither: "wither", ward: "ward", blur: "blur", summon: "summon" };
+      let style = LOOK[fx.style] || MapView.fxStyle(fx.name, fx.kind, fx.type);
+      const start = performance.now() - (age || 0) * 1000;
       const COLORS = { fire: "#ff7a2f", ice: "#8fdcff", lightning: "#fff27a", radiant: "#ffe9a3", poison: "#8fe36b", arcane: "#c08bff",
-        arrow: "#e8d9b5", slash: "#ffffff", punch: "#ffd28a", bite: "#ffffff", earth: "#b98a55", heal: "#9fdc7a", shimmer: "#f3d58a", laser: "#ff3b30" };
+        arrow: "#e8d9b5", slash: "#ffffff", punch: "#ffd28a", bite: "#ffffff", earth: "#b98a55", heal: "#9fdc7a", shimmer: "#f3d58a", laser: "#ff3b30",
+        fireball: "#ff7a2f", flamestrike: "#ffcf5a", wither: "#9b5de5", ward: "#ffe08a", blur: "#bfe3ff", summon: "#ffe9a3" };
       const color = COLORS[style] || "#ffffff", hows = fx.how || [];
       // Earth Shatter: an earth move with a radius shakes the map and splits the ground across all of it
       // (or any move given the Earthquake look: without a radius it shakes 10 ft around who it hits)
@@ -330,9 +336,29 @@
         this.addFx({ type: "attack", style: "cone", color, from: fx.from, dir: Math.atan2(cy - fx.from[1], cx - fx.from[0]),
           len: Math.max(1.5, fx.area.squares || 3), how: crit ? "crit" : hows.every((h) => h === "miss") ? "miss" : "hit", ms: 1100, start });
       }
+      // big area spells get their own show first (Fireball's blast, the Sun Hawk's Flame Strike, Burning Hands),
+      // then each one caught in it burns where they stand
+      const cells = (sq) => Math.max(0.5, (sq || 3) * 5 / ((this.map && this.map.scale_value) || 5));
+      const mid = fx.to && fx.to.length ? [fx.to.reduce((s, p) => s + p[0], 0) / fx.to.length, fx.to.reduce((s, p) => s + p[1], 0) / fx.to.length] : null;
+      let show = 0; // ms before each target's own burst
+      if (style === "fireball" || style === "flamestrike" || (style === "fire" && fx.area && fx.area.kind === "circle")) {
+        const at = (fx.area && fx.area.at) || mid || (fx.from && fx.kind !== "damage" ? fx.from : null);
+        if (at) {
+          const pillar = style === "flamestrike";
+          this.addFx({ type: pillar ? "pillar" : "blast", x: at[0], y: at[1], r: fx.area && fx.area.kind === "circle" ? cells(fx.area.squares) : 2,
+            from: fx.from, ms: pillar ? 2400 : 2000, start });
+          if (window.FX) FX.sound(pillar ? "dive" : "boom");
+          show = pillar ? 900 : 650;
+        }
+      } else if (style === "fire" && fx.area && fx.area.kind === "cone" && fx.from && mid) {
+        this.addFx({ type: "flamecone", from: fx.from, dir: Math.atan2(mid[1] - fx.from[1], mid[0] - fx.from[0]), len: cells(fx.area.squares), ms: 1500, start });
+        show = 350;
+      }
+      if (style === "fireball") style = "fire";
+      if (style === "flamestrike") style = "radiant";
       (fx.to && fx.to.length ? fx.to : [fx.from]).forEach((to, i) => {
         const how = hows[i] || "hit", missed = how === "miss" || how === "saved";
-        if (!sweep) this.addFx({ type: "attack", style, color, from: fx.from, to, how, ms: 1300, start: start + i * 120 });
+        if (!sweep) this.addFx({ type: "attack", style, color: show ? COLORS.fire : color, from: show ? null : fx.from, to, how, ms: 1300, start: start + show + i * 120 });
         const word = how === "crit" ? "CRIT!" : how === "miss" ? "Miss" : how === "saved" ? "Saved" : "";
         if (word && to) this.addFx({ type: "word", x: to[0], y: to[1], text: word, color: how === "crit" ? "#ffd36b" : "#d8d2c4", ms: 1500, start: start + 500 + i * 120 });
         if (i === 0 && window.FX) FX.sound(fx.kind === "heal" || fx.kind === "buff" ? "heal" : how === "crit" ? "crit" : missed ? "fumble" : "hit");
@@ -366,6 +392,9 @@
       for (const f of this.fx) if (f.type === "quake") {
         const k = (now - f.start) / f.ms;
         if (k >= 0 && k < 0.75) amp = Math.max(amp, (1 - k / 0.75) * Math.min(1, k * 8));
+      } else if (f.type === "blast" || f.type === "pillar") { // a jolt when it lands
+        const k = (now - f.start) / f.ms, hit = f.type === "blast" ? 0.18 : 0.3;
+        if (k >= hit && k < hit + 0.25) amp = Math.max(amp, 0.55 * (1 - (k - hit) / 0.25));
       }
       if (!amp) return [0, 0];
       const s = (this.view.s || 1) * (this.map ? this.map.cell_px : 50) * 0.16 * amp;
@@ -1484,6 +1513,8 @@
           ctx.textAlign = "center"; ctx.textBaseline = "middle";
           ctx.lineWidth = cp * 0.1; ctx.strokeStyle = "rgba(0,0,0,.8)"; ctx.strokeText(f.text, X, Y);
           ctx.fillStyle = f.color; ctx.fillText(f.text, X, Y);
+        } else if (f.type === "blast" || f.type === "pillar" || f.type === "flamecone") {
+          this.drawSpell(f, k, cp, ox, oy);
         } else if (f.type === "attack") {
           this.drawAttack(f, k, cp, ox, oy);
         } else if (f.type === "word") {
@@ -1589,6 +1620,60 @@
           else { ctx.beginPath(); ctx.arc(x, y, cp * 0.08, 0, Math.PI * 2); ctx.fill(); }
         }
         ctx.strokeStyle = rgba(f.color, 0.7); ctx.lineWidth = cp * 0.05; ctx.beginPath(); ctx.arc(tx, ty, R * (0.7 + q * 0.3), 0, Math.PI * 2); ctx.stroke();
+      } else if (f.style === "wither") { // Blight: dark tendrils curl in and the life drains out
+        const inn = Math.min(1, q * 1.7);
+        ctx.lineCap = "round"; ctx.shadowColor = "#2a0638"; ctx.shadowBlur = cp * 0.4;
+        for (let i = 0; i < 7; i++) {
+          const a0 = i / 7 * Math.PI * 2 + 0.4, rOut = R * 1.7;
+          ctx.strokeStyle = i % 2 ? "rgba(155,93,229,.9)" : "rgba(60,16,80,.95)"; ctx.lineWidth = cp * (0.09 - i % 2 * 0.03);
+          ctx.beginPath();
+          for (let j = 0; j <= 10; j++) {
+            const s = j / 10 * inn, rr = rOut - (rOut - R * 0.15) * s, ang = a0 + s * 1.6;
+            const x = tx + Math.cos(ang) * rr, y = ty + Math.sin(ang) * rr;
+            if (j) ctx.lineTo(x, y); else ctx.moveTo(x, y);
+          }
+          ctx.stroke();
+        }
+        const g = ctx.createRadialGradient(tx, ty, 0, tx, ty, R * (0.3 + q * 0.6));
+        g.addColorStop(0, "rgba(20,0,30,.85)"); g.addColorStop(0.6, "rgba(110,40,150,.45)"); g.addColorStop(1, "rgba(110,40,150,0)");
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(tx, ty, R * (0.3 + q * 0.6), 0, Math.PI * 2); ctx.fill();
+        if (!miss) for (let i = 0; i < 6; i++) { // dry flakes drifting off
+          const x = tx + Math.sin(i * 2.3) * R * 0.6 + q * cp * 0.3, y = ty - q * R * 1.4 - i * cp * 0.07;
+          ctx.fillStyle = "rgba(140,120,90,.8)"; ctx.fillRect(x, y, cp * 0.08, cp * 0.05);
+        }
+      } else if (f.style === "ward") { // Holy Arsenal: a golden shield closes round them, blades circling it
+        const inn = Math.min(1, q / 0.3), rr = R * (1.6 - 0.6 * inn), spin = q * 4;
+        ctx.strokeStyle = f.color; ctx.lineWidth = cp * 0.09; ctx.shadowColor = "#fff2b0"; ctx.shadowBlur = cp * 0.6;
+        ctx.fillStyle = "rgba(255,224,138,.16)";
+        ctx.beginPath();
+        for (let i = 0; i <= 6; i++) { const a = i / 6 * Math.PI * 2 + spin * 0.15; const x = tx + Math.cos(a) * rr, y = ty + Math.sin(a) * rr; if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+        ctx.fill(); ctx.stroke();
+        for (let i = 0; i < 3; i++) { // three little swords of light
+          const a = spin + i * Math.PI * 2 / 3, bx = tx + Math.cos(a) * rr * 1.15, by = ty + Math.sin(a) * rr * 1.15, d = a + Math.PI / 2, L2 = cp * 0.32;
+          ctx.strokeStyle = "#fff8dc"; ctx.lineWidth = cp * 0.07;
+          ctx.beginPath(); ctx.moveTo(bx - Math.cos(d) * L2, by - Math.sin(d) * L2); ctx.lineTo(bx + Math.cos(d) * L2, by + Math.sin(d) * L2); ctx.stroke();
+          ctx.lineWidth = cp * 0.05; const c2 = d + Math.PI / 2;
+          ctx.beginPath(); ctx.moveTo(bx - Math.cos(d) * L2 * 0.45 - Math.cos(c2) * cp * 0.12, by - Math.sin(d) * L2 * 0.45 - Math.sin(c2) * cp * 0.12);
+          ctx.lineTo(bx - Math.cos(d) * L2 * 0.45 + Math.cos(c2) * cp * 0.12, by - Math.sin(d) * L2 * 0.45 + Math.sin(c2) * cp * 0.12); ctx.stroke();
+        }
+      } else if (f.style === "blur") { // Blur: ghostly copies sliding off to the sides
+        ctx.lineWidth = cp * 0.06;
+        for (let i = 0; i < 4; i++) {
+          const off = Math.sin(q * 10 + i * 1.6) * cp * 0.45 * Math.min(1, q * 3);
+          ctx.strokeStyle = rgba(f.color, 0.55 - i * 0.1); ctx.fillStyle = rgba(f.color, 0.12);
+          ctx.beginPath(); ctx.arc(tx + off, ty + (i - 1.5) * cp * 0.05, R * 0.55, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+      } else if (f.style === "summon") { // a beam of light, a ring, golden motes: something has arrived
+        const beam = Math.max(0, 1 - q * 1.4), h2 = cp * 3;
+        const g = ctx.createLinearGradient(tx, ty - h2, tx, ty);
+        g.addColorStop(0, "rgba(255,240,180,0)"); g.addColorStop(1, `rgba(255,240,180,${0.85 * beam})`);
+        ctx.fillStyle = g; ctx.fillRect(tx - cp * 0.42, ty - h2, cp * 0.84, h2);
+        ctx.strokeStyle = rgba(f.color, 1 - q); ctx.lineWidth = cp * 0.1; ctx.shadowColor = "#fff6c8"; ctx.shadowBlur = cp * 0.5;
+        ctx.beginPath(); ctx.arc(tx, ty, R * (0.3 + q * 1.3), 0, Math.PI * 2); ctx.stroke();
+        for (let i = 0; i < 10; i++) {
+          const a = i / 10 * Math.PI * 2 + q, rr = R * (0.4 + q * 1.1);
+          ctx.fillStyle = f.color; ctx.beginPath(); ctx.ellipse(tx + Math.cos(a) * rr, ty + Math.sin(a) * rr - q * cp * 0.8, cp * 0.1, cp * 0.04, a, 0, Math.PI * 2); ctx.fill();
+        }
       } else { // a burst where the shot lands: fire, ice, lightning, poison, magic, arrow
         const r = R * (0.35 + q * (f.style === "arrow" ? 0.7 : 1.4));
         const g = ctx.createRadialGradient(tx, ty, 0, tx, ty, r);
@@ -1599,6 +1684,91 @@
           for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx + Math.cos(a) * r * 0.9, ty + Math.sin(a) * r * 0.9); ctx.stroke(); }
         }
       }
+    }
+    /** The big area spells, k from 0 to 1. Fireball: a bead streaks out, bursts into a ball of
+        fire with a shockwave, embers and smoke. Flame Strike: the Sun Hawk dives from the sky
+        and a pillar of holy fire roars up. Burning Hands: a fan of flame out of the caster. */
+    drawSpell(f, k, cp, ox, oy) {
+      const ctx = this.ctx, X = ox + f.x * cp, Y = oy + f.y * cp, R = (f.r || 2) * cp, TAU = Math.PI * 2;
+      const ease = (t) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
+      if (!f.parts) f.parts = Array.from({ length: f.type === "flamecone" ? 70 : 26 }, () => ({ a: Math.random(), d: Math.random(), s: 0.5 + Math.random(), v: Math.random() }));
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      if (f.type === "flamecone") {
+        const [fx0, fy0] = [ox + f.from[0] * cp, oy + f.from[1] * cp], L = f.len * cp, span = 0.95;
+        for (const p of f.parts) {
+          const t = Math.min(1, Math.max(0, k * 1.7 - p.v * 0.6)); if (t <= 0 || t >= 1) continue;
+          const ang = f.dir + (p.a - 0.5) * span, d = L * ease(t) * (0.55 + p.d * 0.45), r = cp * (0.12 + t * 0.45) * p.s;
+          const x = fx0 + Math.cos(ang) * d, y = fy0 + Math.sin(ang) * d, hot = 1 - t;
+          const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+          g.addColorStop(0, `rgba(255,${200 + hot * 55 | 0},${90 + hot * 120 | 0},${0.9 * (1 - t * 0.6)})`); g.addColorStop(1, "rgba(200,40,10,0)");
+          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill();
+        }
+      } else if (f.type === "blast") {
+        const travel = f.from ? 0.18 : 0;
+        if (k < travel) { // the bead flies out
+          const fx0 = ox + f.from[0] * cp, fy0 = oy + f.from[1] * cp, q = k / travel, hx = fx0 + (X - fx0) * q, hy = fy0 + (Y - fy0) * q;
+          const g = ctx.createLinearGradient(fx0, fy0, hx, hy); g.addColorStop(0, "rgba(255,120,40,0)"); g.addColorStop(1, "rgba(255,200,120,.95)");
+          ctx.strokeStyle = g; ctx.lineWidth = cp * 0.14; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(fx0 + (hx - fx0) * 0.4, fy0 + (hy - fy0) * 0.4); ctx.lineTo(hx, hy); ctx.stroke();
+          ctx.fillStyle = "#fff0c0"; ctx.shadowColor = "#ff7a2f"; ctx.shadowBlur = cp * 0.8; ctx.beginPath(); ctx.arc(hx, hy, cp * 0.16, 0, TAU); ctx.fill();
+          ctx.restore(); return;
+        }
+        const q = (k - travel) / (1 - travel), grow = ease(q / 0.22), fade = q < 0.45 ? 1 : Math.max(0, (1 - q) / 0.55);
+        if (q < 0.1) { ctx.fillStyle = `rgba(255,245,215,${(1 - q / 0.1) * 0.5})`; ctx.beginPath(); ctx.arc(X, Y, R * 1.7, 0, TAU); ctx.fill(); }
+        const rr = R * (0.25 + 0.8 * grow);
+        const g = ctx.createRadialGradient(X, Y, 0, X, Y, rr);
+        g.addColorStop(0, `rgba(255,250,220,${fade})`); g.addColorStop(0.3, `rgba(255,205,90,${fade})`); g.addColorStop(0.65, `rgba(255,110,35,${0.85 * fade})`); g.addColorStop(1, "rgba(150,30,10,0)");
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(X, Y, rr, 0, TAU); ctx.fill();
+        for (let i = 0; i < 14; i++) { // licking flames round the edge
+          const a = i / 14 * TAU + q * 2, lr = rr * (0.8 + 0.22 * Math.sin(q * 24 + i * 1.7)), x = X + Math.cos(a) * lr, y = Y + Math.sin(a) * lr - q * cp * 0.4;
+          ctx.fillStyle = `rgba(255,140,40,${0.5 * fade})`; ctx.beginPath(); ctx.arc(x, y, cp * 0.28 * (1 - q * 0.5), 0, TAU); ctx.fill();
+        }
+        if (q < 0.5) { ctx.strokeStyle = `rgba(255,215,160,${(1 - q / 0.5) * 0.85})`; ctx.lineWidth = cp * 0.14 * (1 - q); ctx.beginPath(); ctx.arc(X, Y, R * (0.4 + q * 1.8), 0, TAU); ctx.stroke(); }
+        for (const p of f.parts) { // embers thrown out and floating up
+          const a = p.a * TAU, d = R * (0.3 + p.d * 1.1) * ease(q * 1.4), x = X + Math.cos(a) * d, y = Y + Math.sin(a) * d - q * q * cp * 1.5 * p.s;
+          ctx.fillStyle = `rgba(255,${180 + p.v * 60 | 0},80,${Math.max(0, 1 - q) * 0.9})`; ctx.fillRect(x, y, cp * 0.07 * p.s, cp * 0.07 * p.s);
+        }
+        ctx.globalCompositeOperation = "source-over";
+        if (q > 0.35) { // smoke rolling up after
+          const sm = Math.min(1, (q - 0.35) / 0.3) * Math.max(0, (1 - q) / 0.65);
+          for (let i = 0; i < 7; i++) {
+            const a = i / 7 * TAU, x = X + Math.cos(a) * R * 0.5, y = Y + Math.sin(a) * R * 0.4 - (q - 0.35) * cp * 1.6;
+            ctx.fillStyle = `rgba(55,45,40,${0.35 * sm})`; ctx.beginPath(); ctx.arc(x, y, R * (0.35 + q * 0.3), 0, TAU); ctx.fill();
+          }
+        }
+      } else if (f.type === "pillar") {
+        const dive = 0.3;
+        if (k < dive) { // the Sun Hawk folds its wings and dives
+          const q = ease(k / dive), sx = X - R * 1.8, sy = Y - Math.max(R * 4, cp * 6), hx = sx + (X - sx) * q, hy = sy + (Y - sy) * q, ang = Math.atan2(Y - sy, X - sx);
+          const g = ctx.createLinearGradient(sx, sy, hx, hy); g.addColorStop(0, "rgba(255,210,90,0)"); g.addColorStop(1, "rgba(255,230,150,.95)");
+          ctx.strokeStyle = g; ctx.lineWidth = cp * 0.3; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(sx + (hx - sx) * 0.3, sy + (hy - sy) * 0.3); ctx.lineTo(hx, hy); ctx.stroke();
+          ctx.translate(hx, hy); ctx.rotate(ang); ctx.fillStyle = "#fff1bf"; ctx.shadowColor = "#ffb030"; ctx.shadowBlur = cp * 0.9;
+          const w = cp * (0.55 - q * 0.25);
+          ctx.beginPath(); ctx.moveTo(cp * 0.4, 0); ctx.lineTo(-cp * 0.3, -w); ctx.lineTo(-cp * 0.1, 0); ctx.lineTo(-cp * 0.3, w); ctx.closePath(); ctx.fill();
+          ctx.restore(); return;
+        }
+        const q = (k - dive) / (1 - dive), grow = ease(q / 0.2), fade = q < 0.55 ? 1 : Math.max(0, (1 - q) / 0.45);
+        if (q < 0.1) { ctx.fillStyle = `rgba(255,250,220,${(1 - q / 0.1) * 0.6})`; ctx.beginPath(); ctx.arc(X, Y, R * 1.6, 0, TAU); ctx.fill(); }
+        const ground = ctx.createRadialGradient(X, Y, 0, X, Y, R);
+        ground.addColorStop(0, `rgba(255,245,200,${0.8 * fade})`); ground.addColorStop(0.6, `rgba(255,150,50,${0.55 * fade})`); ground.addColorStop(1, "rgba(255,90,20,0)");
+        ctx.fillStyle = ground; ctx.beginPath(); ctx.arc(X, Y, R * grow, 0, TAU); ctx.fill();
+        const H = Math.max(R * 3, cp * 5) * grow, W = R * (1 - q * 0.35); // the column of holy fire
+        const col = ctx.createLinearGradient(X, Y, X, Y - H);
+        col.addColorStop(0, `rgba(255,250,225,${0.9 * fade})`); col.addColorStop(0.35, `rgba(255,200,80,${0.75 * fade})`); col.addColorStop(0.75, `rgba(255,110,30,${0.4 * fade})`); col.addColorStop(1, "rgba(255,80,20,0)");
+        ctx.fillStyle = col;
+        ctx.beginPath(); ctx.moveTo(X - W, Y);
+        for (let i = 0; i <= 12; i++) { const t = i / 12; ctx.lineTo(X - W * (1 - t * 0.5) + Math.sin(q * 30 + i) * cp * 0.12, Y - H * t); }
+        for (let i = 12; i >= 0; i--) { const t = i / 12; ctx.lineTo(X + W * (1 - t * 0.5) + Math.sin(q * 27 + i * 1.3) * cp * 0.12, Y - H * t); }
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = `rgba(255,236,160,${fade})`; ctx.lineWidth = cp * 0.06; // rays turning round the edge
+        for (let i = 0; i < 12; i++) { const a = i / 12 * TAU + q * 1.5; ctx.beginPath(); ctx.moveTo(X + Math.cos(a) * R * 0.9, Y + Math.sin(a) * R * 0.9); ctx.lineTo(X + Math.cos(a) * R * (1.15 + 0.2 * Math.sin(q * 12 + i)), Y + Math.sin(a) * R * (1.15 + 0.2 * Math.sin(q * 12 + i))); ctx.stroke(); }
+        if (q < 0.6) { ctx.strokeStyle = `rgba(255,220,140,${(1 - q / 0.6) * 0.9})`; ctx.lineWidth = cp * 0.12; ctx.beginPath(); ctx.arc(X, Y, R * (0.5 + q * 1.4), 0, TAU); ctx.stroke(); }
+        for (const p of f.parts) { // sparks rising in the column
+          const x = X + (p.a - 0.5) * W * 1.6, y = Y - H * ((p.d + q * p.s) % 1);
+          ctx.fillStyle = `rgba(255,${220 + p.v * 35 | 0},150,${fade})`; ctx.fillRect(x, y, cp * 0.06, cp * 0.1);
+        }
+      }
+      ctx.restore();
     }
     portrait(name) {
       if (!this.images[name]) { const img = new Image(); img.onload = () => this.draw(); img.src = "/api/uploads/" + name + "?w=128"; this.images[name] = img; }

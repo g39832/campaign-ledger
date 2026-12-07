@@ -587,6 +587,8 @@ def spell_info(spell):
         # brings a creature from the library into the fight on the caster's side, acting right after them
         "summon": str(spell.get("summon") or "").strip()[:200],
         "summon_count": _num(spell.get("summon_count"), 1, 10, 1),
+        # the summon is gone the moment its summoner drops to 0 HP (Lux's Sun Hawk)
+        "leaves_when_down": bool(spell.get("leaves_when_down")),
         # relay drones (Steven Voss): they echo the summoner's spells and copy spells cast near them (app/relay.py)
         "relay": bool(spell.get("relay")),
         # a reaction: when they're hit, a d20 roll-off against the DM; win and the hit does half
@@ -621,6 +623,10 @@ def spell_info(spell):
         "dmg_mult": _num(spell.get("dmg_mult"), 1, 10, 1),
         # a real saving throw even with the "everything rolls to hit" house rule on
         "force_save": bool(spell.get("force_save")),
+        # a boon with a price (Lux's Holy Arsenal): whoever it lands on makes this save or gets backlash_condition
+        "backlash": spell.get("backlash") if spell.get("backlash") in ABILITIES else "",
+        "backlash_condition": str(spell.get("backlash_condition") or "Blinded").strip()[:40],
+        "backlash_rounds": _num(spell.get("backlash_rounds"), 1, 100, 1),
         # its own save DC (a magic item's "DC 14 Dexterity save"), instead of the caster's spell save DC
         "dc": _num(spell.get("dc"), 1, 40),
         # switched on and off (a magic item's aura): lasts until switched off, reaches allies in its area

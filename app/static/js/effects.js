@@ -156,6 +156,12 @@
       tone(a, { type: "sawtooth", from: 55, to: 32, dur: 1.8, vol: 0.32 }); tone(a, { type: "triangle", from: 70, to: 40, dur: 1.4, vol: 0.3, delay: 0.05 });
       for (let i = 0; i < 6; i++) noise(a, { dur: 0.35, vol: 0.4, freq: 120 + i * 25, delay: i * 0.22 });
       for (let i = 0; i < 4; i++) noise(a, { dur: 0.06, vol: 0.3, freq: 1500 + i * 400, delay: 0.15 + i * 0.3 }); },
+    boom: (a) => { // Fireball: a whoosh, then a big low boom with crackle
+      noise(a, { dur: 0.25, vol: 0.18, freq: 2400 }); tone(a, { type: "sine", from: 140, to: 40, dur: 0.9, vol: 0.45, delay: 0.25 });
+      noise(a, { dur: 0.7, vol: 0.4, freq: 400, delay: 0.25 }); for (let i = 0; i < 5; i++) noise(a, { dur: 0.04, vol: 0.12, freq: 3000, delay: 0.5 + i * 0.09 }); },
+    dive: (a) => { // Flame Strike: a falling whistle, the impact, a bright holy chord
+      tone(a, { type: "sine", from: 1800, to: 500, dur: 0.7, vol: 0.12 }); noise(a, { dur: 0.6, vol: 0.35, freq: 500, delay: 0.7 });
+      [392, 523, 659, 784].forEach((f, i) => tone(a, { type: "triangle", from: f, dur: 0.8, vol: 0.13, delay: 0.72 + i * 0.03 })); },
     ac: (a) => { tone(a, { type: "triangle", from: 440, to: 880, dur: 0.25, vol: 0.18 }); },
     chest: (a) => { // a seal hisses, the lid clunks up, a bright chime
       noise(a, { dur: 0.35, vol: 0.28, freq: 4200 }); tone(a, { type: "square", from: 120, to: 70, dur: 0.12, vol: 0.18, delay: 0.3 });
