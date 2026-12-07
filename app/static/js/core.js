@@ -530,7 +530,8 @@
      what the move does. Empty = guessed from its name. */
   const LOOKS = [["", "Auto (from its name)"], ["slash", "Slash"], ["punch", "Punch"], ["bite", "Bite"], ["arrow", "Arrow"],
     ["flames", "Fire"], ["frost", "Ice"], ["sparks", "Lightning"], ["holy", "Radiant"], ["venom", "Poison"], ["arcane", "Magic"],
-    ["rock", "Earth"], ["quake", "Earthquake"], ["laser", "Laser"], ["hug", "Bear hug"]];
+    ["rock", "Earth"], ["quake", "Earthquake"], ["laser", "Laser"], ["hug", "Bear hug"], ["vine", "Thorn whip"], ["parry", "Parry clang"], ["totem", "Spirit bear"],
+    ["rewind", "Time rewind"], ["cosmic", "Cosmic stars"], ["rocks", "Rocks rising"], ["mendground", "Ground mending"]];
   const LOOK_RE = /\s*,?\s*\blook\s+(slash|punch|bite|arrow|flames|frost|sparks|holy|venom|arcane|rock|quake|laser)\b/i;
   const lookOf = (line) => { const m = LOOK_RE.exec(String(line || "")); return m ? m[1].toLowerCase() : ""; };
   const unLook = (line) => String(line || "").replace(LOOK_RE, "");

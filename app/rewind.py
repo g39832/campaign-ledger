@@ -125,7 +125,8 @@ def use(ctx, cb_id, dm=False):
     summary = (f"{me['name']} uses {o['name']}: time runs backwards — {o['target']} is back where its turn began, "
                f"with its hit points and everything it spent restored, and takes that turn again")
     ctx.log("spell", summary)
-    from .maps import _bump
+    from .maps import _bump, attack_fx
+    attack_fx(ctx.conn, ctx.enc["id"], me["id"], [(last["cid"], "auto")], o["name"], "buff", "", None, "rewind")
     for m in ctx.conn.execute("SELECT id FROM maps WHERE encounter_id = ?", (ctx.enc["id"],)).fetchall():
         _bump(ctx.conn, m["id"])
     return {"name": o["name"], "target": o["target"], "summary": summary}

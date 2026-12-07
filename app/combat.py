@@ -1086,6 +1086,8 @@ def parry(ctx, cid, viewer=None):
         ctx.log("hp", f"{c['name']}'s {st['name']} fails (roll-off: {c['name']} {mine['total']} vs DM {dms['total']}) — takes the full {amount}")
     if st.get("name") and parry_row(ch)["cooldown"]:
         start_cooldown(ctx, cid, st["name"], parry_row(ch)["cooldown"])
+    from .maps import attack_fx
+    attack_fx(ctx.conn, ctx.enc["id"], cid, [(cid, "saved" if won else "hit")], st.get("name") or "Parry", "buff", "", None, "parry")
     return {"won": won, "me": mine["total"], "dm": dms["total"], "amount": amount, "taken": taken, "name": st["name"]}
 
 

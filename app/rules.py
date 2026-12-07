@@ -631,6 +631,9 @@ def spell_info(spell):
         "backlash": spell.get("backlash") if spell.get("backlash") in ABILITIES else "",
         "backlash_condition": str(spell.get("backlash_condition") or "Blinded").strip()[:40],
         "backlash_rounds": _num(spell.get("backlash_rounds"), 1, 100, 1),
+        # who makes that save: the one it lands on ("self"), or the enemies right beside them ("foes_beside":
+        # Holy Arsenal's flash blinds enemies next to whoever gets it, 2026-12-07 Grayson)
+        "backlash_on": spell.get("backlash_on") if spell.get("backlash_on") in ("self", "foes_beside") else "self",
         # its own save DC (a magic item's "DC 14 Dexterity save"), instead of the caster's spell save DC
         "dc": _num(spell.get("dc"), 1, 40),
         # switched on and off (a magic item's aura): lasts until switched off, reaches allies in its area

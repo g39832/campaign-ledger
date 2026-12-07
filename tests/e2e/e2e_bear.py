@@ -1,7 +1,7 @@
 """E2E (2026-12-07): Gnocchi's bear moves on the player screen, in the test battle room.
 Totem Spirit: Bear is one tap: no picking who, no Cast/Cancel bar, and it doesn't use an action.
 Bear Hug plays its own look on the map (the bear spirit's arms close round the target and squeeze)."""
-import json, re, urllib.request, uuid
+import json, re, urllib.request, urllib.error, uuid
 from common import DM_URL, LAN_URL, SHOTS_DIR  # noqa: E402
 from playwright.sync_api import sync_playwright
 import engine
@@ -21,6 +21,13 @@ HUG = {"bonus": "+7", "condition": "Restrained", "cooldown": 2, "damage": "2d10 
 
 def call(m, path, body=None):
     data = json.dumps(dict(body or {}, op_id=uuid.uuid4().hex)).encode() if m != "GET" else None
+    try:
+        return _call(m, path, data)
+    except urllib.error.HTTPError as e:
+        raise SystemExit(f"{m} {path}: {e.code} {e.read()[:300]}")
+
+
+def _call(m, path, data):
     return json.load(urllib.request.urlopen(urllib.request.Request(DM_URL + path, data=data, method=m, headers={"Content-Type": "application/json"})))
 
 
@@ -46,8 +53,9 @@ by = {c["name"]: c for c in call("GET", f"/api/encounters/{enc}")["combatants"]}
 toks = {t["display"]: t for t in call("GET", f"/api/maps/{mid}")["tokens"]}
 d1 = toks["Training Dummy 1 (AC 10)"]
 gt = next(t for t in toks.values() if t["display"] == "Gnocchi")
-call("POST", f"/api/tokens/{gt['id']}/move", {"x": d1["x"] - 1, "y": d1["y"]})
 call("POST", f"/api/encounters/{enc}/set-turn", {"combatant_id": by["Gnocchi"]["id"]})
+call("POST", f"/api/tokens/{gt['id']}/move", {"x": d1["x"] - 1, "y": d1["y"]})
+call("POST", f"/api/encounters/{enc}/set-turn", {"combatant_id": by["Gnocchi"]["id"]})  # fresh turn: moving spent none of her actions
 code = call("POST", f"/api/campaigns/{camp}/join-code", {"action": "new"})["join_code"]
 
 with sync_playwright() as p:

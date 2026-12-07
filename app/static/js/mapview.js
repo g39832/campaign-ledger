@@ -294,6 +294,12 @@
       if (/bear ?hug|hug|squeeze|crush(?:ing)? grip|constrict/.test(t)) return "hug";
       if (/fireball/.test(t)) return "fireball";
       if (/flame ?strike/.test(t)) return "flamestrike";
+      if (kind === "buff" && /totem|bear spirit/.test(t)) return "totem";
+      if (kind === "buff" && /time reversal|rewind/.test(t)) return "rewind";
+      if (kind === "buff" && /raise rocks|wall of stone|stone wall/.test(t)) return "rocks";
+      if (kind === "buff" && /mend earth/.test(t)) return "mendground";
+      if (kind === "buff" && /cosmic|fateweaver|astral|galax|starlight/.test(t)) return "cosmic";
+      if (kind !== "buff" && /thorn|whip|vine lash|\blash\b/.test(t)) return "vine";
       if (kind === "buff") return /arsenal|shield of faith|aegis|\bward\b|bless/.test(t) ? "ward" : /blur|mirror image|displace/.test(t) ? "blur" : "shimmer";
       if (/blight|wither|necrotic|\bharm\b|inflict/.test(t)) return "wither";
       if (/bite|fang|jaw|chomp|maw/.test(t)) return "bite";
@@ -313,12 +319,14 @@
       // a look picked on the attack form wins over the guess from its name
       const LOOK = { slash: "slash", punch: "punch", bite: "bite", arrow: "arrow", flames: "fire", frost: "ice", sparks: "lightning",
         holy: "radiant", venom: "poison", arcane: "arcane", rock: "earth", quake: "earth", laser: "laser",
-        fireball: "fireball", flamestrike: "flamestrike", wither: "wither", ward: "ward", blur: "blur", summon: "summon", hug: "hug" };
+        fireball: "fireball", flamestrike: "flamestrike", wither: "wither", ward: "ward", blur: "blur", summon: "summon", hug: "hug",
+        totem: "totem", rewind: "rewind", rocks: "rocks", mendground: "mendground", cosmic: "cosmic", vine: "vine", parry: "parry" };
       let style = LOOK[fx.style] || MapView.fxStyle(fx.name, fx.kind, fx.type);
       const start = performance.now() - (age || 0) * 1000;
       const COLORS = { fire: "#ff7a2f", ice: "#8fdcff", lightning: "#fff27a", radiant: "#ffe9a3", poison: "#8fe36b", arcane: "#c08bff",
         arrow: "#e8d9b5", slash: "#ffffff", punch: "#ffd28a", bite: "#ffffff", earth: "#b98a55", heal: "#9fdc7a", shimmer: "#f3d58a", laser: "#ff3b30",
-        fireball: "#ff7a2f", flamestrike: "#ffcf5a", wither: "#9b5de5", ward: "#ffe08a", blur: "#bfe3ff", summon: "#ffe9a3", hug: "#c98d4e" };
+        fireball: "#ff7a2f", flamestrike: "#ffcf5a", wither: "#9b5de5", ward: "#ffe08a", blur: "#bfe3ff", summon: "#ffe9a3", hug: "#c98d4e",
+        totem: "#d9a35b", rewind: "#9fd8ff", rocks: "#9a7a55", mendground: "#9fcf7a", cosmic: "#b9a2ff", vine: "#6fbf4a", parry: "#e9f2ff" };
       const color = COLORS[style] || "#ffffff", hows = fx.how || [];
       // Earth Shatter: an earth move with a radius shakes the map and splits the ground across all of it
       // (or any move given the Earthquake look: without a radius it shakes 10 ft around who it hits)
@@ -354,6 +362,12 @@
       } else if (style === "fire" && fx.area && fx.area.kind === "cone" && fx.from && mid) {
         this.addFx({ type: "flamecone", from: fx.from, dir: Math.atan2(mid[1] - fx.from[1], mid[0] - fx.from[0]), len: cells(fx.area.squares), ms: 1500, start });
         show = 350;
+      }
+      if ((style === "rocks" || style === "mendground") && (fx.area || mid || fx.from)) {
+        const at = (fx.area && fx.area.at) || mid || fx.from;
+        this.addFx({ type: "attack", style, color, to: at, r: fx.area ? cells(fx.area.squares) / 2 : 1.5, how: "auto", ms: 1800, start });
+        if (window.FX) FX.sound(style === "rocks" ? "quake" : "heal");
+        return;
       }
       if (style === "fireball") style = "fire";
       if (style === "flamestrike") style = "radiant";
@@ -1693,6 +1707,96 @@
           for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + 0.2, r0 = rr * 1.15, r1 = rr * (1.35 + 0.2 * Math.max(0, squeeze));
             ctx.beginPath(); ctx.moveTo(tx + Math.cos(a) * r0, ty + Math.sin(a) * r0); ctx.lineTo(tx + Math.cos(a) * r1, ty + Math.sin(a) * r1); ctx.stroke(); }
         }
+      } else if (f.style === "totem") { // Totem Spirit: a great spirit bear rises behind them and roars, then settles round them
+        const rise = Math.min(1, q / 0.4), hr = R * 1.05, hy = ty - R * 0.35 - rise * R * 0.55;
+        const g = ctx.createRadialGradient(tx, ty, 0, tx, ty, R * 2.1);
+        g.addColorStop(0, `rgba(217,163,91,${0.4 * rise})`); g.addColorStop(1, "rgba(217,163,91,0)");
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(tx, ty, R * 2.1, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = Math.max(0, fade) * 0.7 * rise; ctx.shadowColor = "#ffd08a"; ctx.shadowBlur = cp * 0.7;
+        ctx.fillStyle = "rgba(139,90,43,.85)";
+        ctx.beginPath(); ctx.ellipse(tx, ty + R * 0.25, R * 1.1, R * 0.8, 0, 0, Math.PI * 2); ctx.fill(); // shoulders
+        ctx.beginPath(); ctx.arc(tx, hy, hr, 0, Math.PI * 2); ctx.fill();
+        for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(tx + s * hr * 0.75, hy - hr * 0.72, hr * 0.32, 0, Math.PI * 2); ctx.fill(); }
+        ctx.fillStyle = "rgba(225,180,120,.9)"; ctx.beginPath(); ctx.ellipse(tx, hy + hr * 0.32, hr * 0.45, hr * 0.32, 0, 0, Math.PI * 2); ctx.fill();
+        const roar = q > 0.35 && q < 0.75 ? Math.sin((q - 0.35) / 0.4 * Math.PI) : 0;
+        ctx.fillStyle = "#3a1d0a"; ctx.beginPath(); ctx.ellipse(tx, hy + hr * 0.45, hr * 0.22, hr * (0.05 + 0.18 * roar), 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#ffe7a8"; for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(tx + s * hr * 0.35, hy - hr * 0.1, hr * 0.1, 0, Math.PI * 2); ctx.fill(); }
+        if (roar) { ctx.globalAlpha = Math.max(0, fade) * roar; ctx.strokeStyle = "#ffd08a"; ctx.lineWidth = cp * 0.06;
+          for (let i = 1; i <= 3; i++) { ctx.beginPath(); ctx.arc(tx, hy + hr * 0.45, hr * (0.4 + i * 0.35 * roar), 0.2 * Math.PI, 0.8 * Math.PI); ctx.stroke(); } }
+        ctx.globalAlpha = Math.max(0, fade) * Math.max(0, (q - 0.55) / 0.45); // the ring it leaves round them
+        ctx.strokeStyle = f.color; ctx.lineWidth = cp * 0.08; ctx.setLineDash([cp * 0.25, cp * 0.12]);
+        ctx.beginPath(); ctx.arc(tx, ty, R * 0.85, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+      } else if (f.style === "rewind") { // Time Reversal: a clock face, its hands spinning backwards, light pulled in
+        const r = R * 1.25, spin = -q * Math.PI * 8;
+        ctx.strokeStyle = f.color; ctx.lineWidth = cp * 0.07; ctx.shadowColor = f.color; ctx.shadowBlur = cp * 0.6;
+        ctx.fillStyle = "rgba(120,190,255,.12)"; ctx.beginPath(); ctx.arc(tx, ty, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, r0 = r * (i % 3 ? 0.86 : 0.76);
+          ctx.beginPath(); ctx.moveTo(tx + Math.cos(a) * r0, ty + Math.sin(a) * r0); ctx.lineTo(tx + Math.cos(a) * r * 0.97, ty + Math.sin(a) * r * 0.97); ctx.stroke(); }
+        ctx.lineCap = "round"; ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = cp * 0.09; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx + Math.cos(spin / 12 - 1.57) * r * 0.5, ty + Math.sin(spin / 12 - 1.57) * r * 0.5); ctx.stroke();
+        ctx.lineWidth = cp * 0.05; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx + Math.cos(spin - 1.57) * r * 0.78, ty + Math.sin(spin - 1.57) * r * 0.78); ctx.stroke();
+        for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2 - q * 3, d = r * (1.9 - 1.6 * ((q * 2 + i / 10) % 1)); // motes pulled back in
+          ctx.fillStyle = f.color; ctx.beginPath(); ctx.arc(tx + Math.cos(a) * d, ty + Math.sin(a) * d, cp * 0.06, 0, Math.PI * 2); ctx.fill(); }
+        // a ghost arrow curling backwards
+        ctx.strokeStyle = rgba(f.color, 0.8); ctx.lineWidth = cp * 0.06; ctx.beginPath(); ctx.arc(tx, ty, r * 1.25, -0.6 - q * 2, 1.6 - q * 2); ctx.stroke();
+      } else if (f.style === "rocks" || f.style === "mendground") { // Mend Earth: stone pillars burst up / cracked ground smooths over
+        const rr = cp * (f.r || 1.5), n = f.style === "rocks" ? 9 : 14;
+        if (!f.bits) f.bits = Array.from({ length: n }, () => ({ x: (Math.random() * 2 - 1) * 0.85, y: (Math.random() * 2 - 1) * 0.85, d: Math.random() * 0.3, s: 0.6 + Math.random() * 0.6 }));
+        if (f.style === "rocks") {
+          ctx.fillStyle = `rgba(90,65,40,${0.35 * fade})`; ctx.fillRect(tx - rr, ty - rr, rr * 2, rr * 2);
+          for (const b of f.bits) { const up = Math.min(1, Math.max(0, (q - b.d) / 0.25)), w = cp * 0.42 * b.s, hgt = cp * 0.7 * b.s * up;
+            const x = tx + b.x * rr, y = ty + b.y * rr;
+            ctx.fillStyle = "#6e5434"; ctx.fillRect(x - w / 2, y - hgt, w, hgt);
+            ctx.fillStyle = "#a88a62"; ctx.beginPath(); ctx.moveTo(x - w / 2, y - hgt); ctx.lineTo(x, y - hgt - w * 0.45 * up); ctx.lineTo(x + w / 2, y - hgt); ctx.fill();
+            if (up < 1 && up > 0) { ctx.fillStyle = "rgba(200,170,130,.8)"; for (let i = 0; i < 3; i++) ctx.fillRect(x + (i - 1) * w * 0.6, y - up * cp * 0.5 - i * cp * 0.05, cp * 0.07, cp * 0.07); } }
+        } else {
+          const g = ctx.createRadialGradient(tx, ty, 0, tx, ty, rr * 1.2);
+          g.addColorStop(0, `rgba(159,207,122,${0.35 * fade})`); g.addColorStop(1, "rgba(159,207,122,0)");
+          ctx.fillStyle = g; ctx.fillRect(tx - rr * 1.2, ty - rr * 1.2, rr * 2.4, rr * 2.4);
+          ctx.strokeStyle = `rgba(60,40,20,${0.8 * Math.max(0, 1 - q * 1.6)})`; ctx.lineWidth = cp * 0.06; // cracks closing
+          for (let i = 0; i < 5; i++) { const a = i * 1.26; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(tx + Math.cos(a) * rr * (1 - q), ty + Math.sin(a) * rr * (1 - q)); ctx.stroke(); }
+          for (const b of f.bits) { const y = ty + b.y * rr - q * cp * 0.9; ctx.fillStyle = f.color; ctx.globalAlpha = Math.max(0, fade) * (1 - Math.abs(q - 0.5));
+            ctx.beginPath(); ctx.ellipse(tx + b.x * rr, y, cp * 0.08, cp * 0.04, b.x, 0, Math.PI * 2); ctx.fill(); }
+        }
+      } else if (f.style === "cosmic") { // Fateweaver cosmic cape: a cape of night sky sweeps round them, full of stars
+        const sw = Math.min(1, q / 0.45), rr = R * 1.3;
+        const g = ctx.createRadialGradient(tx, ty, R * 0.2, tx, ty, rr);
+        g.addColorStop(0, "rgba(40,20,90,0)"); g.addColorStop(0.6, `rgba(60,30,130,${0.55 * fade})`); g.addColorStop(1, "rgba(20,10,60,0)");
+        ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.arc(tx, ty, rr, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * sw); ctx.closePath(); ctx.fill();
+        for (let i = 0; i < 18; i++) { const a = -Math.PI / 2 + (i / 18) * Math.PI * 2 * sw + q * 1.2, d = rr * (0.45 + ((i * 37) % 10) / 18);
+          const tw = 0.5 + 0.5 * Math.sin(q * 20 + i * 1.7), s = cp * (0.04 + (i % 3) * 0.025) * (0.6 + tw);
+          ctx.fillStyle = i % 4 ? "#ffffff" : f.color; ctx.shadowColor = "#d8ccff"; ctx.shadowBlur = cp * 0.3;
+          const x = tx + Math.cos(a) * d, y = ty + Math.sin(a) * d;
+          ctx.beginPath(); ctx.moveTo(x, y - s * 2); ctx.lineTo(x + s * 0.5, y); ctx.lineTo(x, y + s * 2); ctx.lineTo(x - s * 0.5, y); ctx.closePath(); ctx.fill();
+          ctx.beginPath(); ctx.moveTo(x - s * 2, y); ctx.lineTo(x, y + s * 0.5); ctx.lineTo(x + s * 2, y); ctx.lineTo(x, y - s * 0.5); ctx.closePath(); ctx.fill(); }
+        ctx.strokeStyle = rgba(f.color, 0.8); ctx.lineWidth = cp * 0.05; ctx.beginPath(); ctx.arc(tx, ty, rr, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * sw); ctx.stroke();
+      } else if (f.style === "vine") { // Thorn Whip: a thorny vine lashes out, catches them, and yanks
+        const [fx0, fy0] = f.from ? P(f.from) : [tx - cp * 2, ty], out = Math.min(1, q / 0.35), back = q > 0.55 ? (q - 0.55) / 0.45 : 0;
+        const ex = miss ? tx + cp * 0.8 : tx, ey = miss ? ty - cp * 0.6 : ty, reach = out * (1 - back * 0.6);
+        const nx = -(ey - fy0), ny = ex - fx0, nl = Math.hypot(nx, ny) || 1;
+        const pt = (s) => { const w = Math.sin(s * Math.PI) * cp * 0.6 * (1 - out * 0.5) * Math.sin(q * 14 + s * 6);
+          return [fx0 + (ex - fx0) * s * reach + nx / nl * w, fy0 + (ey - fy0) * s * reach + ny / nl * w]; };
+        ctx.lineCap = "round"; ctx.strokeStyle = "#3f7a2a"; ctx.lineWidth = cp * 0.12;
+        ctx.beginPath(); for (let i = 0; i <= 20; i++) { const [x, y] = pt(i / 20); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); } ctx.stroke();
+        ctx.strokeStyle = f.color; ctx.lineWidth = cp * 0.05; ctx.stroke();
+        ctx.fillStyle = "#d8e8b0"; for (let i = 1; i < 20; i += 2) { const [x, y] = pt(i / 20), [x2, y2] = pt((i + 1) / 20), a = Math.atan2(y2 - y, x2 - x) + (i % 4 ? 1.2 : -1.2);
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * cp * 0.14, y + Math.sin(a) * cp * 0.14); ctx.lineTo(x + Math.cos(a - (i % 4 ? 1.2 : -1.2)) * cp * 0.08, y + Math.sin(a - (i % 4 ? 1.2 : -1.2)) * cp * 0.08); ctx.fill(); }
+        if (!miss && out >= 1) { ctx.strokeStyle = rgba(f.color, 1 - back); ctx.lineWidth = cp * 0.07; // it wraps round them
+          ctx.beginPath(); ctx.ellipse(tx, ty, R * 0.6, R * 0.35, 0.3, 0, Math.PI * 2); ctx.stroke(); }
+      } else if (f.style === "parry") { // Parry: blades meet with a clang and sparks fly
+        const meet = Math.min(1, q / 0.25), won = miss; // "saved" = the parry won (half damage)
+        ctx.globalAlpha = Math.max(0, fade);
+        ctx.lineCap = "round"; ctx.shadowColor = "#ffffff"; ctx.shadowBlur = cp * 0.4;
+        for (const s of [-1, 1]) { const a = -Math.PI / 2 + s * (0.9 - 0.65 * meet), L2 = R * 1.3;
+          const bx = tx + Math.cos(a + Math.PI) * L2 * 0.4, by = ty + Math.sin(a + Math.PI) * L2 * 0.4 + R * 0.4;
+          ctx.strokeStyle = "#dfe8f5"; ctx.lineWidth = cp * 0.1; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + Math.cos(a) * L2, by + Math.sin(a) * L2); ctx.stroke();
+          ctx.strokeStyle = "#8a6a3a"; ctx.lineWidth = cp * 0.12; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx - Math.cos(a) * cp * 0.25, by - Math.sin(a) * cp * 0.25); ctx.stroke(); }
+        if (meet >= 1) { const sp = (q - 0.25) / 0.75; // sparks
+          for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + 0.3, d = R * (0.2 + sp * 1.2);
+            ctx.fillStyle = i % 2 ? "#fff3b0" : "#ffffff"; ctx.globalAlpha = Math.max(0, 1 - sp);
+            ctx.beginPath(); ctx.arc(tx + Math.cos(a) * d, ty - R * 0.35 + Math.sin(a) * d * 0.8, cp * 0.06, 0, Math.PI * 2); ctx.fill(); }
+          if (won) { ctx.globalAlpha = Math.max(0, 1 - sp); ctx.strokeStyle = "#e9f2ff"; ctx.lineWidth = cp * 0.06;
+            ctx.beginPath(); ctx.arc(tx, ty, R * (0.8 + sp * 0.5), 0, Math.PI * 2); ctx.stroke(); } }
       } else if (f.style === "blur") { // Blur: ghostly copies sliding off to the sides
         ctx.lineWidth = cp * 0.06;
         for (let i = 0; i < 4; i++) {

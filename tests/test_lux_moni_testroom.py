@@ -142,3 +142,34 @@ def test_test_room_puts_everything_back(api, battlemap):
     api.get(f"/api/encounters/{r['encounter_id']}", 404)
     assert api.get(f"/api/campaigns/{camp}/test-room")["test_room"] is None
     assert not api.post(f"/api/campaigns/{camp}/test-room/end", {})["ended"]
+
+
+def test_holy_arsenal_blinds_only_enemies_beside_who_gets_it(api, battlemap, monkeypatch):
+    """2026-12-07 Grayson: the flash only blinds ENEMIES standing beside the one who gets Holy Arsenal,
+    and only if they fail the Con save. The one who gets it is never blinded."""
+    loaded = Loaded()
+    monkeypatch.setattr(dice, "_rng", loaded)
+    eid, by = hawk_fight(api, battlemap)
+    aria = api.get(f"/api/characters/{battlemap['a']['id']}")["character"]
+    api.set_char(aria, spells=[SUN_HAWK, dict(ARSENAL, backlash_on="foes_beside")])
+    m = api.get(f"/api/maps/{battlemap['mid']}")
+    me = tok(m, "Aria")
+    api.post(f"/api/tokens/{tok(m, 'Bandit 1')['id']}/move", {"x": me["x"] + 1, "y": me["y"], "free": True})  # right beside her
+    api.post(f"/api/tokens/{tok(m, 'Bandit 2')['id']}/move", {"x": me["x"] + 5, "y": me["y"], "free": True})  # far off
+    loaded.next(1)  # Bandit 1's Con save: a 1
+    st = api.post(f"/api/encounters/{eid}/cast", {"caster_id": by["Aria"]["id"], "spell": 1, "targets": [by["Aria"]["id"]]})
+    cs = {c["name"]: c for c in st["combatants"]}
+    blind = lambda n: any(x["name"] == "Blinded" and not x.get("expired") for x in cs[n]["conditions"])
+    assert any(x["name"] == "Holy Arsenal" for x in cs["Aria"]["conditions"])
+    assert not blind("Aria"), "the one who gets it is never blinded"
+    assert blind("Bandit 1"), "an enemy beside her who failed"
+    assert not blind("Bandit 2"), "an enemy far off isn't touched"
+    # beside her but makes the save: not blinded
+    for _ in range(12):
+        api.post(f"/api/encounters/{eid}/next")
+    api.post(f"/api/encounters/{eid}/set-turn", {"combatant_id": by["Aria"]["id"]})
+    api.post(f"/api/tokens/{tok(m, 'Bandit 2')['id']}/move", {"x": me["x"], "y": me["y"] + 1, "free": True})
+    loaded.next(20, 20)
+    st = api.post(f"/api/encounters/{eid}/cast", {"caster_id": by["Aria"]["id"], "spell": 1, "targets": [by["Aria"]["id"]]})
+    b2 = next(c for c in st["combatants"] if c["name"] == "Bandit 2")
+    assert not any(x["name"] == "Blinded" and not x.get("expired") for x in b2["conditions"])

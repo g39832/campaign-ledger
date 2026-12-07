@@ -315,6 +315,7 @@
   function actionsLeftToast(ch, as) {
     const a = as ? (((ch && ch.clones) || []).find((x) => x.id === as) || {}).actions : ch && ch.actions;
     if (!a) return;
+    if (document.body.classList.contains("hotbar-on")) return; // the bar over the map already shows how many are left
     toast(a.left ? (as ? "It has " : "You have ") + a.left + " of " + a.limit + " action" + (a.limit === 1 ? "" : "s") + " left this turn."
       : "That was the last action this turn — tap End turn when you're done.", a.left ? "ok" : "error", { ms: 5000 });
   }

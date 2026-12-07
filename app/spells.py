@@ -182,6 +182,24 @@ def _backlash(ctx, roller, sp, caster, t, dc, cast_id):
     return f"{SHORT[sp['backlash']]} save {how}: {sp['backlash_condition']} for {sp['backlash_rounds']} round{'s' if sp['backlash_rounds'] != 1 else ''}"
 
 
+def _backlash_beside(ctx, roller, sp, caster, t, dc, cast_id):
+    """Holy Arsenal: the enemies standing right beside the one it lands on save (Constitution)
+    or are Blinded for a round. No battle map: no one can tell who's beside them, so no one."""
+    from .maps import attack_fx
+    from .movement import foes_in_zone
+    near = foes_in_zone(ctx.conn, ctx.enc["id"], t["id"], 1) or []
+    if not near:
+        return "no enemies beside them"
+    bits, hows = [], []
+    for fid in near:
+        f = ctx.combatant(fid)
+        line = _backlash(ctx, roller, sp, caster, f, dc, cast_id)
+        bits.append(f"{f['name']} {line}")
+        hows.append((fid, "saved" if ": not " in line else "failed"))
+    attack_fx(ctx.conn, ctx.enc["id"], t["id"], hows, sp["name"] + " flash", "damage", "radiant", None, "holy")
+    return "the flash beside them: " + "; ".join(bits)
+
+
 def roll_save(roller, t, ability, dc, why):
     """The target rolls a saving throw. Returns (made it, total, text)."""
     mode, reason = save_mode(t["conditions"], ability)
@@ -827,7 +845,10 @@ def cast(ctx, caster_id, data, viewer=None):
             parts.append({"added": cond["name"], "refreshed": cond["name"] + " (renewed)", "already": f"already {cond['name']}"}[got]
                          + (f" {cond['ac']:+d} AC" if cond.get("ac") and got != "already" else ""))
             if sp.get("backlash") and got != "already" and nums.get("dc"):
-                parts.append(_backlash(ctx, roller, sp, caster, t, nums["dc"], cast_id))
+                if sp["backlash_on"] == "foes_beside":
+                    parts.append(_backlash_beside(ctx, roller, sp, caster, t, nums["dc"], cast_id))
+                else:
+                    parts.append(_backlash(ctx, roller, sp, caster, t, nums["dc"], cast_id))
         verdict = {"attack": "hit" if landed else "missed", "save": "failed the save" if res["how"] == "failed" else "saved"}.get(lands, "")
         if crit:
             verdict = "CRIT"
