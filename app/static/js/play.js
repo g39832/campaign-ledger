@@ -162,7 +162,7 @@
   });
   let rollsOpen = !window.matchMedia("(max-width: 1100px)").matches; // saving throws and skills: folded on phones
   let diceOpen = false; // the dice colors picker, folded away until they open it
-  let orderOpen = null, fightFold = false, lastTurnKey = ""; // phone tabs: the turn order (folded on your turn) and "Attacks & spells" on Me (folded in a fight)
+  let orderOpen = null, fightFold = false, lastTurnKey = "", mateOpen = false; // phone tabs: the turn order (folded on your turn) and "Attacks & spells" on Me (folded in a fight)
   const tabsShowing = () => document.body.classList.contains("tabs-on") && window.matchMedia("(max-width: 1100px)").matches;
   if (window.Dice) Dice.overlayHost = $("#stage");
 
@@ -315,6 +315,14 @@
     toast(a.left ? (as ? "It has " : "You have ") + a.left + " of " + a.limit + " action" + (a.limit === 1 ? "" : "s") + " left this turn."
       : "That was the last action this turn — tap End turn when you're done.", a.left ? "ok" : "error", { ms: 5000 });
   }
+  // the buttons for picking who an attack goes at (allies get a warning and need two taps)
+  function targetButtons(people, k, big) {
+    return h("div", { class: "roll-row" + (big ? " target-list" : ""), style: "margin-bottom:8px" }, people.map((o) => { const far = tooFar(o.id), mate = o.kind !== "enemy"; return h("button", { type: "button", disabled: k.busy || !!far,
+      class: "btn btn-sm" + (k.chosen.has(o.id) ? " is-armed" : ""), "aria-pressed": String(k.chosen.has(o.id)), title: far ? far + " ft away — out of reach" : null, onclick: () => pickFoe(o.id, o.name) },
+      (mate ? "⚠ " : "") + o.name, mate ? h("span", { class: "tag is-bad", style: "font-size:.72rem;margin-left:4px" }, k.armedMate === o.id ? "tap again!" : "ally") : null,
+      o.health ? h("span", { class: "tag is-bad", style: "font-size:.72rem;margin-left:4px" }, o.health) : null,
+      far ? h("span", { class: "faint", style: "font-size:.72rem;margin-left:4px" }, far + " ft") : null); }));
+  }
   function useBox() {
     const k = using;
     if (k.result) return h("div", { id: "use-box", class: "fight-aim" },
@@ -359,12 +367,10 @@
       h("div", { class: "fa-head" }, icon("swords", "sm"), h("b", null, k.name)),
       h("p", { class: "fa-ask" }, (k.single ? "Tap the enemy it's aimed at — on the map or here." : "Tap each enemy it reaches, then Use.")
         + (k.reach ? " It reaches " + k.reach + " ft: enemies right next to you." : "")),
-      list.length ? h("div", { class: "roll-row", style: "margin-bottom:8px" }, list.concat(teammates()).map((o) => { const far = tooFar(o.id), mate = o.kind !== "enemy"; return h("button", { type: "button", disabled: k.busy || !!far,
-        class: "btn btn-sm" + (k.chosen.has(o.id) ? " is-armed" : ""), "aria-pressed": String(k.chosen.has(o.id)), title: far ? far + " ft away — out of reach" : null, onclick: () => pickFoe(o.id, o.name) },
-        (mate ? "⚠ " : "") + o.name, mate ? h("span", { class: "tag is-bad", style: "font-size:.72rem;margin-left:4px" }, k.armedMate === o.id ? "tap again!" : "ally") : null,
-        o.health ? h("span", { class: "tag is-bad", style: "font-size:.72rem;margin-left:4px" }, o.health) : null,
-        far ? h("span", { class: "faint", style: "font-size:.72rem;margin-left:4px" }, far + " ft") : null); }))
-        : h("p", { class: "faint" }, "No enemies to aim at."),
+      // phones: enemies up front; hitting a teammate is folded away. Laptops: one list, as before.
+      tabsShowing() ? [list.length ? targetButtons(list, k, true) : h("p", { class: "faint" }, "No enemies to aim at."),
+        teammates().length ? h("details", { class: "mate-fold", "data-key": "hit-a-teammate" }, h("summary", null, "Hit a teammate instead…"), targetButtons(teammates(), k)) : null]
+      : list.length ? targetButtons(list.concat(teammates()), k) : h("p", { class: "faint" }, "No enemies to aim at."),
       h("div", { class: "row" },
         k.single ? null : h("button", { type: "button", class: "btn btn-sm btn-primary", disabled: k.busy || !k.chosen.size, onclick: useNow },
           k.busy ? "Rolling…" : "Use on " + k.chosen.size),
@@ -689,7 +695,7 @@
       else if (casting && !casting.result && casting.spell.summon) $("#hint").textContent = casting.spell.name + ": tap the square on the map where " + casting.spell.summon + " appears.";
       else if (casting && !casting.result) $("#hint").textContent = "Casting " + casting.spell.name + ": tap who gets it, then Cast.";
       else if (view.tool === "select" && S.character && S.character.disengaged && mine) $("#hint").textContent = "Disengaged: drag your token away. No opportunity attacks this turn.";
-      else if (view.tool === "select" && m.fight_starting) $("#hint").textContent = "Enemies! Hold still while the DM rolls initiative.";
+      else if (view.tool === "select" && m.fight_starting && !(S.character && S.character.in_fight)) $("#hint").textContent = "Enemies! Hold still while the DM rolls initiative.";
       else if (view.tool === "select") $("#hint").textContent = (mine ? moveHint(mine, S.character && S.character.move) : "Drag to look around. ") + "Double-tap to ping.";
       const roaming = !!(mine && mine.roam && mine.movable && !mine.status);
       $("#roam-pad").hidden = !roaming;
@@ -698,9 +704,10 @@
 
     const e = S.encounter;
     const ch = S.character;
-    const fs = m && m.fight_starting;
+    const fs = m && m.fight_starting && !(ch && ch.in_fight); // already fighting: the "hold still" notice is stale
     const mineNow = !!(ch && ch.my_turn), compact = tabsShowing();
-    const turnKey = e ? e.round + ":" + e.current : ""; if (turnKey !== lastTurnKey) { lastTurnKey = turnKey; orderOpen = null; }
+    document.body.classList.toggle("my-turn", mineNow || !!acting());
+    const turnKey = e ? e.round + ":" + e.current : ""; if (turnKey !== lastTurnKey) { lastTurnKey = turnKey; orderOpen = null; mateOpen = false; }
     const orderList = e ? h("ol", { class: "mini-order" }, e.order.map((o) => h("li", { class: (o.is_current ? "is-current" : "") + (o.status === "dead" || o.status === "defeated" ? " is-out" : "") },
         h("span", { class: "i" }, o.init ?? "—"), h("span", { class: "grow" }, o.name),
         o.hp != null ? h("span", { class: "faint num" }, o.hp + "/" + o.max_hp) : o.health ? h("span", { class: "tag is-bad", style: "font-size:.72rem" }, o.health) : null,
@@ -728,9 +735,10 @@
       ch && ch.in_fight ? L.reactionBox(ch, (kind, body) => me("react", Object.assign({ kind }, body)), { you: true, burn: !ch.my_turn }) : null,
       ch && ch.in_fight && !ch.my_turn && ch.reaction ? L.turnStrip({ reaction: ch.reaction }, { title: "Off your turn" }) : null,
       ...(compact && e ? [whoseTurn, ...myTurnBits,
-        h("details", { class: "order-fold", open: foldOrder, ontoggle: (ev) => { orderOpen = ev.target.open; } },
+        h("details", { class: "order-fold", open: foldOrder, ontoggle: (ev) => { if (ev.target.open !== foldOrder) orderOpen = ev.target.open; } },
           h("summary", { class: "lbl" }, "Round " + e.round + " · turn order"), orderList)]
       : [h("h3", { class: "rule-head" }, e ? "Round " + e.round : "Turn order"), orderList, whoseTurn, ...myTurnBits]));
+    $("#turns").querySelectorAll("details.mate-fold").forEach((d) => { d.open = mateOpen; d.addEventListener("toggle", () => { mateOpen = d.open; }); });
 
     const c = S.character;
     if (!c) {

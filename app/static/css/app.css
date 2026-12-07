@@ -1808,3 +1808,17 @@ body.no-live-map .map-stage canvas { display: none; }
 .sb-fold > summary .count { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .sb-fold[open] > summary { margin-bottom: 8px; }
 @media (min-width: 641px) and (max-width: 900px) { .mainnav a, .nav-more > summary { padding-left: 9px; padding-right: 9px; } }
+
+/* ---------- 2026-12 player fixes: shorter map on your turn, easy targets ---------- */
+@media (max-width: 1100px) and (orientation: portrait) {
+  body.tabs-on.my-turn:not([data-map-size="large"]) .play-grid .map-stage { height: 34vh; height: 34dvh; }
+}
+.target-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.target-list .btn { min-height: 48px; justify-content: center; font-weight: 700; flex-wrap: wrap; }
+.mate-fold { margin: 2px 0 10px; }
+.mate-fold > summary { cursor: pointer; padding: 6px 0; color: var(--text-3); font-size: .88rem; }
+/* the fixed tab bar: anything scrolled into view (focus, a pick that needs you) lands above it */
+@media (max-width: 1100px) and (orientation: portrait) { html:has(body.tabs-on) { scroll-padding-bottom: calc(84px + env(safe-area-inset-bottom)); } }
+/* phones and tablets: the boss bar scrolls with the page instead of sitting over the map's buttons */
+@media (max-width: 1100px) { body.tabs-on .boss-bar { position: static; } }
+@media (orientation: landscape) and (max-width: 1100px) { body.tabs-on .boss-bar { padding: 4px 10px; margin-bottom: 6px; } }
