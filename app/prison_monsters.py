@@ -351,6 +351,31 @@ ARENA_MONSTERS = [
        immunities="poison, psychic", vulnerabilities="lightning", condition_immunities="charmed, frightened, poisoned",
        senses="darkvision 60 ft., passive Perception 11"),
 ]
+# The last wave (2026-12-11, Grayson): Zephyra and her brother Orion come into the ring themselves. Their real HP,
+# AC and moves (all at +3, like every NPC), as sparring copies: their own sheets aren't touched.
+SPAR = "Sparring. This is a copy of the real character for the training ring: at 0 HP they yield, and their own sheet isn't hurt."
+ARENA_MONSTERS += [
+    _m("Zephyra Moonpetal (sparring)", "Medium humanoid (Starling druid), neutral good", "9", 108, 16, "30 ft. (40 ft. as a dire wolf)", (10, 14, 14, 12, 20, 13), [
+        "Multiattack. Zephyra makes two attacks: staff, bite or claws, depending on her shape this turn.",
+        "Moonwood Staff (Shillelagh). Melee Weapon Attack: +3 to hit, reach 5 ft. Hit: 9 (1d8 + 5) bludgeoning damage, look slash.",
+        "Dire Wolf Bite. Melee Weapon Attack: +3 to hit, reach 5 ft. Hit: 10 (2d6 + 3) piercing damage, and the target is knocked Prone, look bite.",
+        "Brown Bear Claws. Melee Weapon Attack: +3 to hit, reach 5 ft. Hit: 11 (2d6 + 4) slashing damage, look claw.",
+        "Scorpion Sting (Recharge 5–6). Melee Weapon Attack: +3 to hit, reach 5 ft. Hit: 7 (1d10 + 2) piercing damage, and the target must make a DC 17 Constitution save, taking 22 (4d10) poison damage on a failure, or half as much on a success, look sting.",
+        "Moonbeam. 5-ft. radius within 120 ft.: each creature in it must make a DC 17 Constitution save, taking 11 (2d10) radiant damage on a failure, or half as much on a success, look holy.",
+    ], traits=["Wild Shape Spar. She shifts between a dire wolf, a brown bear and a giant scorpion as she fights (the DM describes it; her HP doesn't change).",
+               "Holding Back. She won't take her Ancient Moon Behemoth shape against friends.", SPAR],
+       senses="darkvision 60 ft., passive Perception 15", languages="Common, Starling, Druidic"),
+    _m("Orion Moonpetal (sparring)", "Medium humanoid (Starling druid / artificer), neutral good", "11", 150, 18, "30 ft.", (14, 14, 16, 18, 18, 12), [
+        "Multiattack. Orion makes two weapon-arm attacks.",
+        "Arm-Blade Cleave. Melee Weapon Attack: +3 to hit, reach 5 ft. Hit: 25 (3d12 + 6) slashing damage, look greatsword.",
+        "Chain Lash. Melee Weapon Attack: +3 to hit, reach 20 ft. Hit: 17 (2d10 + 6) slashing damage, and the target is Grappled, look chain.",
+        "Javelin Throw. Ranged Weapon Attack: +3 to hit, range 120 ft. Hit: 19 (3d8 + 6) piercing damage, look spear.",
+        "Shockwave Slam (Recharge 5–6). 20-ft. radius round him: each creature in it must make a DC 18 Constitution save, taking 19 (3d8 + 6) thunder damage and knocked Prone on a failure, or half as much on a success, look hammer.",
+    ], traits=["Weapon Shift. His arms change weapon every turn: blades, chains, a spear, a hammer (the DM describes it).",
+               "Shield Arm (Reaction). When a hit would land on him, his arm becomes a shield: +4 AC against that attack.",
+               "Holding Back. He won't call up the Moonforged Arsenal against friends.", SPAR],
+       senses="passive Perception 14", languages="Common, Starling"),
+]
 ARENA_NAMES = [m["name"] for m in ARENA_MONSTERS]
 
 # The battle for Steven's stronghold: the Unbounded warriors fighting beside the party, the Voss army at the
@@ -409,6 +434,8 @@ TACTICS = {
     "Unbounded War Wolf": {"target": "nearest", "style": "melee"},
     "Training Golem": {"target": "nearest", "style": "melee"},
     "Captured Execution Unit": {"target": "weakest", "style": "melee"},
+    "Zephyra Moonpetal (sparring)": {"target": "nearest", "style": "melee"},
+    "Orion Moonpetal (sparring)": {"target": "nearest", "style": "melee"},
     "Voss Front Trooper": {"target": "nearest", "style": "ranged", "keep": 4},
     "Voss War Drone": {"target": "nearest", "style": "kite", "fly": True, "keep": 4},
     "Voss Execution Unit": {"target": "weakest", "style": "melee"},

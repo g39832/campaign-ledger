@@ -90,19 +90,14 @@ def _down(api, eid, name_start):
 
 
 def test_training_waves_fight_and_give_xp_once(api, joined):
-    camp = joined["camp"]
-    for n in ("Zephyra Moonpetal", "Orion Moonpetal", "Seraphine Moonpetal"):
-        api.character(camp["id"], name=n, kind="npc", max_hp=100)
     mid, s = _map(api, joined, "training")
-    sib = {t["display"]: t for t in s["tokens"] if t["kind"] == "npc"}
-    assert set(sib) == {"Zephyra Moonpetal", "Orion Moonpetal"}, "the two siblings stand with the party; Seraphine watches"
     assert not [t for t in s["tokens"] if t["kind"] == "enemy"], "the camp starts with nobody to fight"
     arena = s["map"]["arena"]
-    assert [w["name"] for w in arena["waves"]][0] == "Recruits" and len(arena["waves"]) == 5
-    assert arena["waves"][-1]["name"].startswith("Final test")
+    assert [w["name"] for w in arena["waves"]][0] == "Recruits" and len(arena["waves"]) == 6
+    assert arena["waves"][4]["name"].startswith("Final test") and arena["waves"][5]["name"] == "The Moonpetal siblings: Zephyra and Orion"
     st = api.post(f"/api/maps/{mid}/arena", {"action": "wave", "wave": 1})
     f = st["map"]["dungeon"]["fight"]
-    assert f["room"] == "Sparring ring" and len(f["foes"]) == 3 and set(f["heroes"]) == {"Aria", "Bram", "Zephyra Moonpetal", "Orion Moonpetal"}
+    assert f["room"] == "Sparring ring" and len(f["foes"]) == 3 and set(f["heroes"]) == {"Aria", "Bram"}
     foes = [t for t in st["tokens"] if t["kind"] == "enemy"]
     assert all(RING[0] <= t["x"] <= RING[2] and RING[1] <= t["y"] <= RING[3] for t in foes)
     assert st["map"]["arena"]["wave"] == 1 and st["map"]["arena"]["left"] == 3
@@ -113,9 +108,9 @@ def test_training_waves_fight_and_give_xp_once(api, joined):
     st = api.get(f"/api/maps/{mid}")
     a = st["map"]["arena"]
     assert a["wave"] == 0 and a["waves"][0]["cleared"] and a["last"]["xp"] == 150
+    assert not [t for t in st["tokens"] if t["kind"] == "enemy"], "the beaten recruits leave the ring"
     xp = {c["name"]: c["xp"] for c in api.get(f"/api/campaigns/{joined['camp']['id']}/characters")["characters"]}
-    assert xp["Aria"] == 150 and xp["Bram"] == 150 and xp["Zephyra Moonpetal"] == 150 and xp["Orion Moonpetal"] == 150
-    assert xp["Seraphine Moonpetal"] == 0
+    assert xp["Aria"] == 150 and xp["Bram"] == 150
     assert any(h["title"] == "Training: wave 1 beaten" for h in joined["pa"].get("/api/play/state")["handouts"])
     log = " ".join(e["message"] for e in api.get(f"/api/encounters/{f['eid']}")["log"])
     assert "Training wave 1 (Recruits) beaten! +150 XP each" in log and "eager recruits" in log
@@ -158,3 +153,27 @@ def test_new_layout_restocks_the_stronghold(api, joined):
     st = api.post(f"/api/maps/{mid}/reroll", {})
     kinds = [re.sub(r" \d+$", "", t["display"]) for t in st["tokens"]]
     assert kinds.count("Unbounded Warrior") == 3 and kinds.count("Voss Execution Unit") == 3 and kinds.count("Steven Voss") == 1
+
+
+def test_the_siblings_come_in_as_the_last_wave_without_touching_their_sheets(api, joined):
+    camp = joined["camp"]
+    zep = api.character(camp["id"], name="Zephyra Moonpetal", kind="npc", max_hp=108)
+    mid, s = _map(api, joined, "training")
+    assert not [t for t in s["tokens"] if t["kind"] == "npc"], "they aren't on the party's side"
+    st = api.post(f"/api/maps/{mid}/arena", {"action": "wave", "wave": 6})
+    f = st["map"]["dungeon"]["fight"]
+    assert sorted(f["foes"]) == ["Orion Moonpetal (sparring)", "Zephyra Moonpetal (sparring)"]
+    combatants = {c["name"]: c for c in api.get(f"/api/encounters/{f['eid']}")["combatants"]}
+    assert combatants["Zephyra Moonpetal (sparring)"]["max_hp"] == 108 and combatants["Orion Moonpetal (sparring)"]["max_hp"] == 150
+    assert combatants["Orion Moonpetal (sparring)"]["ac"] == 18
+    from app.monster_book import BY_NAME
+    for n in ("Zephyra Moonpetal (sparring)", "Orion Moonpetal (sparring)"):
+        hits = re.findall(r"[+-]\d+ to hit", BY_NAME[n]["attacks"])
+        assert hits and set(hits) == {"+3 to hit"}, n  # NPCs: every attack at +3
+    api.post(f"/api/maps/{mid}/room-fight", {"action": "start"})
+    _down(api, f["eid"], "Zephyra Moonpetal (sparring)")
+    _down(api, f["eid"], "Orion Moonpetal (sparring)")
+    a = api.get(f"/api/maps/{mid}")["map"]["arena"]
+    assert a["waves"][5]["cleared"] and a["last"]["xp"] == 2000
+    real = next(c for c in api.get(f"/api/campaigns/{camp['id']}/characters")["characters"] if c["id"] == zep["id"])
+    assert real["current_hp"] == 108, "the real Zephyra isn't hurt"

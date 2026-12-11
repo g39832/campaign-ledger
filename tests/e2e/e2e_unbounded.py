@@ -37,11 +37,7 @@ camp = 1
 for e in call("GET", f"/api/campaigns/{camp}/encounters")["encounters"]:
     if e["status"] == "active":
         call("POST", f"/api/encounters/{e['id']}/end")
-chars = call("GET", f"/api/campaigns/{camp}/characters")["characters"]
-for n in ("Zephyra Moonpetal", "Orion Moonpetal"):  # the copy of the data may not have them yet
-    if not any(c["name"] == n for c in chars):
-        call("POST", f"/api/campaigns/{camp}/characters", {"name": n, "kind": "npc", "max_hp": 120, "ac": 16})
-xp0 = {c["name"]: c["xp"] for c in call("GET", f"/api/campaigns/{camp}/characters")["characters"]}
+xp0 = {c["name"]: c["xp"] for c in call("GET", f"/api/campaigns/{camp}/characters")["characters"] if c["kind"] == "pc"}
 
 with sync_playwright() as p:
     b = engine.launch(p)
@@ -73,10 +69,9 @@ with sync_playwright() as p:
     check("training" in head.lower(), f"panel heading: {head!r}")
     heroes = [t for t in call("GET", f"/api/maps/{tid}")["tokens"] if t["kind"] == "pc"]
     check(len(heroes) >= 3, f"the party is at the camp gate ({len(heroes)} heroes)")
-    sibs = sorted(t["display"] for t in call("GET", f"/api/maps/{tid}")["tokens"] if t["kind"] == "npc")
-    check(sibs == ["Orion Moonpetal", "Zephyra Moonpetal"], f"Zephyra and Orion stand with them ({sibs})")
     waves = dm.locator(".arena-waves li")
-    check(waves.count() == 5, f"5 training waves listed ({waves.count()})")
+    check(waves.count() == 6, f"6 training waves listed ({waves.count()})")
+    check("Zephyra and Orion" in waves.nth(5).inner_text(), f"wave 6 is the Moonpetal siblings ({waves.nth(5).inner_text().splitlines()[0]})")
     check("Recruits" in waves.nth(0).inner_text() and "+150 XP" in waves.nth(0).inner_text(), "wave 1: Recruits, +150 XP each")
     fog_off(tid); dm.reload(); dm.wait_for_selector("#dungeon-panel:not([hidden])"); dm.wait_for_timeout(2500)
     dm.screenshot(path=os.path.join(SHOTS, "training_map.png"))
@@ -87,7 +82,7 @@ with sync_playwright() as p:
     check(f and f["room"] == "Sparring ring" and len(f["foes"]) == 3, f"Send in: a fight in the sparring ring ({f and f['foes']})")
     check(dm.locator("#dungeon-panel .room-fight:not(.arena-box)").filter(has_text="Enemies in Sparring ring").count() == 1, "the fight box shows on the panel")
     check(dm.locator(".arena-box").filter(has_text="3 still standing").count() == 1, "the wave panel: 3 still standing")
-    check(dm.locator(".arena-waves button:disabled").count() == 5, "can't send another wave while one is in the ring")
+    check(dm.locator(".arena-waves button:disabled").count() == 6, "can't send another wave while one is in the ring")
     dm.screenshot(path=os.path.join(SHOTS, "training_wave1.png"))
     dm.locator("#dungeon-panel").get_by_role("button", name=re.compile("Roll initiative & start")).click(); dm.wait_for_timeout(1500)
     enc = call("GET", f"/api/encounters/{f['eid']}")
@@ -101,11 +96,20 @@ with sync_playwright() as p:
     check("Wave 1 (Recruits) beaten: +150 XP each" in txt, f"the panel says the wave is beaten ({txt[:120]!r})")
     check(dm.locator(".arena-waves li.is-done").count() == 1, "wave 1 is ticked off")
     in_fight = [c["name"] for c in enc["combatants"] if c.get("character_id")]
-    xp1 = {c["name"]: c["xp"] for c in call("GET", f"/api/campaigns/{camp}/characters")["characters"]}
-    check({"Zephyra Moonpetal", "Orion Moonpetal"} <= set(in_fight), "Zephyra and Orion fought in the wave")
-    check(in_fight and all(xp1[n] == xp0[n] + 150 for n in in_fight), f"+150 XP on each sheet ({', '.join(in_fight)})")
+    xp1 = {c["name"]: c["xp"] for c in call("GET", f"/api/campaigns/{camp}/characters")["characters"] if c["kind"] == "pc"}
+    check(in_fight and all(xp1[n] == xp0[n] + 150 for n in in_fight), f"+150 XP on each hero's sheet ({', '.join(in_fight)})")
     dm.screenshot(path=os.path.join(SHOTS, "training_beaten.png"))
     call("POST", f"/api/encounters/{f['eid']}/end")
+    dm.reload(); dm.wait_for_selector(".arena-waves li"); dm.wait_for_timeout(2000)
+    dm.locator(".arena-waves li").nth(5).get_by_role("button", name="Send in").click(); dm.wait_for_timeout(2000)
+    f6 = call("GET", f"/api/maps/{tid}")["map"]["dungeon"].get("fight") or {}
+    check(sorted(f6.get("foes") or []) == ["Orion Moonpetal (sparring)", "Zephyra Moonpetal (sparring)"], f"wave 6: Zephyra and Orion come into the ring ({f6.get('foes')})")
+    dm.screenshot(path=os.path.join(SHOTS, "training_wave6.png"))
+    dm.locator(".arena-box").get_by_role("button", name="Call it off").click(); dm.wait_for_timeout(300)
+    dm.locator(".arena-box button.is-armed").click(); dm.wait_for_timeout(1500)
+    check(call("GET", f"/api/maps/{tid}")["map"]["arena"]["wave"] == 0, "Call it off (tap twice): the siblings leave the ring")
+    if f6.get("eid"):
+        call("POST", f"/api/encounters/{f6['eid']}/end")
 
     # ---------------- Steven's stronghold ----------------
     print("== Steven's stronghold")

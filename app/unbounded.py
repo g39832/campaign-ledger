@@ -24,17 +24,6 @@ from .db import new_uid, now_iso
 
 THEMES = ("training", "stronghold")
 
-# Zephyra and her brother Orion train with the party (2026-12-11, Grayson): they stand at the gate with the
-# heroes, fight in every wave and earn the XP too. Seraphine watches from her platform (she isn't sent in).
-SIBLINGS = ("Zephyra Moonpetal", "Orion Moonpetal")
-
-
-def sibling_ids(conn, campaign_id):
-    """The siblings' character ids in this campaign (whichever of them it has)."""
-    return [r["id"] for r in conn.execute(
-        f"SELECT id FROM characters WHERE campaign_id = ? AND archived = 0 AND name IN ({','.join('?' * len(SIBLINGS))}) ORDER BY name",
-        (campaign_id, *SIBLINGS))]
-
 WAVES = [
     {"name": "Recruits", "foes": [("Unbounded Recruit", 3)], "xp": 150,
      "say": "Seraphine nods at three eager recruits: \"Go easy on them. Or don't.\""},
@@ -46,6 +35,8 @@ WAVES = [
      "say": "Orion cracks his knuckles: \"Built this one myself. Try not to break it.\""},
     {"name": "Final test: a captured execution unit", "foes": [("Captured Execution Unit", 1), ("Unbounded Veteran", 1)], "xp": 1300,
      "say": "Orion drags in one of Steven's execution units, patched up and switched back on: \"This is what's waiting at the yard.\""},
+    {"name": "The Moonpetal siblings: Zephyra and Orion", "foes": [("Zephyra Moonpetal (sparring)", 1), ("Orion Moonpetal (sparring)", 1)], "xp": 2000,
+     "say": "Zephyra and Orion step over the fence together, his arms already turning to steel: \"Last test. Us.\""},
 ]
 
 
@@ -226,7 +217,7 @@ def enemy_down(ctx, c):
         wave = WAVES[n - 1]
         first = n not in (a.get("cleared") or [])
         heroes = [r for r in ctx.conn.execute("SELECT ch.id, ch.name, ch.xp FROM combatants cb JOIN characters ch ON ch.id = cb.character_id "
-                                              "WHERE cb.encounter_id = ? ORDER BY ch.kind = 'npc', ch.name", (ctx.enc["id"],))]  # the siblings too
+                                              "WHERE cb.encounter_id = ? AND ch.kind = 'pc'", (ctx.enc["id"],))]
         xp = wave["xp"] if first else 0
         for h in heroes:
             if xp:
@@ -236,6 +227,8 @@ def enemy_down(ctx, c):
             ctx.conn.execute("INSERT INTO handouts (uid, campaign_id, title, body, image, to_characters, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)",
                              (new_uid(), m["campaign_id"], f"Training: wave {n} beaten", body, None, json.dumps([h["id"]]), now_iso(), now_iso()))
         ctx.log("system", f"Training wave {n} ({wave['name']}) beaten!" + (f" +{xp} XP each for {', '.join(h['name'] for h in heroes)}" if xp else " (practice: no new XP)"))
+        for cid in a.get("foes") or []:  # they yielded: they walk out of the ring, leaving it clear for the next wave
+            ctx.conn.execute("DELETE FROM map_tokens WHERE combatant_id = ? AND map_id = ?", (cid, m["id"]))
         cleared = sorted(set((a.get("cleared") or []) + [n]))
         a.update(wave=0, foes=[], cleared=cleared, last={"wave": n, "name": wave["name"], "xp": xp, "who": [h["name"] for h in heroes]})
         d = m["dungeon"]
