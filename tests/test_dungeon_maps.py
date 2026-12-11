@@ -6,7 +6,8 @@ from app.dungeon import THEMES, generate, path_len, room_at
 from tests.test_dice_map_players import joined, remote  # noqa: F401  (fixtures)
 
 
-@pytest.mark.parametrize("theme", [t for t in THEMES if t != "space"])  # the space chase is one level, no stairs (tests/test_space.py)
+@pytest.mark.parametrize("theme", [t for t in THEMES if t not in ("space", "training", "stronghold")])
+# the space chase, the training grounds and Steven's stronghold are one level, no stairs (tests/test_space.py, tests/test_unbounded.py)
 def test_every_layout_has_a_boss_room_and_reaches_the_stairs(theme):
     for seed in range(1, 60):
         g = generate(theme, seed)

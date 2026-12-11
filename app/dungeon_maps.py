@@ -56,6 +56,9 @@ def create(conn, cid, theme, level=1, seed=None, name=None, prev=None, prefix=""
     elif theme == "space":  # and the space chase (crew aboard, the chase itself)
         from .space import furnish as space_furnish
         space_furnish(conn, mid)
+    elif theme == "stronghold":  # and Steven's stronghold (the armies, the execution units, Steven)
+        from .unbounded import furnish as stronghold_furnish
+        stronghold_furnish(conn, mid)
     return mid
 
 
@@ -216,6 +219,19 @@ def api_silo(map_id):
     return jsonify(_maps().dm_state(map_id))
 
 
+@bp.post("/maps/<int:map_id>/arena")
+def api_arena(map_id):
+    """The training grounds: {action: "wave", wave: 1-5} sends a training wave into the ring; {action: "stop"} calls it off."""
+    from . import unbounded
+    data = request.get_json(silent=True) or {}
+    with tx() as conn:
+        if data.get("action") == "stop":
+            unbounded.call_off(conn, map_id)
+        else:
+            unbounded.send_wave(conn, map_id, data.get("wave"))
+    return jsonify(_maps().dm_state(map_id))
+
+
 @bp.post("/maps/<int:map_id>/space")
 def api_space(map_id):
     """The DM runs the space chase by hand. {action: tail | planet | closer | further | board | breach | reset}"""
@@ -322,6 +338,16 @@ def api_reroll(map_id):
         _reveal_box(conn, map_id, start["box"], True)
         look_around(conn, map_id)
         M._bump(conn, map_id)
+        if d["theme"] == "stronghold":  # new layout: the armies, the units and Steven placed again
+            from .prison import clear
+            from .unbounded import furnish as stronghold_furnish
+            clear(conn, map_id)
+            stronghold_furnish(conn, map_id)
+        if d["theme"] == "training":
+            d2 = json.loads(conn.execute("SELECT dungeon FROM maps WHERE id = ?", (map_id,)).fetchone()["dungeon"])
+            if (d2.get("arena") or {}).get("foes"):
+                from .unbounded import call_off
+                call_off(conn, map_id)
         if d["theme"] in ("futureprison", "lab", "silo", "space"):  # new rooms: new enemies and chests
             from .lab import furnish as lab_furnish
             from .prison import clear, furnish
@@ -360,6 +386,13 @@ def _start_fight(conn, m, foes, hero_toks, place, by, what, picked=False):
     ids = [f["cb"] for f in foes]
     conn.execute(f"UPDATE combatants SET encounter_id = ?, hidden = 0, init_roll = NULL WHERE id IN ({','.join('?' * len(ids))})", (eid, *ids))
     conn.execute(f"UPDATE map_tokens SET hidden = 0 WHERE id IN ({','.join('?' * len(foes))})", [f["tok"] for f in foes])
+    # allies on this map (the Unbounded warriors at Steven's stronghold) fight beside the party in every fight here
+    allies = [r["id"] for r in conn.execute(
+        "SELECT cb.id, cb.statblock FROM map_tokens t JOIN combatants cb ON cb.id = t.combatant_id WHERE t.map_id = ? AND cb.kind = 'npc' "
+        "AND cb.character_id IS NULL AND cb.current_hp > 0 AND cb.status NOT IN ('dead', 'defeated', 'fled')", (m["id"],))
+        if json.loads(r["statblock"] or "{}").get("ally")]
+    if allies:
+        conn.execute(f"UPDATE combatants SET encounter_id = ?, init_roll = NULL WHERE id IN ({','.join('?' * len(allies))})", (eid, *allies))
     ctx = Ctx(conn, eid)
     heroes = []
     for tok in hero_toks:

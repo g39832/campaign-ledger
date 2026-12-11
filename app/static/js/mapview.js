@@ -122,6 +122,17 @@
     cargo: { fill: "#3b4250", label: "Cargo containers", space: true, deck: true, cargo: true },
     berth: { fill: "#3b4250", label: "Crew berth", space: true, deck: true, berth: true },
     breach: { fill: "#05060d", label: "Hull breach (patch it!)", space: true, breach: true },
+    // the Unbounded's camp and Steven's stronghold (drawCamp)
+    trench: { fill: "#5b4a33", label: "Trench (rough ground)", camp: true, trench: true },
+    crater: { fill: "#7e9c5a", label: "Shell crater (rough ground)", camp: true, crater: true },
+    dais: { fill: "#5a1f24", label: "Command dais", camp: true, dais: true },
+    banner: { fill: "#7e9c5a", label: "Unbounded banner", speckle: "#6c8a4a", camp: true, banner: true },
+    weaponrack: { fill: "#a0743f", label: "Weapon rack", camp: true, wrack: true },
+    target: { fill: "#7e9c5a", label: "Archery target", speckle: "#6c8a4a", camp: true, target: true },
+    tent: { fill: "#c9b48a", label: "Tent", camp: true, tent: true },
+    fence: { fill: "#7e9c5a", label: "Fence / hurdle", speckle: "#6c8a4a", camp: true, fence: true },
+    barricade: { fill: "#6b6152", label: "Barricade (cover)", camp: true, barricade: true },
+    gallows: { fill: "#7b7973", label: "Gallows", camp: true, gallows: true },
   };
   // How each kind of chest looks: body, stripe, light. (Rarity colours live in core.js L.RARITY.)
   const CHEST_LOOK = { supply: ["#6d6f62", "#e0b43a", "#9fdc7a"], military: ["#4e5a3c", "#d07a2a", "#e0b43a"], medical: ["#d8dde0", "#d23b3b", "#7fe0ff"],
@@ -763,6 +774,7 @@
       if (T.plates || T.grate || T.steel || T.blast || T.field || T.sealed || T.turret || T.terminal || T.machine || T.cryo) this.drawSciFi(T, x, y, X, Y, cp);
       if (T.silo) this.drawSilo(kind, T, x, y, X, Y, cp);
       if (T.space) this.drawSpace(kind, T, x, y, X, Y, cp);
+      if (T.camp) this.drawCamp(kind, T, x, y, X, Y, cp);
       ctx.restore();
       if (T.tree) {
         ctx.fillStyle = "#3f5f2e"; ctx.beginPath(); ctx.arc(X + cp / 2, Y + cp / 2, cp * 0.62, 0, Math.PI * 2); ctx.fill();
@@ -922,6 +934,79 @@
     }
     /* The space chase: open space full of stars, the ship's hull plates, deck plating, hatches and airlocks,
        the big viewport in the nose, the helm, the gun seats, engines, cargo, berths, and hull breaches. */
+    /* The Unbounded's camp and Steven's stronghold (app/unbounded_layout.py): banners, weapon racks,
+       archery targets, tents, fences, barricades, gallows, trenches and shell craters. */
+    drawCamp(kind, T, x, y, X, Y, cp) {
+      const ctx = this.ctx, hv = hash(x * 13 + 5, y * 31 + 7);
+      const L = (pts, w, c) => { ctx.strokeStyle = c; ctx.lineWidth = cp * w; ctx.lineCap = "round"; ctx.beginPath(); pts.forEach(([a, b], i) => i ? ctx.lineTo(X + a * cp, Y + b * cp) : ctx.moveTo(X + a * cp, Y + b * cp)); ctx.stroke(); };
+      const dot = (a, b, r, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(X + a * cp, Y + b * cp, r * cp, 0, Math.PI * 2); ctx.fill(); };
+      if (T.trench) { // a dug trench: dark earth walls, plank duckboards down the middle
+        ctx.fillStyle = "rgba(0,0,0,.28)"; ctx.fillRect(X, Y, cp * 0.16, cp); ctx.fillRect(X + cp * 0.84, Y, cp * 0.16, cp);
+        ctx.fillStyle = "#8a6a42"; for (let i = 0; i < 3; i++) ctx.fillRect(X + cp * 0.3, Y + cp * (0.08 + i * 0.32), cp * 0.4, cp * 0.2);
+        ctx.strokeStyle = "rgba(40,25,10,.5)"; ctx.lineWidth = cp * 0.02; ctx.strokeRect(X + cp * 0.3, Y + cp * 0.08, cp * 0.4, cp * 0.84);
+      }
+      if (T.crater) { // a shell crater: churned rim, dark middle
+        const g = ctx.createRadialGradient(X + cp / 2, Y + cp / 2, cp * 0.05, X + cp / 2, Y + cp / 2, cp * 0.5);
+        g.addColorStop(0, "rgba(30,22,14,.85)"); g.addColorStop(0.6, "rgba(90,70,45,.7)"); g.addColorStop(1, "rgba(90,70,45,0)");
+        ctx.fillStyle = g; ctx.fillRect(X, Y, cp, cp);
+        for (let i = 0; i < 5; i++) { const a = i * 1.26 + hv * 3; dot(0.5 + Math.cos(a) * 0.36, 0.5 + Math.sin(a) * 0.36, 0.05, "#5d4a33"); }
+      }
+      if (T.dais) { // Steven's command dais: dark red plating, gold trim on the edges that face the floor
+        const ter = (this.map && this.map.terrain) || {}, edge = (a, b) => ter[a + "," + b] !== "dais";
+        ctx.strokeStyle = "rgba(0,0,0,.3)"; ctx.lineWidth = cp * 0.03; ctx.strokeRect(X + cp * 0.06, Y + cp * 0.06, cp * 0.88, cp * 0.88);
+        ctx.fillStyle = "#d8b45a"; const w = cp * 0.08;
+        if (edge(x, y - 1)) ctx.fillRect(X, Y, cp, w);
+        if (edge(x, y + 1)) ctx.fillRect(X, Y + cp - w, cp, w);
+        if (edge(x - 1, y)) ctx.fillRect(X, Y, w, cp);
+        if (edge(x + 1, y)) ctx.fillRect(X + cp - w, Y, w, cp);
+      }
+      if (T.banner) { // a pole with the Unbounded's banner: deep green with a pink crescent moon
+        L([[0.28, 0.95], [0.28, 0.06]], 0.07, "#5a3f22");
+        ctx.fillStyle = "#2f5a3a"; ctx.beginPath(); ctx.moveTo(X + cp * 0.31, Y + cp * 0.1); ctx.lineTo(X + cp * 0.86, Y + cp * 0.14);
+        ctx.lineTo(X + cp * 0.8, Y + cp * 0.42); ctx.lineTo(X + cp * 0.86, Y + cp * 0.66); ctx.lineTo(X + cp * 0.31, Y + cp * 0.62); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#ff8ac8"; ctx.beginPath(); ctx.arc(X + cp * 0.56, Y + cp * 0.38, cp * 0.13, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#2f5a3a"; ctx.beginPath(); ctx.arc(X + cp * 0.61, Y + cp * 0.35, cp * 0.11, 0, Math.PI * 2); ctx.fill();
+        dot(0.28, 0.06, 0.05, "#d8b45a");
+      }
+      if (T.wrack) { // a rack of weapons: a frame with a sword, a spear and an axe in it
+        ctx.fillStyle = "#5a3f22"; ctx.fillRect(X + cp * 0.08, Y + cp * 0.7, cp * 0.84, cp * 0.1); ctx.fillRect(X + cp * 0.08, Y + cp * 0.2, cp * 0.84, cp * 0.07);
+        L([[0.25, 0.85], [0.25, 0.1]], 0.05, "#d6dce4"); L([[0.16, 0.72], [0.34, 0.72]], 0.04, "#8a6a3a");
+        L([[0.5, 0.88], [0.5, 0.05]], 0.04, "#8a6a3a"); L([[0.46, 0.12], [0.5, 0.02], [0.54, 0.12]], 0.04, "#d6dce4");
+        L([[0.75, 0.88], [0.75, 0.15]], 0.04, "#8a6a3a"); ctx.fillStyle = "#c9d0da"; ctx.beginPath(); ctx.arc(X + cp * 0.8, Y + cp * 0.25, cp * 0.12, -Math.PI / 2, Math.PI / 2); ctx.fill();
+      }
+      if (T.target) { // a straw archery target on legs, an arrow stuck in it
+        L([[0.3, 0.95], [0.42, 0.6]], 0.05, "#5a3f22"); L([[0.7, 0.95], [0.58, 0.6]], 0.05, "#5a3f22");
+        [[0.36, "#e8dcc0"], [0.28, "#c0392b"], [0.2, "#e8dcc0"], [0.12, "#c0392b"], [0.05, "#f1c40f"]].forEach(([r, c]) => dot(0.5, 0.45, r, c));
+        L([[0.56, 0.4], [0.86, 0.18]], 0.025, "#6b4a22"); L([[0.82, 0.16], [0.9, 0.12]], 0.05, "#ff8ac8");
+      }
+      if (T.tent) { // canvas: ridged cloth, darker seams
+        const g = ctx.createLinearGradient(X, Y, X + cp, Y + cp); g.addColorStop(0, "rgba(255,255,255,.18)"); g.addColorStop(1, "rgba(0,0,0,.18)");
+        ctx.fillStyle = g; ctx.fillRect(X, Y, cp, cp);
+        ctx.strokeStyle = "rgba(90,70,40,.5)"; ctx.lineWidth = cp * 0.03; ctx.beginPath();
+        for (let k = 0.25; k < 1; k += 0.25) { ctx.moveTo(X + k * cp, Y); ctx.lineTo(X + k * cp, Y + cp); } ctx.stroke();
+        if (hv > 0.7) dot(0.5, 0.5, 0.06, "rgba(90,70,40,.6)");
+      }
+      if (T.fence) { // a wooden rail fence: two posts and two rails
+        const ter = (this.map && this.map.terrain) || {}, isF = (a, b) => ter[a + "," + b] === "fence" || ter[a + "," + b] === "banner";
+        const vert = (isF(x, y - 1) || isF(x, y + 1)) && !(isF(x - 1, y) || isF(x + 1, y)); // runs up and down: rails go that way
+        if (vert) { L([[0.38, 0], [0.38, 1]], 0.09, "#7a5530"); L([[0.62, 0], [0.62, 1]], 0.09, "#7a5530"); }
+        else { L([[0, 0.38], [1, 0.38]], 0.09, "#7a5530"); L([[0, 0.62], [1, 0.62]], 0.09, "#7a5530"); }
+        ctx.fillStyle = "#5a3f22"; ctx.fillRect(X + cp * 0.4, Y + cp * 0.4, cp * 0.2, cp * 0.2);
+      }
+      if (T.barricade) { // sandbags stacked behind a slab of scrap steel
+        ctx.fillStyle = "#4a4f55"; ctx.fillRect(X + cp * 0.05, Y + cp * 0.12, cp * 0.9, cp * 0.22);
+        ctx.strokeStyle = "rgba(255,255,255,.15)"; ctx.lineWidth = cp * 0.02; ctx.strokeRect(X + cp * 0.05, Y + cp * 0.12, cp * 0.9, cp * 0.22);
+        for (let r = 0; r < 2; r++) for (let i = 0; i < 3; i++) {
+          ctx.fillStyle = (r + i) % 2 ? "#a08a62" : "#8f7a54"; ctx.beginPath();
+          ctx.ellipse(X + cp * (0.2 + i * 0.3 + r * 0.15) - (r ? cp * 0.15 : 0), Y + cp * (0.5 + r * 0.25), cp * 0.15, cp * 0.11, 0, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      if (T.gallows) { // a gallows frame with a noose
+        ctx.fillStyle = "rgba(0,0,0,.25)"; ctx.fillRect(X + cp * 0.1, Y + cp * 0.75, cp * 0.8, cp * 0.15);
+        L([[0.25, 0.9], [0.25, 0.1], [0.75, 0.1]], 0.08, "#4a3420"); L([[0.25, 0.3], [0.45, 0.1]], 0.05, "#4a3420");
+        L([[0.7, 0.1], [0.7, 0.45]], 0.025, "#c9b48a"); ctx.strokeStyle = "#c9b48a"; ctx.lineWidth = cp * 0.025; ctx.beginPath(); ctx.ellipse(X + cp * 0.7, Y + cp * 0.53, cp * 0.06, cp * 0.08, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+    }
     drawSpace(kind, T, x, y, X, Y, cp) {
       const ctx = this.ctx, ter = (this.map && this.map.terrain) || {}, at = (a, b) => ter[a + "," + b];
       const dot = (a, b, r, c) => { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(X + a * cp, Y + b * cp, r * cp, 0, Math.PI * 2); ctx.fill(); };

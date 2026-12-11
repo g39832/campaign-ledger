@@ -103,7 +103,7 @@
     if (action === "start" && window.FX) { FX.banner("Roll for initiative!", (s.room_fight.rolled || []).length + " rolled", "crit"); FX.sound("start"); }
     if (window.Dice && Dice.poll) Dice.poll();
   });
-  const THEME_NAME = { dungeon: "Dungeon", cave: "Cave", prison: "Prison", jungle: "Jungle", swamp: "Swamp", desert: "Desert ruins", ice: "Ice cavern", sewer: "Sewer", volcano: "Volcano", futureprison: "Abandoned prison", lab: "Laboratory", silo: "Missile silo", space: "Space chase" };
+  const THEME_NAME = { dungeon: "Dungeon", cave: "Cave", prison: "Prison", jungle: "Jungle", swamp: "Swamp", desert: "Desert ruins", ice: "Ice cavern", sewer: "Sewer", volcano: "Volcano", futureprison: "Abandoned prison", lab: "Laboratory", silo: "Missile silo", space: "Space chase", training: "Unbounded training grounds", stronghold: "Steven's stronghold" };
   try { // just made on the Maps page: a little moment as it opens
     if (sessionStorage.getItem("map-made") === String(MID)) { sessionStorage.removeItem("map-made"); setTimeout(() => window.FX && FX.descend(S.map.name, "Your new map is ready"), 300); }
   } catch (e) { /* ignore */ }
@@ -146,6 +146,24 @@
         btn("Closer", "closer"), btn("Further", "further", "btn-quiet"),
         btn("Boarding pods now", "board", "", "Tap again: pods latch on"), btn("Hull breach now", "breach", "", "Tap again: a breach blows open"),
         btn("On his tail", "tail", "", "Tap again: they end right behind Steven"), btn("Lost him", "planet", "btn-quiet", "Tap again: they lose him in the clouds")));
+  }
+  /* The Unbounded's training grounds: send training waves into the sparring ring (app/unbounded.py). */
+  function arenaPanel() {
+    const a = S.map.arena;
+    if (!a) return null;
+    const go = (body) => act("POST", "/api/maps/" + MID + "/arena", body, (st) => { if (st) { enc = null; apply(st); } });
+    const busy = a.wave && a.left;
+    const stop = h("button", { type: "button", class: "btn btn-sm btn-quiet" }, "Call it off");
+    L.armed(stop, () => go({ action: "stop" }), "Tap again: the wave leaves the ring (no XP)");
+    return h("div", { class: "room-fight silo-box arena-box" },
+      h("div", { class: "rf-head" }, icon("swords", "sm"), h("b", null, busy ? "Wave " + a.wave + " in the ring: " + a.left + " still standing" : "Training waves")),
+      a.last ? h("p", { class: "arena-last", style: "margin:4px 0 6px" }, "Wave " + a.last.wave + " (" + a.last.name + ") beaten" + (a.last.xp ? ": +" + a.last.xp + " XP each for " + a.last.who.join(", ") + "." : " again (practice, no new XP).")) : null,
+      h("p", { class: "faint", style: "margin:4px 0 8px;font-size:.86rem" }, "Each wave comes into the sparring ring and starts a fight with the party on this map. Beat it the first time: XP for every hero in the fight. Sparring partners yield at 0 HP."),
+      h("ul", { class: "dg-rooms arena-waves" }, a.waves.map((w) => h("li", { class: "dg-room" + (w.cleared ? " is-done" : ""), "data-wave": w.n },
+        icon(w.cleared ? "check" : "swords", "sm"),
+        h("span", { class: "grow" }, h("b", null, w.n + ". " + w.name), h("span", { class: "faint", style: "display:block;font-size:.84rem" }, w.foes + " · " + (w.cleared ? "beaten (practice now)" : "+" + w.xp + " XP each"))),
+        h("button", { type: "button", class: "btn btn-sm" + (w.cleared ? " btn-quiet" : " btn-primary"), disabled: !!busy, onclick: () => go({ action: "wave", wave: w.n }) }, "Send in")))),
+      busy ? h("div", { class: "row", style: "gap:6px" }, stop) : null);
   }
   function renderDungeon() {
     const box = $("#dungeon-panel"), d = S.map.dungeon;
@@ -214,14 +232,22 @@
         h("button", { type: "button", class: "btn btn-sm" + (foes ? " btn-quiet" : ""), onclick: () => { $("#monster-panel").scrollIntoView({ behavior: "smooth", block: "start" }); setTimeout(() => $("#mon-q").focus(), 400); } },
           icon("map-pin", "sm"), " Add monsters")));
     box.replaceChildren(
-      h("h3", { class: "rule-head" }, (THEME_NAME[d.theme] || "Map") + (d.theme === "lab" ? " · floor " + d.level + " of 5" : d.theme === "silo" ? " · level " + d.level + " of 4" : d.theme === "space" ? "" : " · level " + d.level)),
+      h("h3", { class: "rule-head" }, (THEME_NAME[d.theme] || "Map") + (d.theme === "lab" ? " · floor " + d.level + " of 5" : d.theme === "silo" ? " · level " + d.level + " of 4" : ["space", "training", "stronghold"].includes(d.theme) ? "" : " · level " + d.level)),
       siloPanel(),
       spacePanel(),
+      arenaPanel(),
       fightBox,
       joinBox,
       steps,
       h("div", { class: "row", style: "gap:6px;margin:4px 0 8px" }, newLayout),
-      h("p", { class: "faint", style: "font-size:.86rem;margin:0 0 6px" }, d.theme === "space"
+      h("p", { class: "faint", style: "font-size:.86rem;margin:0 0 6px" }, d.theme === "training"
+        ? "The party starts at the camp gate. Nobody's here to fight until you send a training wave into the sparring ring (above). "
+          + "The weapon racks, archery range, obstacle course, healing tent and Seraphine's platform are there to play out training scenes."
+        : d.theme === "stronghold"
+        ? "The party starts at the Unbounded line with three Unbounded warriors (allies: they join every fight here and you run their turns). "
+          + "Across no man's land the Voss front line waits hidden: the clash between the two armies. Through the gate, three execution units guard the execution yard. "
+          + "Steven Voss stands on the dais in his war room. Each group comes out when a hero sees it."
+        : d.theme === "space"
         ? "The party starts in the cargo hold. Voss crew are hidden on the bridge and at one gun: walking in starts the fight, and the chase runs while a fight does. "
           + "A hero next to the helm closes the gap; next to a gun seat, shoots down boarding pods. Breaches open in the hold or engine room: a hero next to one can patch it. "
           + "Either way it ends with the ship shot down onto the giant planet."

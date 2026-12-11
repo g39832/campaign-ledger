@@ -1495,6 +1495,8 @@ def apply_hp(ctx, cid, data, by=None):
     if not c["linked"] and before["hp"] > 0 and v["hp"] == 0 and c["kind"] == "enemy":
         from .chests import enemy_down
         enemy_down(ctx, ctx.combatant(cid))  # a prison enemy drops its gear on its square
+        from .unbounded import enemy_down as wave_down
+        wave_down(ctx, ctx.combatant(cid))  # the last of a training wave: XP for the party
     return v
 
 

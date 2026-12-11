@@ -308,6 +308,86 @@ SPACE_MONSTERS = [
 ]
 SPACE_NAMES = [m["name"] for m in SPACE_MONSTERS]
 
+# ---- after the Steven event (2026-12-11, Grayson's plan, app/unbounded.py) --------------------------------
+# The Unbounded's training grounds: sparring partners for the training waves (all yield at 0 HP: nobody dies).
+ARENA_HOMEBREW = "Homebrew sparring partner at the Unbounded's training grounds: at 0 HP it yields (it isn't killed)."
+ARENA_MONSTERS = [
+    _m("Unbounded Recruit", "Medium humanoid (Starling), neutral good", "1/2", 22, 13, "30 ft.", (13, 14, 12, 10, 11, 10), [
+        "Practice Spear. Melee Weapon Attack: +4 to hit, reach 5 ft. Hit: 5 (1d6 + 2) bludgeoning damage, look spear.",
+        "Sling. Ranged Weapon Attack: +4 to hit, range 30/120 ft. Hit: 4 (1d4 + 2) bludgeoning damage, look arrow.",
+    ], traits=["Eager. It always goes for whoever is nearest, even when it shouldn't.", ARENA_HOMEBREW],
+       senses="passive Perception 10", languages="Common, Starling"),
+    _m("Unbounded Veteran", "Medium humanoid (Starling), neutral good", "3", 58, 16, "30 ft.", (16, 13, 14, 10, 12, 10), [
+        "Multiattack. The veteran makes two training blade attacks.",
+        "Training Blade. Melee Weapon Attack: +5 to hit, reach 5 ft. Hit: 7 (1d8 + 3) slashing damage, look slash.",
+        "Heavy Crossbow. Ranged Weapon Attack: +3 to hit, range 100/400 ft. Hit: 6 (1d10 + 1) piercing damage, look arrow.",
+    ], traits=["Teacher. When a hero misses it, it tells them why (the DM can give that hero advantage on their next attack against it).",
+               ARENA_HOMEBREW],
+       senses="passive Perception 13", languages="Common, Starling"),
+    _m("Unbounded Beastwarden", "Medium humanoid (Starling druid), neutral good", "4", 52, 15, "30 ft.", (12, 14, 14, 11, 17, 10), [
+        "Thorn Whip. Melee Spell Attack: +6 to hit, reach 30 ft. Hit: 10 (2d6 + 3) piercing damage, and the target is pulled 10 ft. closer, pull 10 ft, look vine.",
+        "Moonbeam (Recharge 5–6). 5-ft. radius within 120 ft.: each creature in it must make a DC 14 Constitution save, taking 11 (2d10) radiant damage on a failure, or half as much on a success, look holy.",
+    ], traits=["Pack Bond. Its war wolves within 30 ft. of it have advantage on attack rolls.", ARENA_HOMEBREW],
+       senses="passive Perception 15", languages="Common, Starling, Druidic"),
+    _m("Unbounded War Wolf", "Large beast, unaligned", "1", 37, 14, "50 ft.", (17, 15, 15, 3, 12, 7), [
+        "Bite. Melee Weapon Attack: +5 to hit, reach 5 ft. Hit: 10 (2d6 + 3) piercing damage, and the target is knocked Prone, look bite.",
+    ], traits=["Pack Tactics. Advantage on an attack roll against a creature if one of its friends is within 5 ft. of that creature.",
+               ARENA_HOMEBREW],
+       senses="passive Perception 13"),
+    _m("Training Golem", "Large construct, unaligned", "6", 110, 17, "30 ft.", (20, 9, 18, 3, 10, 1), [
+        "Multiattack. The golem makes two slam attacks.",
+        "Slam. Melee Weapon Attack: +7 to hit, reach 10 ft. Hit: 13 (2d8 + 4) bludgeoning damage, look hammer.",
+        "Shockwave Stomp (Recharge 5–6). 15-ft. radius round it: each creature in it must make a DC 14 Constitution save, taking 13 (3d8) thunder damage and knocked Prone on a failure, or half as much on a success, look quake.",
+    ], traits=["Built by Orion. Moonsteel plates and a glowing pink core; it stops the moment it drops to 0 HP.", ARENA_HOMEBREW],
+       immunities="poison, psychic", condition_immunities="charmed, frightened, poisoned",
+       senses="darkvision 60 ft., passive Perception 10"),
+    _m("Captured Execution Unit", "Large construct, unaligned", "5", 95, 17, "30 ft.", (19, 10, 18, 3, 10, 1), [
+        "Multiattack. The unit makes two attacks: one with its executioner's blade and one with its binding chain.",
+        "Executioner's Blade. Melee Weapon Attack: +7 to hit, reach 10 ft. Hit: 15 (2d10 + 4) slashing damage, look greatsword.",
+        "Binding Chain. Melee Weapon Attack: +7 to hit, reach 15 ft. Hit: 9 (1d10 + 4) bludgeoning damage, and the target is Grappled, look chain.",
+        "Sentence (Recharge 5–6). One creature it's grappling must make a DC 15 Constitution save, taking 27 (6d8) lightning damage on a failure, or half as much on a success, look sparks.",
+    ], traits=["Practice Run. One of Steven's execution units, captured and patched up by Orion for training. It fights exactly like the real ones.",
+               ARENA_HOMEBREW],
+       immunities="poison, psychic", vulnerabilities="lightning", condition_immunities="charmed, frightened, poisoned",
+       senses="darkvision 60 ft., passive Perception 11"),
+]
+ARENA_NAMES = [m["name"] for m in ARENA_MONSTERS]
+
+# The battle for Steven's stronghold: the Unbounded warriors fighting beside the party, the Voss army at the
+# front, the execution units in the yard.
+STRONGHOLD_HOMEBREW = "Homebrew enemy from the battle for Steven's stronghold."
+STRONGHOLD_MONSTERS = [
+    _m("Unbounded Warrior", "Medium humanoid (Starling), neutral good", "2", 45, 15, "30 ft.", (15, 13, 14, 10, 12, 10), [
+        "Multiattack. The warrior makes two spear attacks.",
+        "Moonsteel Spear. Melee Weapon Attack: +5 to hit, reach 5 ft. Hit: 7 (1d8 + 3) piercing damage, look spear.",
+        "Javelin. Ranged Weapon Attack: +5 to hit, range 30/120 ft. Hit: 6 (1d6 + 3) piercing damage, look spear.",
+    ], traits=["Ally. Fights for the Unbounded, beside the party (the DM runs its turns).",
+               "For Zephyra. Advantage on attacks against a creature that has hurt one of its friends this round."],
+       senses="passive Perception 11", languages="Common, Starling"),
+    _m("Voss Front Trooper", "Medium humanoid (human), lawful evil", "2", 45, 16, "30 ft.", (14, 14, 14, 10, 11, 9), [
+        "Multiattack. The trooper makes two pulse rifle attacks, or two bayonet attacks.",
+        "Pulse Rifle. Ranged Weapon Attack: +5 to hit, range 80/240 ft. Hit: 7 (1d8 + 3) radiant damage, look laser.",
+        "Bayonet. Melee Weapon Attack: +5 to hit, reach 5 ft. Hit: 6 (1d6 + 3) piercing damage, look slash.",
+    ], traits=["Dug In. Behind a barricade it has half cover (+2 AC).", STRONGHOLD_HOMEBREW],
+       senses="passive Perception 11", languages="Common"),
+    _m("Voss War Drone", "Medium construct, unaligned", "3", 40, 15, "fly 50 ft. (hover)", (10, 16, 12, 4, 12, 3), [
+        "Twin Cannons. Ranged Weapon Attack: +6 to hit, range 80/240 ft. Hit: 12 (2d8 + 3) fire damage, look flames.",
+        "Strafing Run (Recharge 5–6). 30-ft. line: each creature in it must make a DC 13 Dexterity save, taking 14 (4d6) fire damage on a failure, or half as much on a success, look flames.",
+    ], traits=["Flyby. It never stays next to a foe: it fires and pulls back.", STRONGHOLD_HOMEBREW],
+       immunities="poison, psychic", vulnerabilities="lightning", condition_immunities="poisoned, frightened",
+       senses="darkvision 120 ft., passive Perception 13"),
+    _m("Voss Execution Unit", "Large construct, unaligned", "5", 95, 17, "30 ft.", (19, 10, 18, 3, 10, 1), [
+        "Multiattack. The unit makes two attacks: one with its executioner's blade and one with its binding chain.",
+        "Executioner's Blade. Melee Weapon Attack: +7 to hit, reach 10 ft. Hit: 15 (2d10 + 4) slashing damage, look greatsword.",
+        "Binding Chain. Melee Weapon Attack: +7 to hit, reach 15 ft. Hit: 9 (1d10 + 4) bludgeoning damage, and the target is Grappled, look chain.",
+        "Sentence (Recharge 5–6). One creature it's grappling must make a DC 15 Constitution save, taking 27 (6d8) lightning damage on a failure, or half as much on a success, look sparks.",
+    ], traits=["Execution Protocol. It goes for whoever is weakest, and it doesn't stop until they're down.",
+               "Guard the War Room. It never leaves the execution yard.", STRONGHOLD_HOMEBREW],
+       immunities="poison, psychic", vulnerabilities="lightning", condition_immunities="charmed, frightened, poisoned",
+       senses="darkvision 60 ft., passive Perception 11"),
+]
+STRONGHOLD_NAMES = [m["name"] for m in STRONGHOLD_MONSTERS]
+
 # How each one fights (app/ai.py):
 #   target: nearest | weakest (lowest HP share) | isolated (farthest from its friends)
 #   style:  melee (walk up and hit) | ranged (stay at range, back off from melee) | kite (fly, never stay next to a foe) | adaptive
@@ -322,6 +402,16 @@ TACTICS = {
     "Prototype Cyborg": {"target": "nearest", "style": "adaptive", "overclock": True},
     "Prison Warden": {"target": "nearest", "style": "ranged", "keep": 5},
     "Execution Unit": {"target": "weakest", "style": "melee", "bonus_bloodied": "2d10"},
+    # after the Steven event: the training grounds and the stronghold (app/unbounded.py)
+    "Unbounded Recruit": {"target": "nearest", "style": "melee"},
+    "Unbounded Veteran": {"target": "nearest", "style": "melee"},
+    "Unbounded Beastwarden": {"target": "nearest", "style": "ranged", "keep": 4},
+    "Unbounded War Wolf": {"target": "nearest", "style": "melee"},
+    "Training Golem": {"target": "nearest", "style": "melee"},
+    "Captured Execution Unit": {"target": "weakest", "style": "melee"},
+    "Voss Front Trooper": {"target": "nearest", "style": "ranged", "keep": 4},
+    "Voss War Drone": {"target": "nearest", "style": "kite", "fly": True, "keep": 4},
+    "Voss Execution Unit": {"target": "weakest", "style": "melee"},
     # the laboratory
     "Lab Assistant Drone": {"target": "nearest", "style": "kite", "fly": True, "keep": 3},
     "Escaped Test Subject": {"target": "nearest", "style": "melee"},

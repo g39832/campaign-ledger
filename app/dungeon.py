@@ -35,6 +35,12 @@ THEMES = {
     "space": {"name": "Space chase", "bg": "#05060d",
               "about": "A stolen Voss courier ship chasing Steven's shuttle to a giant planet: hold the helm to close the gap, "
                        "man the guns against boarding pods, patch hull breaches, and get shot down onto the planet at the end."},
+    "training": {"name": "Unbounded training grounds",  "bg": "#2f4a25",
+                 "about": "The Unbounded's camp: a sparring ring where you send in training waves (recruits up to a captured execution "
+                          "unit; XP for each wave beaten), an archery range, an obstacle course, weapon racks, a healing tent and Seraphine's platform."},
+    "stronghold": {"name": "Steven's stronghold", "bg": "#2a2a22",
+                   "about": "The battle for Steven's stronghold: the Unbounded line and its warriors, a clash with the Voss army across no man's "
+                            "land, the execution yard and its execution units behind the gate, and Steven Voss in his war room."},
 }
 # what you can't walk through (doors and rubble you can)
 SOLID = {"wall", "pit", "water", "lava", "tree", "table", "rock",
@@ -43,7 +49,9 @@ SOLID = {"wall", "pit", "water", "lava", "tree", "table", "rock",
          # the missile silo (app/silo_layout.py)
          "concretewall", "beacon", "shaft", "missile", "fueltank", "pipes", "reactor", "console", "bunk", "rack", "crate",
          # the space chase (app/space_layout.py)
-         "void", "hull", "viewport", "helm", "gunseat", "engine", "cargo", "berth", "breach"}
+         "void", "hull", "viewport", "helm", "gunseat", "engine", "cargo", "berth", "breach",
+         # the Unbounded's camp and Steven's stronghold (app/unbounded_layout.py)
+         "banner", "weaponrack", "target", "tent", "fence", "barricade", "gallows"}
 ROOM_NAMES = ["Guard post", "Storeroom", "Shrine", "Barracks", "Library", "Armory", "Crypt", "Kitchen", "Well room", "Trophy hall",
               "Torture chamber", "Old chapel", "Workshop", "Collapsed hall"]
 BOSS_NAMES = {"dungeon": ["The Throne Room", "The Bone Hall", "The Black Altar"], "cave": ["The Great Cavern", "The Lair", "The Deep Pool"],
@@ -498,6 +506,10 @@ def generate(theme="dungeon", seed=None, level=1):
         from .silo_layout import generate as silo_generate
         g = silo_generate(seed, level, path_len)
         g["terrain"] = _floor_back(g["terrain"], g["rooms"], "concretewall", g["cols"], g["rows"])
+        return dict(g, theme=theme, seed=seed, bg_color=THEMES[theme]["bg"])
+    if theme in ("training", "stronghold"):  # after the Steven event (app/unbounded_layout.py)
+        from . import unbounded_layout as U
+        g = (U.generate_training if theme == "training" else U.generate_stronghold)(seed, path_len)
         return dict(g, theme=theme, seed=seed, bg_color=THEMES[theme]["bg"])
     if theme == "space":  # the chase: one ship in open space (app/space_layout.py)
         from .space_layout import generate as space_generate
