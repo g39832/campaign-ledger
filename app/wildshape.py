@@ -109,9 +109,10 @@ def info(conn, char_id):
     if ws.get("unlimited"):
         left = uses
     w = words(ws)
-    return {"label": w["label"], "form_word": w["form_word"], "pronoun": w["she"], "uses": uses, "left": left, "unlimited": bool(ws.get("unlimited")), "beast_spells": bool(ws.get("beast_spells")), "active": ({"name": act["name"], "hp": act.get("hp"), "look": act.get("look", ""), "trump": bool(act.get("trump"))} if act else None),
+    return {"label": w["label"], "form_word": w["form_word"], "pronoun": w["she"], "keep_body": bool(ws.get("keep_body")), "uses": uses, "left": left, "unlimited": bool(ws.get("unlimited")), "beast_spells": bool(ws.get("beast_spells")), "active": ({"name": act["name"], "hp": act.get("hp"), "look": act.get("look", ""), "trump": bool(act.get("trump"))} if act else None),
             "trump_ready": not ws.get("trump_used"),
-            "forms": [{"index": i, "name": f["name"], "cr": f.get("cr", ""), "hp": f["hp"], "ac": f["ac"], "speed": f["speed"],
+            "forms": [{"index": i, "name": f["name"], "cr": f.get("cr", ""), "hp": f.get("hp"), "ac": f.get("ac"), "speed": f.get("speed", ""),
+                       "ac_bonus": int(f.get("ac_bonus") or 0),
                        "cost": 0 if f.get("trump") or ws.get("unlimited") else int(f.get("cost") or 1), "trump": bool(f.get("trump")), "look": f.get("look", ""),
                        "attacks": [a["name"] for a in f.get("attacks") or []]} for i, f in enumerate(ws["forms"])]}
 
@@ -199,6 +200,28 @@ def shift(conn, char_id, index, free=False):
     ws["used"] = int(ws.get("used") or 0) + cost
     if trump:
         ws["trump_used"] = True
+    if ws.get("keep_body"):  # Orion: only his arms change. Same body, HP and speed; new attacks (and a shield arm's AC)
+        ac = int(ch["ac"] or 10) + int(form.get("ac_bonus") or 0)
+        ws["active"] = {"name": form["name"], "look": form.get("look", ""), "hp": None, "trump": trump, "keep_body": True,
+                        "saved": {"attacks": ch["attacks"], "ac": ch["ac"]}}
+        _put(conn, char_id, ws)
+        conn.execute("UPDATE characters SET attacks = ?, ac = ?, conditions = ?, updated_at = ? WHERE id = ?",
+                     (json.dumps(form["attacks"]), ac,
+                      json.dumps(_chip(ch["conditions"] or [], form["name"], form.get("look", ""), w["label"], w["form_word"])), now_iso(), char_id))
+        extra = f" · AC {ac}" if form.get("ac_bonus") else ""
+        if trump:
+            _log(conn, char_id, f"{ch['name']} plays {w['her']} trump card: {form['name']}!{extra}")
+        else:
+            _log(conn, char_id, f"{ch['name']} uses {w['label']}: {form['name']}{extra}"
+                                + ("" if ws.get("unlimited") else f" · {left - cost} use{'s' if left - cost != 1 else ''} left"))
+        _fx(conn, char_id, w["label"])
+        if trump and ws.get("trump_fx"):
+            from .rest import active_combatant
+            cb = active_combatant(conn, char_id)
+            if cb is not None:
+                from .maps import attack_fx
+                attack_fx(conn, cb["encounter_id"], cb["id"], [(cb["id"], "auto")], ws["trump_fx"][0], "buff", "", None, ws["trump_fx"][1])
+        return form["name"]
     ws["active"] = {"name": form["name"], "look": form.get("look", ""), "hp": form["hp"], "trump": trump,
                     "saved": {k: ch[k] for k in SWAPPED}, "token_sizes": _grow(conn, char_id, form.get("size"))}
     _put(conn, char_id, ws)
@@ -244,6 +267,14 @@ def revert(conn, char_id, carry=0, why=""):
         return None
     ch = F.decode_row(conn.execute("SELECT * FROM characters WHERE id = ?", (char_id,)).fetchone(), F.CHARACTER)
     saved = act.get("saved") or {}
+    if act.get("keep_body"):  # his arms change back: his own attacks and AC; HP stays as it is
+        ws["active"] = None
+        _put(conn, char_id, ws)
+        conn.execute("UPDATE characters SET attacks = ?, ac = ?, conditions = ?, updated_at = ? WHERE id = ?",
+                     (json.dumps(saved.get("attacks") or []), saved.get("ac", ch["ac"]), json.dumps(_chip(ch["conditions"] or [])), now_iso(), char_id))
+        _log(conn, char_id, f"{ch['name']}'s arms change back from {act['name']}" + (f" — {why}" if why else ""))
+        _fx(conn, char_id, words(ws)["label"] + " ends")
+        return act["name"]
     for tid, size in (act.get("token_sizes") or {}).items():  # her token shrinks back
         conn.execute("UPDATE map_tokens SET size = ? WHERE id = ?", (int(size), int(tid)))
         row = conn.execute("SELECT map_id FROM map_tokens WHERE id = ?", (int(tid),)).fetchone()
@@ -267,6 +298,8 @@ def take_damage(ctx, c, amount):
     otherwise returns `amount` unchanged."""
     if not c.get("linked") or not is_shifted(ctx.conn, c["character_id"]):
         return amount
+    if (state(ctx.conn, c["character_id"])["active"] or {}).get("keep_body"):
+        return amount  # only his arms changed: the hit lands on him as normal
     room = (c["hp"] or 0) + (c["temp_hp"] or 0)
     if amount < room:
         return amount
@@ -295,7 +328,7 @@ def give_forms(conn, char_id, forms=None, uses=2, unlimited=False, beast_spells=
     talk: label / form_word / pronoun ("he") / fx (the map look when shifting) / trump_fx ([name, look])."""
     ws = state(conn, char_id)
     ws.update(forms=forms or MOON_FORMS, uses=uses, unlimited=bool(unlimited), beast_spells=bool(beast_spells))
-    for k in ("label", "form_word", "pronoun", "fx", "trump_fx"):
+    for k in ("label", "form_word", "pronoun", "fx", "trump_fx", "keep_body"):
         if talk.get(k):
             ws[k] = talk[k]
         else:

@@ -701,6 +701,8 @@ def cast(ctx, caster_id, data, viewer=None):
         from .wildshape import can_cast_shifted, is_shifted, state as ws_state, words as ws_words
         if is_shifted(ctx.conn, caster["character_id"]) and not can_cast_shifted(ctx.conn, caster["character_id"]):
             w = ws_words(ws_state(ctx.conn, caster["character_id"]))
+            if (ws_state(ctx.conn, caster["character_id"]).get("active") or {}).get("keep_body"):
+                raise F.ApiError(f"{caster['name']} can't cast spells while {w['her']} arms are weapons — change them back first")
             raise F.ApiError(f"{caster['name']} can't cast spells in {w['form_word']} — change {w['her_obj']} back first")
     if sp["per_rest"] and sp["used"] and not data.get("force"):
         raise F.ApiError(f"{sp['name']} has been used — it's back after a long rest")

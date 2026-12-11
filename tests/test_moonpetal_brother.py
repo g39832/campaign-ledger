@@ -1,5 +1,7 @@
-"""2026-12-11: Orion Moonpetal, Zephyra and Seraphine's brother. Druid 10 / Artificer 7 who shifts into
-living weapons (Weapon Shift), never animals. Stronger than Zephyra, weaker than Seraphine."""
+"""2026-12-11: Orion Moonpetal, Zephyra and Seraphine's brother. Druid 10 / Artificer 7. Weapon Shift: only
+his arms turn into weapons (never animals); he keeps his own HP, AC and speed and gets that weapon's
+attacks, melee and ranged. Stronger than Zephyra, weaker than Seraphine."""
+from app.rules import melee_reach
 from app import moonpetal_brother as BRO
 from app import moonpetal_sister as SIS
 from app import wildshape
@@ -30,31 +32,41 @@ def test_his_sheet_and_weapon_forms(api, app, battlemap):
     eid, oid, cid = _orion(api, app, battlemap)
     ch = api.get(f"/api/characters/{oid}")["character"]
     assert ch["kind"] == "npc" and ch["level"] == 17 and "Artificer" in ch["class_name"] and "Druid" in ch["class_name"]
-    assert ch["ac"] == 18 and ch["max_hp"] == 136
+    assert ch["ac"] == 18 and ch["max_hp"] == 150
     assert "Zephyra" in ch["notes"] and "Seraphine" in ch["notes"]
     assert ch["derived"]["spell"]["attack"] == 3
     assert len(ch["spells"]) >= 6 and len(ch["attacks"]) == 2
-    for f in BRO.FORMS:  # weapons, never animals; +3 on every attack, a map look on every move
-        assert not any(w in f["name"].lower() for w in ("wolf", "bear", "eagle", "snake", "dragon", "ape")), f["name"]
+    for f in BRO.FORMS:  # arms only: no HP or size of its own; +3 on every attack, a map look on every move
+        assert "hp" not in f and "size" not in f, f["name"]
+        hits = [a for a in f["attacks"] if a.get("damage")]
+        melee = [a for a in hits if melee_reach(a) is not None]
+        ranged = [a for a in hits if melee_reach(a) is None]
+        assert melee and ranged, f"{f['name']}: melee and ranged"
         for a in f["attacks"]:
             if a.get("damage"):
                 assert a["bonus"] == "+3" and a.get("look"), (f["name"], a["name"])
     ws = _me(api, eid, cid)["wild_shape"]
-    assert ws["label"] == "Weapon Shift" and ws["form_word"] == "weapon form" and ws["pronoun"] == "he"
+    assert ws["label"] == "Weapon Shift" and ws["form_word"] == "weapon arms" and ws["pronoun"] == "he" and ws["keep_body"]
     assert ws["uses"] == 3 and ws["left"] == 3 and not ws["unlimited"] and not ws["beast_spells"] and ws["trump_ready"]
     assert next(f for f in ws["forms"] if f["name"] == "The Moonforged Arsenal")["trump"]
     # his attack rows carry their map look to the fight
     assert {a["name"]: a["look"] for a in _me(api, eid, cid)["attacks"]}["Moonsteel Warhammer"] == "hammer"
 
 
+def _avg(dmg):
+    import re
+    total = 0.0
+    for n, d in re.findall(r"(\d+)d(\d+)", dmg):
+        total += int(n) * (int(d) + 1) / 2
+    flat = re.findall(r"[+-]\s*(\d+)(?!\s*d)\b", dmg.split(" ")[0])
+    return total + sum(int(x) for x in flat)
+
+
 def test_between_his_sisters(api, app, battlemap):
-    """Stronger than Zephyra, weaker than Seraphine: level, HP, uses, best form and trump card."""
-    def power(forms):
-        normal = [f for f in forms if not f.get("trump")]
-        trump = next(f for f in forms if f.get("trump"))
-        return max(f["hp"] for f in normal), trump["hp"], trump["ac"]
-    z, o, s = power(wildshape.MOON_FORMS), power(BRO.FORMS), power(SIS.FORMS)
-    assert z[0] < o[0] < s[0] and z[1] < o[1] < s[1] and z[2] < o[2] < s[2]
+    """Stronger than Zephyra, weaker than Seraphine: level, his own HP, and the best hit of his normal arms."""
+    def best(forms):
+        return max(_avg(a["damage"]) for f in forms if not f.get("trump") for a in f["attacks"] if a.get("damage") and not a.get("area"))
+    assert best(wildshape.MOON_FORMS) < best(BRO.FORMS) < best(SIS.FORMS)
     assert zephyra.CHARACTER["level"] < BRO.CHARACTER["level"] < SIS.CHARACTER["level"]
     assert zephyra.CHARACTER["max_hp"] < BRO.CHARACTER["max_hp"] < SIS.CHARACTER["max_hp"]
 
@@ -62,31 +74,33 @@ def test_between_his_sisters(api, app, battlemap):
 def test_weapon_shift_uses_words_and_trump(api, app, battlemap):
     eid, oid, cid = _orion(api, app, battlemap)
     forms = {f["name"]: f["index"] for f in _me(api, eid, cid)["wild_shape"]["forms"]}
-    out = api.post(f"/api/characters/{oid}/wild-shape", {"form": forms["Living Greatsword"]})
-    assert out["character"]["max_hp"] == 110 and out["character"]["ac"] == 18
+    api.post(f"/api/combatants/{cid}/hp", {"op": "damage", "amount": 20})
+    out = api.post(f"/api/characters/{oid}/wild-shape", {"form": forms["Blade Arms"]})
+    assert out["character"]["max_hp"] == 150 and out["character"]["current_hp"] == 130 and out["character"]["ac"] == 18
     me = _me(api, eid, cid)
-    assert me["wild_shape"]["active"]["name"] == "Living Greatsword" and me["wild_shape"]["left"] == 2
-    assert [a["name"] for a in me["attacks"]] == ["Moonsteel Cleave", "Sweeping Arc"]
-    assert any(c["name"] == "Weapon Shift: Living Greatsword" for c in me["conditions"])
-    assert not me["spells"], "no spells while he's a weapon"
+    assert me["wild_shape"]["active"]["name"] == "Blade Arms" and me["wild_shape"]["left"] == 2
+    assert [a["name"] for a in me["attacks"]] == ["Arm-Blade Cleave", "Sweeping Arc", "Blade Toss"]
+    assert any(c["name"] == "Weapon Shift: Blade Arms" for c in me["conditions"])
+    assert not me["spells"], "no spells while his arms are weapons"
     log = " ".join(e["message"] for e in api.get(f"/api/encounters/{eid}")["log"][-5:])
-    assert "uses Weapon Shift and becomes a Living Greatsword" in log
+    assert "uses Weapon Shift: Blade Arms" in log
     foe = next(c for c in api.get(f"/api/encounters/{eid}")["combatants"] if c["name"].startswith("Bandit"))
     r = api.post(f"/api/encounters/{eid}/cast", {"caster_id": cid, "spell": 0, "targets": [foe["id"]]}, expect=400)
-    assert "weapon form" in r["error"] and "him" in r["error"]
+    assert "arms are weapons" in r["error"]
     # a bonus action: the second shift this turn is refused, in his words
     api.post(f"/api/characters/{oid}/wild-shape", {"back": True}, expect=400)
     with app.app_context():
         conn = get_db()
         wildshape.revert(conn, oid, why="test")
-        try:  # the hammer costs 2, he has 2 left
-            wildshape.shift(conn, oid, forms["Titan Warhammer"], free=True)
-        finally:
-            conn.commit()
+        hp = conn.execute("SELECT current_hp FROM characters WHERE id = ?", (oid,)).fetchone()[0]
+        assert hp == 130, "changing back keeps the damage he took"
+        wildshape.shift(conn, oid, forms["Shield Arm"], free=True)  # costs 2, he has 2 left; +4 AC
+        assert conn.execute("SELECT ac FROM characters WHERE id = ?", (oid,)).fetchone()[0] == 22
         assert wildshape.info(conn, oid)["left"] == 0
         wildshape.revert(conn, oid, why="test")
+        assert conn.execute("SELECT ac FROM characters WHERE id = ?", (oid,)).fetchone()[0] == 18
         try:
-            wildshape.shift(conn, oid, forms["Storm Spear"], free=True)
+            wildshape.shift(conn, oid, forms["Spear Arm"], free=True)
             raise AssertionError("out of uses")
         except Exception as e:
             assert "Not enough" in str(e)
@@ -103,14 +117,16 @@ def test_weapon_shift_uses_words_and_trump(api, app, battlemap):
         conn.commit()
 
 
-def test_zero_hp_weapon_changes_back_and_carries_over(api, app, battlemap):
+def test_hits_land_on_him_while_his_arms_are_weapons(api, app, battlemap):
+    """No weapon HP to soak a hit: damage comes off his own HP and he stays shifted."""
     eid, oid, cid = _orion(api, app, battlemap)
     forms = {f["name"]: f["index"] for f in _me(api, eid, cid)["wild_shape"]["forms"]}
-    api.post(f"/api/characters/{oid}/wild-shape", {"form": forms["Siege Crossbow"]})
-    me = _me(api, eid, cid)
+    api.post(f"/api/characters/{oid}/wild-shape", {"form": forms["Crossbow Arm"]})
     api.post(f"/api/combatants/{cid}/hp", {"op": "damage", "amount": 105})
     me = _me(api, eid, cid)
-    assert me["wild_shape"]["active"] is None and me["max_hp"] == 136 and me["hp"] == 126
+    assert me["wild_shape"]["active"]["name"] == "Crossbow Arm" and me["max_hp"] == 150 and me["hp"] == 45
+    tok = [t for t in api.get(f"/api/maps/{battlemap['map']['id']}")["tokens"] if t.get("combatant_id") == cid] if battlemap.get("map") else []
+    assert all(t["size"] == 1 for t in tok), "his token never grows"
 
 
 def test_refresh_keeps_his_id_and_sisters_keep_their_words(api, app, battlemap):
@@ -147,10 +163,10 @@ def test_he_joins_the_test_battle_room_and_is_put_back(api, app, battlemap):
     with app.app_context():
         conn = get_db()
         forms = {f["name"]: f["index"] for f in wildshape.info(conn, oid)["forms"]}
-        wildshape.shift(conn, oid, forms["Titan Warhammer"], free=True)
+        wildshape.shift(conn, oid, forms["Hammer Arms"], free=True)
         conn.commit()
     api.post(f"/api/campaigns/{camp}/test-room/end", {})
     with app.app_context():
         w = wildshape.info(get_db(), oid)
         assert w["active"] is None and w["left"] == 3
-    assert api.get(f"/api/characters/{oid}")["character"]["max_hp"] == 136
+    assert api.get(f"/api/characters/{oid}")["character"]["max_hp"] == 150

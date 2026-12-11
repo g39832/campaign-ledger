@@ -1,6 +1,6 @@
 """E2E (2026-12-11): Orion Moonpetal, Zephyra's brother, in the test battle room on the DM's map.
 His panel says Weapon Shift (not Wild Shape) with sword icons; clicking a weapon shifts him (the forging look
-plays, his attacks change); Moonsteel Cleave on a dummy plays the greatsword chop; each new weapon look plays
+plays, his attacks change); Arm-Blade Cleave on a dummy plays the greatsword chop; each new weapon look plays
 (sent the way the map sends a move: by its look, and by its name alone); the trump card plays the blade storm."""
 import json, os, subprocess, urllib.request, urllib.error, uuid
 from common import APP_DIR, DM_URL, PORT, SHOTS_DIR
@@ -75,32 +75,33 @@ with sync_playwright() as p:
     x, y = screen(OX, OY); pg.mouse.click(x, y); pg.wait_for_timeout(1200)
     acts = pg.locator(".fight-act")
     names = [acts.nth(i).inner_text() for i in range(acts.count())]
-    check(any("Weapon Shift: Living Greatsword" in n for n in names), f"his panel: Weapon Shift: Living Greatsword ({len(names)} buttons)")
+    check(any("Weapon Shift: Blade Arms" in n for n in names), f"his panel: Weapon Shift: Blade Arms ({len(names)} buttons)")
     check(not any("Wild Shape" in n for n in names), "no 'Wild Shape' wording for him")
     check(any("Trump card: The Moonforged Arsenal" in n for n in names), "his trump card is offered")
     check(any("Moonsteel Warhammer" in n for n in names) and any("Fire Bolt" in n for n in names), "his own attacks and spells")
     pg.screenshot(path=f"{SHOTS_DIR}/orion_panel_{engine.NAME}.png")
 
-    pg.locator(".fight-act", has_text="Weapon Shift: Living Greatsword").first.click()
+    pg.locator(".fight-act", has_text="Weapon Shift: Blade Arms").first.click()
     seen = wait_fx("attack:forge")
     check("attack:forge" in seen, f"shifting plays the forging look ({seen})")
     pg.wait_for_timeout(500); pg.screenshot(path=f"{SHOTS_DIR}/orion_forge_{engine.NAME}.png")
     me = next(c for c in call("GET", f"/api/encounters/{enc}")["combatants"] if c["name"] == "Orion Moonpetal")
-    check(me["wild_shape"]["active"]["name"] == "Living Greatsword" and me["max_hp"] == 110, "he's the Living Greatsword (110 HP)")
+    check(me["wild_shape"]["active"]["name"] == "Blade Arms" and me["max_hp"] == 150 and me["hp"] == 150, "his arms are blades; still his own 150 HP")
     pg.wait_for_timeout(2500)
 
     x, y = screen(OX, OY); pg.mouse.click(x, y); pg.wait_for_timeout(1500)
     names = [pg.locator(".fight-act").nth(i).inner_text() for i in range(pg.locator(".fight-act").count())]
-    check(any("Moonsteel Cleave" in n for n in names) and any("Change back" in n for n in names), "the greatsword's moves + Change back")
+    check(any("Arm-Blade Cleave" in n for n in names) and any("Blade Toss" in n for n in names) and any("Change back" in n for n in names),
+          "the blade arms' melee (Arm-Blade Cleave) and ranged (Blade Toss) moves + Change back")
     check(not any("Fire Bolt" in n for n in names), "no spells while he's a weapon")
-    pg.locator(".fight-act", has_text="Moonsteel Cleave").first.click(); pg.wait_for_timeout(600)
+    pg.locator(".fight-act", has_text="Arm-Blade Cleave").first.click(); pg.wait_for_timeout(600)
     x, y = screen(d1["x"] + 0.5, d1["y"] + 0.5); pg.mouse.click(x, y)
     seen = []
     for _ in range(150):  # the d20 lands, then the damage, then the map shows it
         pg.wait_for_timeout(100); seen = pg.evaluate(FX)
         if "attack:greatsword" in seen:
             break
-    check("attack:greatsword" in seen, f"Moonsteel Cleave on the dummy: the greatsword chop plays ({seen})")
+    check("attack:greatsword" in seen, f"Arm-Blade Cleave on the dummy: the greatsword chop plays ({seen})")
     pg.wait_for_timeout(300); pg.screenshot(path=f"{SHOTS_DIR}/orion_cleave_{engine.NAME}.png")
     pg.wait_for_timeout(3000)
 
@@ -136,9 +137,10 @@ with sync_playwright() as p:
     check("attack:bladestorm" in seen, f"the trump card plays the blade storm ({seen})")
     pg.wait_for_timeout(600); pg.screenshot(path=f"{SHOTS_DIR}/orion_trump_{engine.NAME}.png")
     me = next(c for c in call("GET", f"/api/encounters/{enc}")["combatants"] if c["name"] == "Orion Moonpetal")
-    check(me["wild_shape"]["active"]["name"] == "The Moonforged Arsenal" and me["max_hp"] == 400, "he's The Moonforged Arsenal (400 HP)")
+    check(me["wild_shape"]["active"]["name"] == "The Moonforged Arsenal" and me["max_hp"] == 150 and me["ac"] == 20,
+          f"trump card: still his own 150 HP, +2 AC ({me['max_hp']} HP, AC {me['ac']})")
     tok = next(t for t in call("GET", f"/api/maps/{mid}")["tokens"] if t["display"] == "Orion Moonpetal")
-    check(tok["size"] == 3, "his token grows to 3x3")
+    check(tok["size"] == 1, "his token stays his own size")
 
     # the Combat page says Weapon Shift too
     pg.goto(DM_URL + f"/combat/{enc}"); pg.wait_for_timeout(2500)

@@ -647,8 +647,8 @@
         info: (ws.label || "Wild Shape") + ": " + ws.active.name + " · bonus action", run: () => wsAct({ back: true }, c.name + " changes back.") });
       else if (ws) ws.forms.filter((f) => !f.trump || ws.trump_ready).forEach((f) => out.push({ name: (f.trump ? "★ Trump card: " : (ws.label || "Wild Shape") + ": ") + f.name, instant: true, noUse: true,
         icon: f.trump ? "crown" : /weapon/i.test(ws.form_word || "") ? "swords" : "paw-print", heal: true,
-        info: f.hp + " HP · AC " + f.ac + " · " + f.attacks.join(", ") + (f.trump ? " · once per long rest" : (ws.unlimited ? " · unlimited" : (f.cost > 1 ? " · " + f.cost + " uses" : "") + " · " + ws.left + "/" + ws.uses + " left")),
-        run: () => wsAct({ form: f.index }, c.name + " becomes " + (f.trump ? "the " : /^[aeiou]/i.test(f.name) ? "an " : "a ") + f.name + ".") }));
+        info: (ws.keep_body ? (f.ac_bonus ? "+" + f.ac_bonus + " AC · " : "") : f.hp + " HP · AC " + f.ac + " · ") + f.attacks.join(", ") + (f.trump ? " · once per long rest" : (ws.unlimited ? " · unlimited" : (f.cost > 1 ? " · " + f.cost + " uses" : "") + " · " + ws.left + "/" + ws.uses + " left")),
+        run: () => wsAct({ form: f.index }, ws.keep_body ? c.name + ": " + f.name + "." : c.name + " becomes " + (f.trump ? "the " : /^[aeiou]/i.test(f.name) ? "an " : "a ") + f.name + ".") }));
       (c.surges || []).forEach((g) => out.push({ name: g.name, instant: true, noUse: true, icon: "zap", cooldown: g.cooldown || 0, cdName: g.name,
         info: "+" + g.extra_moves + " action" + (g.extra_moves === 1 ? "" : "s") + " this turn",
         run: () => act("POST", "/api/combatants/" + c.id + "/surge", { spell: g.index }, () => { enc = null; say(c.id, c.name + " uses " + g.name + ".", "hit"); refresh(true); },

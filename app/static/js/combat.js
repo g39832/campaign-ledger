@@ -659,19 +659,19 @@
         .then(() => { toast(msg, "success"); refresh(true); }).catch((e) => toast(e.message, "error"));
       if (ws.active) surges.unshift(h("div", { class: "spell-row does-buff" },
         h("div", { class: "sr-main" }, h("div", { class: "sr-name" }, h("b", null, lab + ": " + ws.active.name)),
-          h("div", { class: "faint sr-what" }, (ws.active.trump ? (he ? "His" : "Her") + " trump card! " : "") + "In " + fw + ": " + (ws.beast_spells ? (he ? "he" : "she") + " can still cast" : "no spells") + " · at 0 HP " + (he ? "he" : "she") + " changes back and the rest of the damage carries over")),
+          h("div", { class: "faint sr-what" }, (ws.active.trump ? (he ? "His" : "Her") + " trump card! " : "") + (ws.keep_body ? (he ? "His" : "Her") + " arms are weapons: " : "In " + fw + ": ") + (ws.beast_spells ? (he ? "he" : "she") + " can still cast" : "no spells") + (ws.keep_body ? " · " + (he ? "his" : "her") + " own HP and AC, new attacks" : " · at 0 HP " + (he ? "he" : "she") + " changes back and the rest of the damage carries over"))),
         h("button", { type: "button", class: "btn btn-sm", title: "A bonus action on " + her + " turn", onclick: () => wsRun({ back: true }, c.name + " changes back.") },
           icon("undo-2", "sm"), " Change back")));
       else surges.unshift(h("div", { class: "spell-row does-buff ws-row" },
         h("div", { class: "sr-main" }, h("div", { class: "sr-name" }, h("b", null, lab), h("span", { class: "tag" }, ws.unlimited ? "Unlimited" : ws.left + "/" + ws.uses + " uses")),
-          h("div", { class: "faint sr-what" }, "A bonus action · turns into " + (weapon ? "a living weapon" : "a beast") + " with its own HP, AC and attacks")),
+          h("div", { class: "faint sr-what" }, ws.keep_body ? "A bonus action · " + her + " arms turn into weapons: new melee and ranged attacks, same HP" : "A bonus action · turns into " + (weapon ? "a living weapon" : "a beast") + " with its own HP, AC and attacks")),
         h("select", { "aria-label": lab + " form", class: "ws-pick", style: "width:auto;max-width:220px" },
           ws.forms.map((f) => h("option", { value: f.index, disabled: f.trump ? !ws.trump_ready : f.cost > ws.left },
-            (f.trump ? "★ Trump card: " : "") + f.name + " · " + f.hp + " HP · AC " + f.ac
+            (f.trump ? "★ Trump card: " : "") + f.name + " · " + (ws.keep_body ? f.attacks.join(", ") + (f.ac_bonus ? " · +" + f.ac_bonus + " AC" : "") : f.hp + " HP · AC " + f.ac)
             + (f.trump ? (ws.trump_ready ? " · once per long rest" : " · used") : f.cost > 1 ? " · " + f.cost + " uses" : "")))),
         h("button", { type: "button", class: "btn btn-sm btn-primary", disabled: !ws.left && !ws.trump_ready,
           onclick: (e) => { const sel = e.target.closest(".ws-row").querySelector(".ws-pick"); const f = ws.forms[Number(sel.value)];
-            wsRun({ form: f.index }, c.name + " becomes " + (f.trump ? "the " : /^[aeiou]/i.test(f.name) ? "an " : "a ") + f.name + "."); } }, icon(weapon ? "swords" : "paw-print", "sm"), " Shift")));
+            wsRun({ form: f.index }, ws.keep_body ? c.name + ": " + f.name + "." : c.name + " becomes " + (f.trump ? "the " : /^[aeiou]/i.test(f.name) ? "an " : "a ") + f.name + "."); } }, icon(weapon ? "swords" : "paw-print", "sm"), " Shift")));
     }
     if (!items.length && !fromBook && !surges.length) return null;
     return h("div", { class: "hit-attacks hit-spells" },
