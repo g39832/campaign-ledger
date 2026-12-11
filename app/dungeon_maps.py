@@ -295,6 +295,11 @@ def api_party_to_start(map_id):
         mine = {r["character_id"]: r["id"] for r in conn.execute(
             "SELECT id, character_id FROM map_tokens WHERE map_id = ? AND character_id IS NOT NULL", (map_id,))}
         party = _party_ids(conn, m["campaign_id"])
+        npcs = set()
+        if d.get("theme") == "training":  # Zephyra and Orion train with the party (app/unbounded.py)
+            from .unbounded import sibling_ids
+            npcs = set(sibling_ids(conn, m["campaign_id"]))
+            party += [i for i in sorted(npcs) if i not in party]
         others = {(int(round(r["x"])), int(round(r["y"]))) for r in conn.execute(
             "SELECT x, y, character_id FROM map_tokens WHERE map_id = ?", (map_id,)) if r["character_id"] not in party}
         spots = M._open_spots(m, others, sx, sy, len(party))
@@ -303,7 +308,7 @@ def api_party_to_start(map_id):
                 conn.execute("UPDATE map_tokens SET x = ?, y = ?, updated_at = ? WHERE id = ?", (x, y, now_iso(), mine[cid]))
             else:
                 conn.execute("INSERT INTO map_tokens (uid, map_id, kind, character_id, x, y, size, hidden, created_at, updated_at) "
-                             "VALUES (?,?,'pc',?,?,?,1,0,?,?)", (uuid.uuid4().hex, map_id, cid, x, y, now_iso(), now_iso()))
+                             "VALUES (?,?,?,?,?,?,1,0,?,?)", (uuid.uuid4().hex, map_id, "npc" if cid in npcs else "pc", cid, x, y, now_iso(), now_iso()))
         start = next(r for r in d["rooms"] if r["kind"] == "start")
         _reveal_box(conn, map_id, start["box"], True)
         look_around(conn, map_id)

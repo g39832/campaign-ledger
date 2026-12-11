@@ -37,7 +37,11 @@ camp = 1
 for e in call("GET", f"/api/campaigns/{camp}/encounters")["encounters"]:
     if e["status"] == "active":
         call("POST", f"/api/encounters/{e['id']}/end")
-xp0 = {c["name"]: c["xp"] for c in call("GET", f"/api/campaigns/{camp}/characters")["characters"] if c["kind"] == "pc"}
+chars = call("GET", f"/api/campaigns/{camp}/characters")["characters"]
+for n in ("Zephyra Moonpetal", "Orion Moonpetal"):  # the copy of the data may not have them yet
+    if not any(c["name"] == n for c in chars):
+        call("POST", f"/api/campaigns/{camp}/characters", {"name": n, "kind": "npc", "max_hp": 120, "ac": 16})
+xp0 = {c["name"]: c["xp"] for c in call("GET", f"/api/campaigns/{camp}/characters")["characters"]}
 
 with sync_playwright() as p:
     b = engine.launch(p)
@@ -69,6 +73,8 @@ with sync_playwright() as p:
     check("training" in head.lower(), f"panel heading: {head!r}")
     heroes = [t for t in call("GET", f"/api/maps/{tid}")["tokens"] if t["kind"] == "pc"]
     check(len(heroes) >= 3, f"the party is at the camp gate ({len(heroes)} heroes)")
+    sibs = sorted(t["display"] for t in call("GET", f"/api/maps/{tid}")["tokens"] if t["kind"] == "npc")
+    check(sibs == ["Orion Moonpetal", "Zephyra Moonpetal"], f"Zephyra and Orion stand with them ({sibs})")
     waves = dm.locator(".arena-waves li")
     check(waves.count() == 5, f"5 training waves listed ({waves.count()})")
     check("Recruits" in waves.nth(0).inner_text() and "+150 XP" in waves.nth(0).inner_text(), "wave 1: Recruits, +150 XP each")
@@ -95,8 +101,9 @@ with sync_playwright() as p:
     check("Wave 1 (Recruits) beaten: +150 XP each" in txt, f"the panel says the wave is beaten ({txt[:120]!r})")
     check(dm.locator(".arena-waves li.is-done").count() == 1, "wave 1 is ticked off")
     in_fight = [c["name"] for c in enc["combatants"] if c.get("character_id")]
-    xp1 = {c["name"]: c["xp"] for c in call("GET", f"/api/campaigns/{camp}/characters")["characters"] if c["kind"] == "pc"}
-    check(in_fight and all(xp1[n] == xp0[n] + 150 for n in in_fight), f"+150 XP on each hero's sheet ({', '.join(in_fight)})")
+    xp1 = {c["name"]: c["xp"] for c in call("GET", f"/api/campaigns/{camp}/characters")["characters"]}
+    check({"Zephyra Moonpetal", "Orion Moonpetal"} <= set(in_fight), "Zephyra and Orion fought in the wave")
+    check(in_fight and all(xp1[n] == xp0[n] + 150 for n in in_fight), f"+150 XP on each sheet ({', '.join(in_fight)})")
     dm.screenshot(path=os.path.join(SHOTS, "training_beaten.png"))
     call("POST", f"/api/encounters/{f['eid']}/end")
 

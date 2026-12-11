@@ -24,6 +24,17 @@ from .db import new_uid, now_iso
 
 THEMES = ("training", "stronghold")
 
+# Zephyra and her brother Orion train with the party (2026-12-11, Grayson): they stand at the gate with the
+# heroes, fight in every wave and earn the XP too. Seraphine watches from her platform (she isn't sent in).
+SIBLINGS = ("Zephyra Moonpetal", "Orion Moonpetal")
+
+
+def sibling_ids(conn, campaign_id):
+    """The siblings' character ids in this campaign (whichever of them it has)."""
+    return [r["id"] for r in conn.execute(
+        f"SELECT id FROM characters WHERE campaign_id = ? AND archived = 0 AND name IN ({','.join('?' * len(SIBLINGS))}) ORDER BY name",
+        (campaign_id, *SIBLINGS))]
+
 WAVES = [
     {"name": "Recruits", "foes": [("Unbounded Recruit", 3)], "xp": 150,
      "say": "Seraphine nods at three eager recruits: \"Go easy on them. Or don't.\""},
@@ -215,7 +226,7 @@ def enemy_down(ctx, c):
         wave = WAVES[n - 1]
         first = n not in (a.get("cleared") or [])
         heroes = [r for r in ctx.conn.execute("SELECT ch.id, ch.name, ch.xp FROM combatants cb JOIN characters ch ON ch.id = cb.character_id "
-                                              "WHERE cb.encounter_id = ? AND ch.kind = 'pc'", (ctx.enc["id"],))]
+                                              "WHERE cb.encounter_id = ? ORDER BY ch.kind = 'npc', ch.name", (ctx.enc["id"],))]  # the siblings too
         xp = wave["xp"] if first else 0
         for h in heroes:
             if xp:

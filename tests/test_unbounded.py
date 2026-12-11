@@ -90,14 +90,19 @@ def _down(api, eid, name_start):
 
 
 def test_training_waves_fight_and_give_xp_once(api, joined):
+    camp = joined["camp"]
+    for n in ("Zephyra Moonpetal", "Orion Moonpetal", "Seraphine Moonpetal"):
+        api.character(camp["id"], name=n, kind="npc", max_hp=100)
     mid, s = _map(api, joined, "training")
+    sib = {t["display"]: t for t in s["tokens"] if t["kind"] == "npc"}
+    assert set(sib) == {"Zephyra Moonpetal", "Orion Moonpetal"}, "the two siblings stand with the party; Seraphine watches"
     assert not [t for t in s["tokens"] if t["kind"] == "enemy"], "the camp starts with nobody to fight"
     arena = s["map"]["arena"]
     assert [w["name"] for w in arena["waves"]][0] == "Recruits" and len(arena["waves"]) == 5
     assert arena["waves"][-1]["name"].startswith("Final test")
     st = api.post(f"/api/maps/{mid}/arena", {"action": "wave", "wave": 1})
     f = st["map"]["dungeon"]["fight"]
-    assert f["room"] == "Sparring ring" and len(f["foes"]) == 3 and set(f["heroes"]) == {"Aria", "Bram"}
+    assert f["room"] == "Sparring ring" and len(f["foes"]) == 3 and set(f["heroes"]) == {"Aria", "Bram", "Zephyra Moonpetal", "Orion Moonpetal"}
     foes = [t for t in st["tokens"] if t["kind"] == "enemy"]
     assert all(RING[0] <= t["x"] <= RING[2] and RING[1] <= t["y"] <= RING[3] for t in foes)
     assert st["map"]["arena"]["wave"] == 1 and st["map"]["arena"]["left"] == 3
@@ -109,7 +114,8 @@ def test_training_waves_fight_and_give_xp_once(api, joined):
     a = st["map"]["arena"]
     assert a["wave"] == 0 and a["waves"][0]["cleared"] and a["last"]["xp"] == 150
     xp = {c["name"]: c["xp"] for c in api.get(f"/api/campaigns/{joined['camp']['id']}/characters")["characters"]}
-    assert xp["Aria"] == 150 and xp["Bram"] == 150
+    assert xp["Aria"] == 150 and xp["Bram"] == 150 and xp["Zephyra Moonpetal"] == 150 and xp["Orion Moonpetal"] == 150
+    assert xp["Seraphine Moonpetal"] == 0
     assert any(h["title"] == "Training: wave 1 beaten" for h in joined["pa"].get("/api/play/state")["handouts"])
     log = " ".join(e["message"] for e in api.get(f"/api/encounters/{f['eid']}")["log"])
     assert "Training wave 1 (Recruits) beaten! +150 XP each" in log and "eager recruits" in log

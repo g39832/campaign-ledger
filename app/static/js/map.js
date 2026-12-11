@@ -158,7 +158,7 @@
     return h("div", { class: "room-fight silo-box arena-box" },
       h("div", { class: "rf-head" }, icon("swords", "sm"), h("b", null, busy ? "Wave " + a.wave + " in the ring: " + a.left + " still standing" : "Training waves")),
       a.last ? h("p", { class: "arena-last", style: "margin:4px 0 6px" }, "Wave " + a.last.wave + " (" + a.last.name + ") beaten" + (a.last.xp ? ": +" + a.last.xp + " XP each for " + a.last.who.join(", ") + "." : " again (practice, no new XP).")) : null,
-      h("p", { class: "faint", style: "margin:4px 0 8px;font-size:.86rem" }, "Each wave comes into the sparring ring and starts a fight with the party on this map. Beat it the first time: XP for every hero in the fight. Sparring partners yield at 0 HP."),
+      h("p", { class: "faint", style: "margin:4px 0 8px;font-size:.86rem" }, "Each wave comes into the sparring ring and starts a fight with everyone on this map: the party, and Zephyra and Orion, who train with them. Beat it the first time: XP for everyone in the fight. Sparring partners yield at 0 HP."),
       h("ul", { class: "dg-rooms arena-waves" }, a.waves.map((w) => h("li", { class: "dg-room" + (w.cleared ? " is-done" : ""), "data-wave": w.n },
         icon(w.cleared ? "check" : "swords", "sm"),
         h("span", { class: "grow" }, h("b", null, w.n + ". " + w.name), h("span", { class: "faint", style: "display:block;font-size:.84rem" }, w.foes + " · " + (w.cleared ? "beaten (practice now)" : "+" + w.xp + " XP each"))),
@@ -241,7 +241,7 @@
       steps,
       h("div", { class: "row", style: "gap:6px;margin:4px 0 8px" }, newLayout),
       h("p", { class: "faint", style: "font-size:.86rem;margin:0 0 6px" }, d.theme === "training"
-        ? "The party starts at the camp gate. Nobody's here to fight until you send a training wave into the sparring ring (above). "
+        ? "The party starts at the camp gate, with Zephyra and Orion training beside them. Nobody's here to fight until you send a training wave into the sparring ring (above). "
           + "The weapon racks, archery range, obstacle course, healing tent and Seraphine's platform are there to play out training scenes."
         : d.theme === "stronghold"
         ? "The party starts at the Unbounded line with three Unbounded warriors (allies: they join every fight here and you run their turns). "
