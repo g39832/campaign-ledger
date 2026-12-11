@@ -130,3 +130,27 @@ def test_new_map_looks_are_allowed():
     from app.maps import LOOKS
     for look in ("forge", "greatsword", "hammer", "chain", "spear", "bladestorm"):
         assert look in LOOKS
+
+
+def test_he_joins_the_test_battle_room_and_is_put_back(api, app, battlemap):
+    """2026-12-11: Orion is in the test battle room with the party (other NPCs aren't); ending it puts
+    him back as he was, in his own form with all his uses."""
+    camp = battlemap["camp"]["id"]
+    with app.app_context():
+        conn = get_db()
+        oid, zid = BRO.add(conn, camp), zephyra.add(conn, camp)
+        conn.commit()
+    r = api.post(f"/api/campaigns/{camp}/test-room", {}, 201)["test_room"]
+    ids = [c["character_id"] for c in api.get(f"/api/encounters/{r['encounter_id']}")["combatants"]]
+    assert oid in ids and zid not in ids
+    assert any(t["character_id"] == oid or t.get("display") == BRO.NAME for t in api.get(f"/api/maps/{r['map_id']}")["tokens"])
+    with app.app_context():
+        conn = get_db()
+        forms = {f["name"]: f["index"] for f in wildshape.info(conn, oid)["forms"]}
+        wildshape.shift(conn, oid, forms["Titan Warhammer"], free=True)
+        conn.commit()
+    api.post(f"/api/campaigns/{camp}/test-room/end", {})
+    with app.app_context():
+        w = wildshape.info(get_db(), oid)
+        assert w["active"] is None and w["left"] == 3
+    assert api.get(f"/api/characters/{oid}")["character"]["max_hp"] == 136

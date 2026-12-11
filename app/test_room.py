@@ -14,6 +14,8 @@ from .db import get_db, new_uid, now_iso, tx
 bp = Blueprint("test_room", __name__, url_prefix="/api")
 
 NAME = "Test battle room"
+# NPCs who join the party in the test room too (2026-12-11 Grayson: Orion, to try his Weapon Shift)
+NPCS = ("Orion Moonpetal",)
 # the parts of a sheet a fight can change, put back when the test ends
 RESTORE = ("current_hp", "max_hp", "temp_hp", "status", "conditions", "death_successes", "death_failures",
            "spell_slots", "spells", "attacks", "hit_dice_used", "exhaustion", "equipment", "currency", "wild_shape")
@@ -54,9 +56,10 @@ def api_open(cid):
         return jsonify({"test_room": have})
     ts = now_iso()
     with tx() as conn:
-        chars = conn.execute("SELECT * FROM characters WHERE campaign_id = ? AND archived = 0 AND kind = 'pc' ORDER BY name COLLATE NOCASE",
-                             (cid,)).fetchall()
-        if not chars:
+        chars = conn.execute("SELECT * FROM characters WHERE campaign_id = ? AND archived = 0 AND "
+                             f"(kind = 'pc' OR (kind = 'npc' AND name IN ({','.join('?' * len(NPCS))}))) ORDER BY name COLLATE NOCASE",
+                             (cid, *NPCS)).fetchall()
+        if not any(c["kind"] == "pc" for c in chars):
             raise F.ApiError("There's no party in this campaign yet")
         # every fight running now is paused (exactly as it is) and picks up again after the test
         paused = [dict(r) for r in conn.execute("SELECT id, status, round, current_id, started_at FROM encounters "

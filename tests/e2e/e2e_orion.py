@@ -40,7 +40,7 @@ check(oid, "Orion added" + ("" if oid else ": " + out.stderr[-300:]))
 call("POST", f"/api/campaigns/{camp}/test-room/end")
 room = call("POST", f"/api/campaigns/{camp}/test-room")["test_room"]
 enc, mid = room["encounter_id"], room["map_id"]
-call("POST", f"/api/encounters/{enc}/combatants", {"characters": [oid]})
+check(any(c["character_id"] == oid for c in call("GET", f"/api/encounters/{enc}")["combatants"]), "Orion is in the test battle room")
 try:
     call("POST", f"/api/maps/{mid}/tokens/from-encounter")
 except SystemExit:
