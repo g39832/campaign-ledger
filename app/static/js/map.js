@@ -633,7 +633,7 @@
         ? out.push(spellAction(c, L.spellView({ name: a.name, effect: a.ac > 0 ? "buff" : "debuff", condition: a.name, ac: a.ac, cooldown: a.cooldown || 0, move: true }), null))
         : null) : a.cast ? out.push(Object.assign(spellAction(c, L.spellView(a.cast), { spell: a.cast }), { single: true, icon: "swords", reach: a.reach }))
         : out.push({ name: a.name || "Attack", heal: !!a.heal, single: !a.area, aimArea: a.area || null, icon: a.heal ? "heart" : "swords", reach: a.heal ? null : a.reach,
-        cooldown: a.cooldown || 0, cdName: a.name,
+        cooldown: a.cooldown || 0, cdName: a.name, look: a.look || "",
         info: (a.area ? areaText(a.area) + " · " : "") + (a.heal ? "heals" : a.has_hit ? "attack roll" : rule ? "d20 to hit" : "damage"),
         toHit: a.heal ? null : a.has_hit ? () => roll({ check: { type: "attack", key: i, combatant_id: c.id } })
           : rule ? () => roll({ expression: "1d20", label: (a.name || "Attack") + " attack", kind: "attack", subject: c.name }) : null,
@@ -644,11 +644,11 @@
       const ws = c.wild_shape, wsAct = (body, msg) => act("POST", "/api/characters/" + c.character_id + "/wild-shape", body,
         () => { enc = null; say(c.id, msg, "heal"); refresh(true); }, { onError: (e) => toast(e.message, "error") });
       if (ws && ws.active) out.push({ name: "Change back", instant: true, noUse: true, icon: "undo-2", heal: true,
-        info: "Wild Shape: " + ws.active.name + " · bonus action", run: () => wsAct({ back: true }, c.name + " changes back.") });
-      else if (ws) ws.forms.filter((f) => !f.trump || ws.trump_ready).forEach((f) => out.push({ name: (f.trump ? "★ Trump card: " : "Wild Shape: ") + f.name, instant: true, noUse: true,
-        icon: f.trump ? "crown" : "paw-print", heal: true,
-        info: f.hp + " HP · AC " + f.ac + " · " + f.attacks.join(", ") + (f.trump ? " · once per long rest" : (ws.unlimited ? " · unlimited" : (f.cost > 1 ? " · 2 uses" : "") + " · " + ws.left + "/" + ws.uses + " left")),
-        run: () => wsAct({ form: f.index }, c.name + " becomes a " + f.name + ".") }));
+        info: (ws.label || "Wild Shape") + ": " + ws.active.name + " · bonus action", run: () => wsAct({ back: true }, c.name + " changes back.") });
+      else if (ws) ws.forms.filter((f) => !f.trump || ws.trump_ready).forEach((f) => out.push({ name: (f.trump ? "★ Trump card: " : (ws.label || "Wild Shape") + ": ") + f.name, instant: true, noUse: true,
+        icon: f.trump ? "crown" : /weapon/i.test(ws.form_word || "") ? "swords" : "paw-print", heal: true,
+        info: f.hp + " HP · AC " + f.ac + " · " + f.attacks.join(", ") + (f.trump ? " · once per long rest" : (ws.unlimited ? " · unlimited" : (f.cost > 1 ? " · " + f.cost + " uses" : "") + " · " + ws.left + "/" + ws.uses + " left")),
+        run: () => wsAct({ form: f.index }, c.name + " becomes " + (f.trump ? "the " : /^[aeiou]/i.test(f.name) ? "an " : "a ") + f.name + ".") }));
       (c.surges || []).forEach((g) => out.push({ name: g.name, instant: true, noUse: true, icon: "zap", cooldown: g.cooldown || 0, cdName: g.name,
         info: "+" + g.extra_moves + " action" + (g.extra_moves === 1 ? "" : "s") + " this turn",
         run: () => act("POST", "/api/combatants/" + c.id + "/surge", { spell: g.index }, () => { enc = null; say(c.id, c.name + " uses " + g.name + ".", "hit"); refresh(true); },

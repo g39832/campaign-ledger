@@ -77,6 +77,14 @@ def _a(name):
     return ("an " if name[:1].lower() in "aeiou" else "a ") + name
 
 
+def words(ws):
+    """How the screens and log talk about it: "Wild Shape"/"she" by default. Orion Moonpetal's is
+    "Weapon Shift"/"he" (he turns into living weapons, not beasts)."""
+    he = ws.get("pronoun") == "he"
+    return {"label": ws.get("label") or "Wild Shape", "form_word": ws.get("form_word") or "beast form",
+            "she": "he" if he else "she", "her": "his" if he else "her", "her_obj": "him" if he else "her"}
+
+
 def state(conn, char_id):
     row = conn.execute("SELECT wild_shape FROM characters WHERE id = ?", (char_id,)).fetchone()
     try:
@@ -100,7 +108,8 @@ def info(conn, char_id):
     act = ws.get("active")
     if ws.get("unlimited"):
         left = uses
-    return {"uses": uses, "left": left, "unlimited": bool(ws.get("unlimited")), "beast_spells": bool(ws.get("beast_spells")), "active": ({"name": act["name"], "hp": act.get("hp"), "look": act.get("look", ""), "trump": bool(act.get("trump"))} if act else None),
+    w = words(ws)
+    return {"label": w["label"], "form_word": w["form_word"], "pronoun": w["she"], "uses": uses, "left": left, "unlimited": bool(ws.get("unlimited")), "beast_spells": bool(ws.get("beast_spells")), "active": ({"name": act["name"], "hp": act.get("hp"), "look": act.get("look", ""), "trump": bool(act.get("trump"))} if act else None),
             "trump_ready": not ws.get("trump_used"),
             "forms": [{"index": i, "name": f["name"], "cr": f.get("cr", ""), "hp": f["hp"], "ac": f["ac"], "speed": f["speed"],
                        "cost": 0 if f.get("trump") or ws.get("unlimited") else int(f.get("cost") or 1), "trump": bool(f.get("trump")), "look": f.get("look", ""),
@@ -127,17 +136,19 @@ def _bonus_action(conn, char_id):
     if fight is None or fight["status"] != "active":
         return
     if fight["current_id"] != fight["cb_id"]:
-        raise F.ApiError("In a fight, Wild Shape is used on her own turn (a bonus action)")
+        w = words(state(conn, char_id))
+        raise F.ApiError(f"In a fight, {w['label']} is used on {w['her']} own turn (a bonus action)")
     done = _turn(fight)
     if done.get("bonus"):
-        raise F.ApiError("She has already used her bonus action this turn")
+        w = words(state(conn, char_id))
+        raise F.ApiError(f"{w['she'].capitalize()} has already used {w['her']} bonus action this turn")
     _save(conn, fight, dict(done, bonus=True))
 
 
-def _chip(conds, name=None, look=""):
+def _chip(conds, name=None, look="", label="Wild Shape", form_word="beast form"):
     conds = [x for x in conds if not (isinstance(x, dict) and x.get("wild_shape"))]
     if name:
-        conds.append({"id": uuid.uuid4().hex[:12], "name": "Wild Shape: " + name, "note": look or "In beast form",
+        conds.append({"id": uuid.uuid4().hex[:12], "name": label + ": " + name, "note": look or "In " + form_word,
                       "wild_shape": True, "expired": False})
     return conds
 
@@ -158,28 +169,29 @@ def _fx(conn, char_id, name, kind="buff"):
     cb = active_combatant(conn, char_id)
     if cb is not None:
         from .maps import attack_fx
-        attack_fx(conn, cb["encounter_id"], cb["id"], [(cb["id"], "auto")], name, kind, "", None, "arcane")
+        attack_fx(conn, cb["encounter_id"], cb["id"], [(cb["id"], "auto")], name, kind, "", None, state(conn, char_id).get("fx") or "arcane")
 
 
 def shift(conn, char_id, index, free=False):
     ch = F.decode_row(conn.execute("SELECT * FROM characters WHERE id = ?", (char_id,)).fetchone(), F.CHARACTER)
     ws = state(conn, char_id)
     forms = ws.get("forms") or []
+    w = words(ws)
     try:
         form = forms[int(index)]
     except (TypeError, ValueError, IndexError):
-        raise F.ApiError("Pick one of her forms")
+        raise F.ApiError(f"Pick one of {w['her']} forms")
     if ws.get("active"):
         raise F.ApiError(f"{ch['name']} is already {_a(ws['active']['name'])} — change back first")
     if (ch["current_hp"] or 0) <= 0 or ch["status"] not in ("ok",):
-        raise F.ApiError(f"{ch['name']} can't Wild Shape while she's down")
+        raise F.ApiError(f"{ch['name']} can't use {w['label']} while {w['she']}'s down")
     trump = bool(form.get("trump"))
     cost = 0 if trump else int(form.get("cost") or 1)
     left = int(ws.get("uses") or 2) - int(ws.get("used") or 0)
     if ws.get("unlimited"):  # Archdruid: Wild Shape costs nothing
         cost, left = 0, max(left, 1)
     if trump and ws.get("trump_used"):
-        raise F.ApiError(f"{form['name']} is her trump card — it's used, and back after a long rest")
+        raise F.ApiError(f"{form['name']} is {w['her']} trump card — it's used, and back after a long rest")
     if left < cost:
         raise F.ApiError(f"Not enough Wild Shape uses left ({left}; {form['name']} needs {cost}) — they come back on a short or long rest")
     if not free:
@@ -192,19 +204,20 @@ def shift(conn, char_id, index, free=False):
     _put(conn, char_id, ws)
     conn.execute("UPDATE characters SET attacks = ?, ac = ?, speed = ?, max_hp = ?, current_hp = ?, conditions = ?, updated_at = ? WHERE id = ?",
                  (json.dumps(form["attacks"]), form["ac"], form["speed"], form["hp"], form["hp"],
-                  json.dumps(_chip(ch["conditions"] or [], form["name"], form.get("look", ""))), now_iso(), char_id))
+                  json.dumps(_chip(ch["conditions"] or [], form["name"], form.get("look", ""), w["label"], w["form_word"])), now_iso(), char_id))
     if trump:
-        _log(conn, char_id, f"{ch['name']} plays her trump card and becomes the {form['name']} ({form['hp']} HP, AC {form['ac']})!")
+        _log(conn, char_id, f"{ch['name']} plays {w['her']} trump card and becomes the {form['name']} ({form['hp']} HP, AC {form['ac']})!")
     else:
-        _log(conn, char_id, f"{ch['name']} uses Wild Shape and becomes {_a(form['name'])} ({form['hp']} HP, AC {form['ac']})"
-                            f" · {left - cost} use{'s' if left - cost != 1 else ''} left")
-    _fx(conn, char_id, "Wild Shape")
+        _log(conn, char_id, f"{ch['name']} uses {w['label']} and becomes {_a(form['name'])} ({form['hp']} HP, AC {form['ac']})"
+                            + ("" if ws.get("unlimited") else f" · {left - cost} use{'s' if left - cost != 1 else ''} left"))
+    _fx(conn, char_id, w["label"])
     if trump:
         from .rest import active_combatant
         cb = active_combatant(conn, char_id)
         if cb is not None:
             from .maps import attack_fx
-            attack_fx(conn, cb["encounter_id"], cb["id"], [(cb["id"], "auto")], "Moonquake", "buff", "", None, "quake")
+            big = ws.get("trump_fx") or ["Moonquake", "quake"]
+            attack_fx(conn, cb["encounter_id"], cb["id"], [(cb["id"], "auto")], big[0], "buff", "", None, big[1])
     return form["name"]
 
 
@@ -244,7 +257,7 @@ def revert(conn, char_id, carry=0, why=""):
                  (json.dumps(saved.get("attacks") or []), saved.get("ac", ch["ac"]), saved.get("speed", ch["speed"]),
                   saved.get("max_hp", ch["max_hp"]), hp, json.dumps(_chip(ch["conditions"] or [])), now_iso(), char_id))
     _log(conn, char_id, f"{ch['name']} changes back from {_a(act['name'])}" + (f" — {why}" if why else "") + f" ({hp} HP)")
-    _fx(conn, char_id, "Wild Shape ends", "debuff" if carry else "buff")
+    _fx(conn, char_id, words(ws)["label"] + " ends", "debuff" if carry else "buff")
     return act["name"]
 
 
@@ -277,10 +290,16 @@ def rest(conn, char_id):
     _put(conn, char_id, ws)
 
 
-def give_forms(conn, char_id, forms=None, uses=2, unlimited=False, beast_spells=False):
-    """unlimited: an Archdruid (level 20) shifts as often as she likes; beast_spells: casts in beast form (18+)."""
+def give_forms(conn, char_id, forms=None, uses=2, unlimited=False, beast_spells=False, **talk):
+    """unlimited: an Archdruid (level 20) shifts as often as she likes; beast_spells: casts in beast form (18+).
+    talk: label / form_word / pronoun ("he") / fx (the map look when shifting) / trump_fx ([name, look])."""
     ws = state(conn, char_id)
     ws.update(forms=forms or MOON_FORMS, uses=uses, unlimited=bool(unlimited), beast_spells=bool(beast_spells))
+    for k in ("label", "form_word", "pronoun", "fx", "trump_fx"):
+        if talk.get(k):
+            ws[k] = talk[k]
+        else:
+            ws.pop(k, None)
     ws.setdefault("used", 0)
     ws.setdefault("active", None)
     _put(conn, char_id, ws)
@@ -303,7 +322,8 @@ def api_shift(char_id):
             raise F.NotFound("Character not found")
         if data.get("back"):
             if not is_shifted(conn, char_id):
-                raise F.ApiError("She's already in her own form")
+                w = words(state(conn, char_id))
+                raise F.ApiError(f"{w['she'].capitalize()}'s already in {w['her']} own form")
             _bonus_action(conn, char_id)
             revert(conn, char_id, why="by choice")
         else:

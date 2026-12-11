@@ -698,9 +698,10 @@ def cast(ctx, caster_id, data, viewer=None):
     # is sent here as a move ({..., move: true}) and must still work
     beast_move = isinstance(data.get("spell"), dict) and data["spell"].get("move")
     if caster["linked"] and not data.get("force") and not beast_move:
-        from .wildshape import can_cast_shifted, is_shifted
+        from .wildshape import can_cast_shifted, is_shifted, state as ws_state, words as ws_words
         if is_shifted(ctx.conn, caster["character_id"]) and not can_cast_shifted(ctx.conn, caster["character_id"]):
-            raise F.ApiError(f"{caster['name']} can't cast spells in beast form — change her back first")
+            w = ws_words(ws_state(ctx.conn, caster["character_id"]))
+            raise F.ApiError(f"{caster['name']} can't cast spells in {w['form_word']} — change {w['her_obj']} back first")
     if sp["per_rest"] and sp["used"] and not data.get("force"):
         raise F.ApiError(f"{sp['name']} has been used — it's back after a long rest")
     if (sp["cooldown"] or sp["per_fight"]) and not data.get("force"):

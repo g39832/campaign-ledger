@@ -459,7 +459,8 @@ def add_fx(map_id, fx):
 
 LOOKS = ("slash", "punch", "bite", "arrow", "flames", "frost", "sparks", "holy", "venom", "arcane", "rock", "quake", "laser",
          "fireball", "flamestrike", "wither", "ward", "blur", "summon", "hug",
-         "totem", "rewind", "rocks", "mendground", "cosmic", "vine", "parry")
+         "totem", "rewind", "rocks", "mendground", "cosmic", "vine", "parry",
+         "forge", "greatsword", "hammer", "chain", "spear", "bladestorm")
 
 
 def attack_fx(conn, enc_id, attacker_id, hits, name, kind="damage", damage_type="", area=None, style=""):

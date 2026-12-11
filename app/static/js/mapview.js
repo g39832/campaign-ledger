@@ -299,10 +299,16 @@
       if (kind === "buff" && /raise rocks|wall of stone|stone wall/.test(t)) return "rocks";
       if (kind === "buff" && /mend earth/.test(t)) return "mendground";
       if (kind === "buff" && /cosmic|fateweaver|astral|galax|starlight/.test(t)) return "cosmic";
+      if (kind === "buff" && /weapon shift|forge|moonforged/.test(t)) return "forge";
+      if (/blade ?storm|reaping spin|thousand blades/.test(t)) return "bladestorm";
+      if (/chain|flail/.test(t)) return "chain";
       if (kind !== "buff" && /thorn|whip|vine lash|\blash\b/.test(t)) return "vine";
       if (kind === "buff") return /arsenal|shield of faith|aegis|\bward\b|bless/.test(t) ? "ward" : /blur|mirror image|displace/.test(t) ? "blur" : "shimmer";
       if (/blight|wither|necrotic|\bharm\b|inflict/.test(t)) return "wither";
       if (/bite|fang|jaw|chomp|maw/.test(t)) return "bite";
+      if (/greatsword|godsplitter|zweihander|\bcleave\b/.test(t)) return "greatsword";
+      if (/warhammer|\bmaul\b|\bhammer\b|shockwave slam/.test(t)) return "hammer";
+      if (/\bspears?\b|\blance\b|\bpike\b|impal|thunder javelin/.test(t)) return "spear";
       if (/\b(bow|arrow|crossbow|dart|sling|javelin|shot|shoot)/.test(t)) return "arrow";
       if (/fire|flame|burn|scorch|inferno|ember/.test(t)) return "fire";
       if (/cold|ice|frost|snow|freez/.test(t)) return "ice";
@@ -320,13 +326,15 @@
       const LOOK = { slash: "slash", punch: "punch", bite: "bite", arrow: "arrow", flames: "fire", frost: "ice", sparks: "lightning",
         holy: "radiant", venom: "poison", arcane: "arcane", rock: "earth", quake: "earth", laser: "laser",
         fireball: "fireball", flamestrike: "flamestrike", wither: "wither", ward: "ward", blur: "blur", summon: "summon", hug: "hug",
-        totem: "totem", rewind: "rewind", rocks: "rocks", mendground: "mendground", cosmic: "cosmic", vine: "vine", parry: "parry" };
+        totem: "totem", rewind: "rewind", rocks: "rocks", mendground: "mendground", cosmic: "cosmic", vine: "vine", parry: "parry",
+        forge: "forge", greatsword: "greatsword", hammer: "hammer", chain: "chain", spear: "spear", bladestorm: "bladestorm" };
       let style = LOOK[fx.style] || MapView.fxStyle(fx.name, fx.kind, fx.type);
       const start = performance.now() - (age || 0) * 1000;
       const COLORS = { fire: "#ff7a2f", ice: "#8fdcff", lightning: "#fff27a", radiant: "#ffe9a3", poison: "#8fe36b", arcane: "#c08bff",
         arrow: "#e8d9b5", slash: "#ffffff", punch: "#ffd28a", bite: "#ffffff", earth: "#b98a55", heal: "#9fdc7a", shimmer: "#f3d58a", laser: "#ff3b30",
         fireball: "#ff7a2f", flamestrike: "#ffcf5a", wither: "#9b5de5", ward: "#ffe08a", blur: "#bfe3ff", summon: "#ffe9a3", hug: "#c98d4e",
-        totem: "#d9a35b", rewind: "#9fd8ff", rocks: "#9a7a55", mendground: "#9fcf7a", cosmic: "#b9a2ff", vine: "#6fbf4a", parry: "#e9f2ff" };
+        totem: "#d9a35b", rewind: "#9fd8ff", rocks: "#9a7a55", mendground: "#9fcf7a", cosmic: "#b9a2ff", vine: "#6fbf4a", parry: "#e9f2ff",
+        forge: "#ff7ac0", greatsword: "#e9eef6", hammer: "#ffd28a", chain: "#dfe6f0", spear: "#ff7ac0", bladestorm: "#ff7ac0" };
       const color = COLORS[style] || "#ffffff", hows = fx.how || [];
       // Earth Shatter: an earth move with a radius shakes the map and splits the ground across all of it
       // (or any move given the Earthquake look: without a radius it shakes 10 ft around who it hits)
@@ -363,6 +371,14 @@
         this.addFx({ type: "flamecone", from: fx.from, dir: Math.atan2(mid[1] - fx.from[1], mid[0] - fx.from[0]), len: cells(fx.area.squares), ms: 1500, start });
         show = 350;
       }
+      if ((style === "bladestorm" || style === "hammer") && fx.area && fx.area.kind === "circle") {
+        const at = fx.area.at || fx.from || mid;
+        if (at) {
+          this.addFx({ type: "attack", style, color, to: at, r: cells(fx.area.squares), how: "hit", big: true, ms: 1800, start });
+          if (window.FX) FX.sound(style === "hammer" ? "quake" : "hit");
+          show = 500;
+        }
+      }
       if ((style === "rocks" || style === "mendground") && (fx.area || mid || fx.from)) {
         const at = (fx.area && fx.area.at) || mid || fx.from;
         this.addFx({ type: "attack", style, color, to: at, r: fx.area ? cells(fx.area.squares) / 2 : 1.5, how: "auto", ms: 1800, start });
@@ -373,7 +389,8 @@
       if (style === "flamestrike") style = "radiant";
       (fx.to && fx.to.length ? fx.to : [fx.from]).forEach((to, i) => {
         const how = hows[i] || "hit", missed = how === "miss" || how === "saved";
-        if (!sweep) this.addFx({ type: "attack", style, color: show ? COLORS.fire : color, from: show ? null : fx.from, to, how, ms: 1300, start: start + show + i * 120 });
+        const each = show && style === "bladestorm" ? "slash" : style;
+        if (!sweep) this.addFx({ type: "attack", style: each, color: show && (style === "fire" || style === "radiant") ? COLORS.fire : color, from: show ? null : fx.from, to, how, ms: 1300, start: start + show + i * 120 });
         const word = how === "crit" ? "CRIT!" : how === "miss" ? "Miss" : how === "saved" ? "Saved" : "";
         if (word && to) this.addFx({ type: "word", x: to[0], y: to[1], text: word, color: how === "crit" ? "#ffd36b" : "#d8d2c4", ms: 1500, start: start + 500 + i * 120 });
         if (i === 0 && window.FX) FX.sound(fx.kind === "heal" || fx.kind === "buff" ? "heal" : how === "crit" ? "crit" : missed ? "fumble" : "hit");
@@ -1797,6 +1814,101 @@
             ctx.beginPath(); ctx.arc(tx + Math.cos(a) * d, ty - R * 0.35 + Math.sin(a) * d * 0.8, cp * 0.06, 0, Math.PI * 2); ctx.fill(); }
           if (won) { ctx.globalAlpha = Math.max(0, 1 - sp); ctx.strokeStyle = "#e9f2ff"; ctx.lineWidth = cp * 0.06;
             ctx.beginPath(); ctx.arc(tx, ty, R * (0.8 + sp * 0.5), 0, Math.PI * 2); ctx.stroke(); } }
+      } else if (f.style === "forge") { // Weapon Shift: moonsteel shards fly in, fuse in a pink flash, a blade rises out of the sparks
+        const pull = Math.min(1, q / 0.45), flash = q > 0.4 && q < 0.7 ? Math.sin((q - 0.4) / 0.3 * Math.PI) : 0;
+        if (!f.bits) f.bits = Array.from({ length: 14 }, (_, i) => ({ a: i / 14 * Math.PI * 2 + Math.random() * 0.3, d: 1.4 + Math.random() * 0.8, s: 0.6 + Math.random() * 0.6, r: Math.random() * 6 }));
+        for (const b of f.bits) { // the shards, spinning in to the middle
+          const d = R * b.d * (1 - pull), x = tx + Math.cos(b.a + pull * 1.5) * d, y = ty + Math.sin(b.a + pull * 1.5) * d;
+          ctx.save(); ctx.translate(x, y); ctx.rotate(b.r + q * 9); ctx.globalAlpha = Math.max(0, fade) * (1 - Math.max(0, (q - 0.45) * 4));
+          ctx.fillStyle = "#cfd6e2"; ctx.strokeStyle = "#ff7ac0"; ctx.lineWidth = cp * 0.02;
+          ctx.beginPath(); ctx.moveTo(0, -cp * 0.14 * b.s); ctx.lineTo(cp * 0.06 * b.s, cp * 0.1 * b.s); ctx.lineTo(-cp * 0.06 * b.s, cp * 0.1 * b.s); ctx.closePath(); ctx.fill(); ctx.stroke();
+          ctx.restore();
+        }
+        if (flash) { const g = ctx.createRadialGradient(tx, ty, 0, tx, ty, R * 1.5);
+          g.addColorStop(0, `rgba(255,255,255,${flash})`); g.addColorStop(0.4, `rgba(255,122,192,${0.8 * flash})`); g.addColorStop(1, "rgba(255,122,192,0)");
+          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(tx, ty, R * 1.5, 0, Math.PI * 2); ctx.fill(); }
+        if (q > 0.45) { const up = Math.min(1, (q - 0.45) / 0.25), L2 = R * 1.5 * up; // the blade standing up out of the flash
+          ctx.globalAlpha = Math.max(0, fade); ctx.shadowColor = "#ff7ac0"; ctx.shadowBlur = cp * 0.5;
+          ctx.fillStyle = "#e9eef6"; ctx.beginPath(); ctx.moveTo(tx - cp * 0.1, ty + R * 0.3); ctx.lineTo(tx + cp * 0.1, ty + R * 0.3); ctx.lineTo(tx + cp * 0.08, ty + R * 0.3 - L2); ctx.lineTo(tx, ty + R * 0.3 - L2 - cp * 0.2 * up); ctx.lineTo(tx - cp * 0.08, ty + R * 0.3 - L2); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = "#8a6a3a"; ctx.fillRect(tx - cp * 0.3, ty + R * 0.3, cp * 0.6, cp * 0.08); ctx.fillRect(tx - cp * 0.04, ty + R * 0.38, cp * 0.08, cp * 0.25);
+          for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + 0.2, d = R * (0.3 + (q - 0.45) * 2.2); // anvil sparks
+            ctx.fillStyle = i % 2 ? "#ffd36b" : "#ff7ac0"; ctx.globalAlpha = Math.max(0, 1 - (q - 0.45) * 1.8);
+            ctx.beginPath(); ctx.arc(tx + Math.cos(a) * d, ty + R * 0.3 + Math.sin(a) * d * 0.6, cp * 0.05, 0, Math.PI * 2); ctx.fill(); } }
+      } else if (f.style === "greatsword") { // a giant blade drops out of the air and chops straight down
+        const drop = Math.min(1, q / 0.3), ang = -1.25 + 1.25 * drop, L2 = R * 2.1 * big, px = tx - R * 0.15, py = ty + R * 0.45;
+        const ex = miss ? R * 0.9 : 0;
+        ctx.save(); ctx.translate(px + ex, py); ctx.rotate(ang); ctx.shadowColor = "#ff7ac0"; ctx.shadowBlur = cp * 0.5;
+        ctx.fillStyle = "#e9eef6"; ctx.beginPath(); ctx.moveTo(-cp * 0.16, -L2 * 0.18); ctx.lineTo(cp * 0.16, -L2 * 0.18); ctx.lineTo(cp * 0.13, -L2); ctx.lineTo(0, -L2 - cp * 0.3); ctx.lineTo(-cp * 0.13, -L2); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = "#9aa6b8"; ctx.lineWidth = cp * 0.03; ctx.beginPath(); ctx.moveTo(0, -L2 * 0.2); ctx.lineTo(0, -L2 * 0.95); ctx.stroke();
+        ctx.fillStyle = "#8a6a3a"; ctx.fillRect(-cp * 0.42, -L2 * 0.18, cp * 0.84, cp * 0.12); ctx.fillRect(-cp * 0.06, -L2 * 0.06, cp * 0.12, L2 * 0.14);
+        ctx.fillStyle = "#ff7ac0"; ctx.beginPath(); ctx.arc(0, L2 * 0.09, cp * 0.08, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        if (drop >= 1 && !miss) { const s = (q - 0.3) / 0.7; // the cut and the shock of it
+          ctx.strokeStyle = `rgba(255,90,60,${1 - s})`; ctx.lineWidth = cp * 0.16 * big; ctx.lineCap = "round";
+          ctx.beginPath(); ctx.moveTo(tx - R * 0.9, ty - R * 0.9); ctx.lineTo(tx + R * 0.9, ty + R * 0.9); ctx.stroke();
+          ctx.strokeStyle = `rgba(255,255,255,${1 - s})`; ctx.lineWidth = cp * 0.06; ctx.stroke();
+          ctx.strokeStyle = `rgba(233,238,246,${0.8 * (1 - s)})`; ctx.lineWidth = cp * 0.06; ctx.beginPath(); ctx.arc(tx, ty, R * (0.4 + s * 1.1), 0, Math.PI * 2); ctx.stroke(); }
+      } else if (f.style === "hammer") { // a huge hammer swings down; a shockwave rings out (as wide as the move's area)
+        const swing = Math.min(1, q / 0.3), ang = -1.6 + 1.6 * swing, H = R * 1.6, ox2 = miss ? R * 0.9 : 0;
+        ctx.save(); ctx.translate(tx + ox2 + R * 1.1, ty + R * 0.2); ctx.rotate(ang);
+        ctx.fillStyle = "#8a6a3a"; ctx.fillRect(-cp * 0.06, -H, cp * 0.12, H);
+        ctx.fillStyle = "#b9c2d0"; ctx.shadowColor = "#ff7ac0"; ctx.shadowBlur = cp * 0.4; ctx.fillRect(-R * 0.55, -H - R * 0.35, R * 1.1, R * 0.6);
+        ctx.fillStyle = "#ff7ac0"; ctx.fillRect(-R * 0.08, -H - R * 0.25, R * 0.16, R * 0.4);
+        ctx.restore();
+        if (swing >= 1 && !miss) { const s = (q - 0.3) / 0.7, far = f.r ? cp * f.r : R * 1.6;
+          for (let i = 0; i < 3; i++) { const ss = Math.max(0, s - i * 0.12); if (!ss) continue;
+            ctx.strokeStyle = `rgba(255,210,138,${(1 - ss) * 0.9})`; ctx.lineWidth = cp * (0.12 - i * 0.03);
+            ctx.beginPath(); ctx.ellipse(tx, ty, R * 0.3 + far * ss, (R * 0.3 + far * ss) * 0.7, 0, 0, Math.PI * 2); ctx.stroke(); }
+          ctx.strokeStyle = `rgba(60,40,20,${0.8 * (1 - s)})`; ctx.lineWidth = cp * 0.05; // cracks under the hammer
+          for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2 + 0.4; ctx.beginPath(); ctx.moveTo(tx, ty);
+            ctx.lineTo(tx + Math.cos(a) * R * 0.5, ty + Math.sin(a) * R * 0.5 + cp * 0.05); ctx.lineTo(tx + Math.cos(a + 0.2) * R * 0.95, ty + Math.sin(a + 0.2) * R * 0.95); ctx.stroke(); } }
+      } else if (f.style === "chain") { // a moonsteel chain lashes out, the scythe blade bites, the chain wraps round them
+        const [fx0, fy0] = f.from ? P(f.from) : [tx - cp * 2, ty], out = Math.min(1, q / 0.3);
+        const ex = miss ? tx + cp * 0.8 : tx, ey = miss ? ty - cp * 0.6 : ty;
+        const nx = -(ey - fy0), ny = ex - fx0, nl = Math.hypot(nx, ny) || 1;
+        const pt = (s) => { const w = Math.sin(s * Math.PI) * cp * 0.45 * (1 - out * 0.7) * Math.sin(q * 16 + s * 5);
+          return [fx0 + (ex - fx0) * s * out + nx / nl * w, fy0 + (ey - fy0) * s * out + ny / nl * w]; };
+        const n = Math.max(8, Math.round(Math.hypot(ex - fx0, ey - fy0) / (cp * 0.22)));
+        for (let i = 0; i < n; i++) { const [x, y] = pt(i / n), [x2, y2] = pt((i + 1) / n), a = Math.atan2(y2 - y, x2 - x);
+          ctx.save(); ctx.translate((x + x2) / 2, (y + y2) / 2); ctx.rotate(a);
+          ctx.strokeStyle = i % 2 ? "#9aa6b8" : "#dfe6f0"; ctx.lineWidth = cp * 0.05;
+          ctx.beginPath(); ctx.ellipse(0, 0, cp * 0.13, i % 2 ? cp * 0.03 : cp * 0.07, 0, 0, Math.PI * 2); ctx.stroke(); ctx.restore(); }
+        const [hx, hy] = pt(1), [bx, by] = pt(0.95), ha = Math.atan2(hy - by, hx - bx); // the scythe blade at the end
+        ctx.save(); ctx.translate(hx, hy); ctx.rotate(ha); ctx.fillStyle = "#e9eef6"; ctx.shadowColor = "#ff7ac0"; ctx.shadowBlur = cp * 0.4;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(cp * 0.5, -cp * 0.1, cp * 0.35, -cp * 0.55); ctx.quadraticCurveTo(cp * 0.25, -cp * 0.15, 0, cp * 0.08); ctx.closePath(); ctx.fill(); ctx.restore();
+        if (!miss && out >= 1) { const w2 = Math.min(1, (q - 0.3) / 0.3); // the chain wrapping round them
+          ctx.strokeStyle = "#dfe6f0"; ctx.lineWidth = cp * 0.06; ctx.setLineDash([cp * 0.12, cp * 0.06]);
+          for (let i = 0; i < 2; i++) { ctx.beginPath(); ctx.ellipse(tx, ty + (i - 0.5) * R * 0.3, R * 0.62, R * 0.25, 0.15, 0, Math.PI * 2 * w2); ctx.stroke(); }
+          ctx.setLineDash([]); }
+      } else if (f.style === "spear") { // a spear flies from him point-first, sticks fast and crackles pink
+        const [fx0, fy0] = f.from ? P(f.from) : [tx - cp * 2.5, ty - cp * 0.5], go = Math.min(1, q / 0.3);
+        const ex = miss ? tx + cp * 0.9 : tx, ey = miss ? ty - cp * 0.7 : ty, a = Math.atan2(ey - fy0, ex - fx0);
+        const hx = fx0 + (ex - fx0) * go, hy = fy0 + (ey - fy0) * go, L2 = R * 1.6, wob = go >= 1 ? Math.sin(q * 60) * 0.06 * (1 - q) : 0;
+        if (go < 1) { ctx.strokeStyle = "rgba(255,122,192,.5)"; ctx.lineWidth = cp * 0.05; ctx.beginPath(); ctx.moveTo(fx0, fy0); ctx.lineTo(hx, hy); ctx.stroke(); }
+        ctx.save(); ctx.translate(hx, hy); ctx.rotate(a + wob); ctx.shadowColor = "#ff7ac0"; ctx.shadowBlur = cp * 0.4;
+        ctx.strokeStyle = "#8a6a3a"; ctx.lineWidth = cp * 0.08; ctx.beginPath(); ctx.moveTo(-L2, 0); ctx.lineTo(-cp * 0.2, 0); ctx.stroke();
+        ctx.fillStyle = "#e9eef6"; ctx.beginPath(); ctx.moveTo(cp * 0.15, 0); ctx.lineTo(-cp * 0.25, -cp * 0.12); ctx.lineTo(-cp * 0.2, 0); ctx.lineTo(-cp * 0.25, cp * 0.12); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#ff7ac0"; ctx.fillRect(-L2 * 0.55, -cp * 0.06, cp * 0.1, cp * 0.12);
+        ctx.restore();
+        if (go >= 1 && !miss) { const s = (q - 0.3) / 0.7; // pink lightning crackling round where it hit
+          ctx.strokeStyle = `rgba(255,122,192,${1 - s})`; ctx.lineWidth = cp * 0.05; ctx.shadowColor = "#ff7ac0"; ctx.shadowBlur = cp * 0.4;
+          for (let i = 0; i < 4; i++) { let a2 = i / 4 * Math.PI * 2 + q * 7, x = tx, y = ty; ctx.beginPath(); ctx.moveTo(x, y);
+            for (let j = 0; j < 4; j++) { a2 += (Math.random() - 0.5) * 1.2; x += Math.cos(a2) * R * 0.25; y += Math.sin(a2) * R * 0.25; ctx.lineTo(x, y); } ctx.stroke(); } }
+      } else if (f.style === "bladestorm") { // a whirlwind of swords, spears and axes spinning out (to the edge of the area)
+        const rr = f.r ? cp * f.r : R * 1.4, grow = Math.min(1, q / 0.35), n = f.r ? 22 : 12;
+        const g = ctx.createRadialGradient(tx, ty, 0, tx, ty, rr * grow + 1);
+        g.addColorStop(0, `rgba(255,122,192,${0.35 * fade})`); g.addColorStop(1, "rgba(255,122,192,0)");
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(tx, ty, rr * grow + 1, 0, Math.PI * 2); ctx.fill();
+        for (let i = 0; i < n; i++) { const ring = 0.35 + (i % 3) * 0.3, a = i / n * Math.PI * 2 + q * (7 - (i % 3) * 1.5), d = rr * ring * grow;
+          const x = tx + Math.cos(a) * d, y = ty + Math.sin(a) * d, kind = i % 3, s = cp * (f.r ? 0.5 : 0.38);
+          ctx.save(); ctx.translate(x, y); ctx.rotate(a + Math.PI / 2 + q * 12); ctx.shadowColor = "#ff7ac0"; ctx.shadowBlur = cp * 0.3;
+          ctx.fillStyle = "#e9eef6"; ctx.strokeStyle = "#8a6a3a"; ctx.lineWidth = cp * 0.05;
+          if (kind === 0) { ctx.beginPath(); ctx.moveTo(-s * 0.08, 0); ctx.lineTo(s * 0.08, 0); ctx.lineTo(0, -s); ctx.closePath(); ctx.fill(); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, s * 0.3); ctx.stroke(); }
+          else if (kind === 1) { ctx.beginPath(); ctx.moveTo(0, s * 0.5); ctx.lineTo(0, -s * 0.5); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, -s * 0.75); ctx.lineTo(s * 0.1, -s * 0.5); ctx.lineTo(-s * 0.1, -s * 0.5); ctx.closePath(); ctx.fill(); }
+          else { ctx.beginPath(); ctx.moveTo(0, s * 0.45); ctx.lineTo(0, -s * 0.45); ctx.stroke(); ctx.beginPath(); ctx.arc(s * 0.05, -s * 0.35, s * 0.28, -Math.PI / 2, Math.PI / 2); ctx.closePath(); ctx.fill(); }
+          ctx.restore(); }
+        if (!miss && q > 0.35) { ctx.strokeStyle = `rgba(255,255,255,${0.7 * (1 - q)})`; ctx.lineWidth = cp * 0.05; // the cut lines
+          for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + q * 10; ctx.beginPath(); ctx.arc(tx, ty, rr * (0.5 + 0.08 * i) * grow, a, a + 0.9); ctx.stroke(); } }
       } else if (f.style === "blur") { // Blur: ghostly copies sliding off to the sides
         ctx.lineWidth = cp * 0.06;
         for (let i = 0; i < 4; i++) {

@@ -1,0 +1,132 @@
+"""2026-12-11: Orion Moonpetal, Zephyra and Seraphine's brother. Druid 10 / Artificer 7 who shifts into
+living weapons (Weapon Shift), never animals. Stronger than Zephyra, weaker than Seraphine."""
+from app import moonpetal_brother as BRO
+from app import moonpetal_sister as SIS
+from app import wildshape
+from app import zephyra
+from app.db import get_db
+from tests.test_dice_map_players import battlemap, joined  # noqa: F401  (fixtures)
+
+
+def _orion(api, app, bm):
+    with app.app_context():
+        conn = get_db()
+        oid = BRO.add(conn, bm["camp"]["id"])
+        conn.commit()
+    eid = bm["eid"]
+    st = api.post(f"/api/encounters/{eid}/combatants", {"characters": [oid]})
+    me = next(c for c in st["combatants"] if c["character_id"] == oid)
+    for c in st["combatants"]:
+        api.patch(f"/api/combatants/{c['id']}", {"changes": {"init_roll": {"from": c["init_roll"], "to": 30 if c["id"] == me["id"] else 5}}})
+    api.post(f"/api/encounters/{eid}/start")
+    return eid, oid, me["id"]
+
+
+def _me(api, eid, cid):
+    return next(c for c in api.get(f"/api/encounters/{eid}")["combatants"] if c["id"] == cid)
+
+
+def test_his_sheet_and_weapon_forms(api, app, battlemap):
+    eid, oid, cid = _orion(api, app, battlemap)
+    ch = api.get(f"/api/characters/{oid}")["character"]
+    assert ch["kind"] == "npc" and ch["level"] == 17 and "Artificer" in ch["class_name"] and "Druid" in ch["class_name"]
+    assert ch["ac"] == 18 and ch["max_hp"] == 136
+    assert "Zephyra" in ch["notes"] and "Seraphine" in ch["notes"]
+    assert ch["derived"]["spell"]["attack"] == 3
+    assert len(ch["spells"]) >= 6 and len(ch["attacks"]) == 2
+    for f in BRO.FORMS:  # weapons, never animals; +3 on every attack, a map look on every move
+        assert not any(w in f["name"].lower() for w in ("wolf", "bear", "eagle", "snake", "dragon", "ape")), f["name"]
+        for a in f["attacks"]:
+            if a.get("damage"):
+                assert a["bonus"] == "+3" and a.get("look"), (f["name"], a["name"])
+    ws = _me(api, eid, cid)["wild_shape"]
+    assert ws["label"] == "Weapon Shift" and ws["form_word"] == "weapon form" and ws["pronoun"] == "he"
+    assert ws["uses"] == 3 and ws["left"] == 3 and not ws["unlimited"] and not ws["beast_spells"] and ws["trump_ready"]
+    assert next(f for f in ws["forms"] if f["name"] == "The Moonforged Arsenal")["trump"]
+    # his attack rows carry their map look to the fight
+    assert {a["name"]: a["look"] for a in _me(api, eid, cid)["attacks"]}["Moonsteel Warhammer"] == "hammer"
+
+
+def test_between_his_sisters(api, app, battlemap):
+    """Stronger than Zephyra, weaker than Seraphine: level, HP, uses, best form and trump card."""
+    def power(forms):
+        normal = [f for f in forms if not f.get("trump")]
+        trump = next(f for f in forms if f.get("trump"))
+        return max(f["hp"] for f in normal), trump["hp"], trump["ac"]
+    z, o, s = power(wildshape.MOON_FORMS), power(BRO.FORMS), power(SIS.FORMS)
+    assert z[0] < o[0] < s[0] and z[1] < o[1] < s[1] and z[2] < o[2] < s[2]
+    assert zephyra.CHARACTER["level"] < BRO.CHARACTER["level"] < SIS.CHARACTER["level"]
+    assert zephyra.CHARACTER["max_hp"] < BRO.CHARACTER["max_hp"] < SIS.CHARACTER["max_hp"]
+
+
+def test_weapon_shift_uses_words_and_trump(api, app, battlemap):
+    eid, oid, cid = _orion(api, app, battlemap)
+    forms = {f["name"]: f["index"] for f in _me(api, eid, cid)["wild_shape"]["forms"]}
+    out = api.post(f"/api/characters/{oid}/wild-shape", {"form": forms["Living Greatsword"]})
+    assert out["character"]["max_hp"] == 110 and out["character"]["ac"] == 18
+    me = _me(api, eid, cid)
+    assert me["wild_shape"]["active"]["name"] == "Living Greatsword" and me["wild_shape"]["left"] == 2
+    assert [a["name"] for a in me["attacks"]] == ["Moonsteel Cleave", "Sweeping Arc"]
+    assert any(c["name"] == "Weapon Shift: Living Greatsword" for c in me["conditions"])
+    assert not me["spells"], "no spells while he's a weapon"
+    log = " ".join(e["message"] for e in api.get(f"/api/encounters/{eid}")["log"][-5:])
+    assert "uses Weapon Shift and becomes a Living Greatsword" in log
+    foe = next(c for c in api.get(f"/api/encounters/{eid}")["combatants"] if c["name"].startswith("Bandit"))
+    r = api.post(f"/api/encounters/{eid}/cast", {"caster_id": cid, "spell": 0, "targets": [foe["id"]]}, expect=400)
+    assert "weapon form" in r["error"] and "him" in r["error"]
+    # a bonus action: the second shift this turn is refused, in his words
+    api.post(f"/api/characters/{oid}/wild-shape", {"back": True}, expect=400)
+    with app.app_context():
+        conn = get_db()
+        wildshape.revert(conn, oid, why="test")
+        try:  # the hammer costs 2, he has 2 left
+            wildshape.shift(conn, oid, forms["Titan Warhammer"], free=True)
+        finally:
+            conn.commit()
+        assert wildshape.info(conn, oid)["left"] == 0
+        wildshape.revert(conn, oid, why="test")
+        try:
+            wildshape.shift(conn, oid, forms["Storm Spear"], free=True)
+            raise AssertionError("out of uses")
+        except Exception as e:
+            assert "Not enough" in str(e)
+        wildshape.shift(conn, oid, forms["The Moonforged Arsenal"], free=True)  # the trump is on top of his uses
+        assert wildshape.state(conn, oid)["active"]["name"] == "The Moonforged Arsenal"
+        wildshape.revert(conn, oid, why="test")
+        try:
+            wildshape.shift(conn, oid, forms["The Moonforged Arsenal"], free=True)
+            raise AssertionError("once per long rest")
+        except Exception as e:
+            assert "his trump card" in str(e)
+        wildshape.rest(conn, oid)
+        assert wildshape.info(conn, oid)["left"] == 3 and wildshape.info(conn, oid)["trump_ready"]
+        conn.commit()
+
+
+def test_zero_hp_weapon_changes_back_and_carries_over(api, app, battlemap):
+    eid, oid, cid = _orion(api, app, battlemap)
+    forms = {f["name"]: f["index"] for f in _me(api, eid, cid)["wild_shape"]["forms"]}
+    api.post(f"/api/characters/{oid}/wild-shape", {"form": forms["Siege Crossbow"]})
+    me = _me(api, eid, cid)
+    api.post(f"/api/combatants/{cid}/hp", {"op": "damage", "amount": 105})
+    me = _me(api, eid, cid)
+    assert me["wild_shape"]["active"] is None and me["max_hp"] == 136 and me["hp"] == 126
+
+
+def test_refresh_keeps_his_id_and_sisters_keep_their_words(api, app, battlemap):
+    with app.app_context():
+        conn = get_db()
+        camp = battlemap["camp"]["id"]
+        a, b = BRO.add(conn, camp), BRO.add(conn, camp)
+        assert a == b
+        zid, sid = zephyra.add(conn, camp), SIS.add(conn, camp)
+        for cid in (zid, sid):
+            w = wildshape.info(conn, cid)
+            assert w["label"] == "Wild Shape" and w["pronoun"] == "she" and w["form_word"] == "beast form"
+        conn.commit()
+
+
+def test_new_map_looks_are_allowed():
+    from app.maps import LOOKS
+    for look in ("forge", "greatsword", "hammer", "chain", "spear", "bladestorm"):
+        assert look in LOOKS
