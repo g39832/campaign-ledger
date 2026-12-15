@@ -80,9 +80,7 @@ def current_identity():
     if is_local_request():
         ident = {"role": "dm", "name": "DM"}
     else:
-        raw = request.cookies.get(DM_COOKIE)
-        stored = get_setting("dm_key_hash")
-        if raw and stored and secrets.compare_digest(token_hash(raw), stored):
+        if _is_dm_key(request.cookies.get(DM_COOKIE)):
             ident = {"role": "dm", "name": "DM"}
     # A browser can hold both the DM's sign-in and a player's (the DM's tablet joined as a player):
     # the player's screen then acts as that player, every other page as the DM. Before 2026-12-07
@@ -162,6 +160,28 @@ def _touch_player(pid):
             c.execute("UPDATE players SET last_seen = ? WHERE id = ?", (now, pid))
 
 
+def _is_dm_key(raw):
+    """The newest DM link's key, or the home key behind the DM's start-page tile. The home key is
+    separate so that "Make DM link" (which replaces the shareable link) never breaks the tile."""
+    if not raw:
+        return False
+    h = token_hash(raw)
+    return any(stored and secrets.compare_digest(h, stored)
+               for stored in (get_setting("dm_key_hash"), get_setting("dm_home_key_hash")))
+
+
+@bp.post("/api/dm-home-key")
+def api_dm_home_key():
+    """A long-lived DM key for the DM's own start-page tile (cluster/ledger-dm-homepage.sh).
+    Making it again replaces the old home key; "Cancel all DM links" cancels it too."""
+    if not is_dm():
+        return jsonify({"error": "Only the DM can do that."}), 403
+    raw = secrets.token_urlsafe(24)
+    with tx() as conn:
+        set_setting(conn, "dm_home_key_hash", token_hash(raw))
+    return jsonify({"key": raw})
+
+
 @bp.post("/api/dm-key")
 def api_dm_key():
     if not is_dm():
@@ -177,15 +197,14 @@ def api_dm_key_revoke():
     if not is_dm():
         return jsonify({"error": "Only the DM can do that."}), 403
     with tx() as conn:
-        conn.execute("DELETE FROM app_settings WHERE key = 'dm_key_hash'")
+        conn.execute("DELETE FROM app_settings WHERE key IN ('dm_key_hash', 'dm_home_key_hash')")
     return jsonify({"revoked": True})
 
 
 @bp.get("/dm-login")
 def dm_login():
     raw = request.args.get("key", "")
-    stored = get_setting("dm_key_hash")
-    if not raw or not stored or not secrets.compare_digest(token_hash(raw), stored):
+    if not _is_dm_key(raw):
         return ("That DM link is invalid or has been replaced by a newer one. "
                 "On the DM's computer, open Players and click Make DM link, then use the newest link."), 403
     resp = redirect("/")

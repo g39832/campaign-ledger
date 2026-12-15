@@ -105,3 +105,25 @@ def test_the_dms_tablet_can_join_as_a_player_too(hosted):
     assert tablet.get("/api/rolls?limit=5", headers={"X-Ledger-As": "player"}).status_code == 200
     assert t.get("/api/online")["hosted"]                            # every other page: still the DM
     assert b"Go back to it" in tablet.get("/join").data
+
+
+def test_home_tile_key_survives_making_a_new_dm_link(hosted):
+    local = Api(hosted.test_client())
+    home = local.post("/api/dm-home-key")["key"]
+    old = local.post("/api/dm-key")["key"]
+    local.post("/api/dm-key")                                     # "Make DM link" on the Players page
+    tile, stale = via_tunnel(hosted), via_tunnel(hosted)
+    assert stale.get(f"/dm-login?key={old}").status_code == 403   # shared links are still replaced
+    assert tile.get(f"/dm-login?key={home}").status_code == 302   # the start-page tile keeps working
+    assert Api(tile).get("/api/online")["hosted"]
+    assert via_tunnel(hosted).post("/api/dm-home-key", json={}).status_code == 401
+
+
+def test_cancel_all_dm_links_cancels_the_home_key_too(hosted):
+    local = Api(hosted.test_client())
+    home = local.post("/api/dm-home-key")["key"]
+    tile = via_tunnel(hosted)
+    assert tile.get(f"/dm-login?key={home}").status_code == 302
+    local.delete("/api/dm-key")
+    assert tile.get("/api/online").status_code == 401
+    assert via_tunnel(hosted).get(f"/dm-login?key={home}").status_code == 403
