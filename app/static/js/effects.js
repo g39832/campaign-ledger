@@ -182,6 +182,16 @@
     graft: (a) => { // a wet tearing snarl: a low growl sliding down, a hiss of spores over it
       tone(a, { type: "sawtooth", from: 140, to: 48, dur: 1.1, vol: 0.2 }); tone(a, { type: "sawtooth", from: 147, to: 52, dur: 1.0, vol: 0.12, delay: 0.04 });
       noise(a, { dur: 0.7, vol: 0.2, freq: 900, delay: 0.05 }); noise(a, { dur: 1.2, vol: 0.08, freq: 4200, delay: 0.3 }); },
+    // the hallway chase's hunter robot
+    servo: (a) => { tone(a, { type: "sawtooth", from: 150, to: 260, dur: 0.28, vol: 0.07 }); noise(a, { dur: 0.2, vol: 0.06, freq: 2600 }); },
+    thud: (a) => { // something very heavy lands: a deep boom, a metal crash, grit falling after
+      tone(a, { type: "sine", from: 90, to: 28, dur: 1.2, vol: 0.6 }); noise(a, { dur: 0.5, vol: 0.5, freq: 180 });
+      tone(a, { type: "square", from: 340, to: 120, dur: 0.18, vol: 0.12 }); noise(a, { dur: 0.25, vol: 0.3, freq: 3800 });
+      for (let i = 0; i < 6; i++) noise(a, { dur: 0.05, vol: 0.1, freq: 2000 + Math.random() * 3000, delay: 0.3 + i * 0.12 + Math.random() * 0.05 }); },
+    glitch: (a) => { // broken speaker: stuttering square bursts and static
+      for (let i = 0; i < 7; i++) tone(a, { type: "square", from: 120 + Math.random() * 900, dur: 0.03 + Math.random() * 0.04, vol: 0.07, delay: i * 0.055 });
+      noise(a, { dur: 0.4, vol: 0.12, freq: 5200 }); },
+    alarm: (a) => { for (let i = 0; i < 3; i++) { tone(a, { type: "sawtooth", from: 420, to: 600, dur: 0.38, vol: 0.06, delay: i * 0.8 }); tone(a, { type: "sawtooth", from: 600, to: 420, dur: 0.38, vol: 0.06, delay: i * 0.8 + 0.4 }); } },
     scrap: (a) => { for (let i = 0; i < 8; i++) noise(a, { dur: 0.05, vol: 0.18, freq: 2500 + Math.random() * 3000, delay: i * 0.11 + Math.random() * 0.05 }); },
     clank: (a) => { tone(a, { type: "square", from: 1400 + Math.random() * 600, to: 900, dur: 0.07, vol: 0.06 }); noise(a, { dur: 0.06, vol: 0.2, freq: 3200 }); },
     wingsweep: (a) => { // steel wings snap open: a rush of air and a ringing blade
@@ -403,6 +413,118 @@
     return { close: go };
   }
 
+  /** The hallway chase (2026-12-19): the lights die in the maintenance hall, a red alarm turns, the ceiling
+     panel shakes, then bursts, and a broken hunter robot drops through it in a shower of sparks. It slams
+     down, straightens up, one red eye flickers on, and it speaks: "YOU CAN RUN... BUT YOU CAN'T HIDE."
+     About eight seconds; tap to skip. opts: {line, sub} */
+  const HUNTER_SVG = `<svg viewBox="0 0 200 260" aria-hidden="true"><defs>
+      <linearGradient id="hu-steel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4a3634"/><stop offset=".35" stop-color="#1c1d21"/><stop offset="1" stop-color="#060607"/></linearGradient>
+      <linearGradient id="hu-dark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c2f34"/><stop offset="1" stop-color="#0d0e10"/></linearGradient></defs>
+    <g class="hu-arm is-left"><path d="M58,92 L30,150 L36,206 L18,244 M36,206 L38,252 M36,206 L54,244" stroke="url(#hu-steel)" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      <path d="M30,150 L36,206" stroke="#ff4b2b" stroke-width="2" opacity=".55" class="hu-wire"/></g>
+    <g class="hu-arm is-right"><path d="M142,92 L172,146 L166,200 L186,240 M166,200 L162,250 M166,200 L146,242" stroke="url(#hu-steel)" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
+    <path d="M70,190 L62,250 M130,190 L140,250" stroke="url(#hu-dark)" stroke-width="18" stroke-linecap="round"/>
+    <path d="M52,84 Q100,62 148,84 L140,150 Q100,176 60,150 Z" fill="url(#hu-steel)" stroke="#0b0c0e" stroke-width="3"/>
+    <path d="M66,150 L134,150 L128,196 L72,196 Z" fill="url(#hu-dark)" stroke="#0b0c0e" stroke-width="3"/>
+    <path d="M78,96 L92,118 L86,132 M120,100 L112,124" stroke="#0b0c0e" stroke-width="2.5" fill="none" opacity=".8"/>
+    <circle cx="100" cy="128" r="9" fill="#1b0d0b" stroke="#0b0c0e" stroke-width="2"/><circle cx="100" cy="128" r="4" class="hu-core"/>
+    <g class="hu-head"><path d="M76,40 Q100,22 124,40 L122,74 Q100,84 78,74 Z" fill="url(#hu-steel)" stroke="#0b0c0e" stroke-width="3"/>
+      <path d="M80,52 L120,52 L116,62 L84,62 Z" fill="#050506"/>
+      <circle cx="106" cy="57" r="5" class="hu-eye"/><path d="M80,38 L72,24 L88,33 M118,36 L130,20 L114,31" fill="#141518" stroke="#0b0c0e" stroke-width="2"/>
+      <path d="M78,74 L84,84 L90,76 L96,86 L102,76 L108,86 L114,76 L120,84 L122,74" fill="none" stroke="#2a2b2f" stroke-width="3" stroke-linejoin="bevel"/></g>
+  </svg>`;
+  function hunterDrop(opts) {
+    opts = opts || {};
+    const old = document.querySelector(".fx-hunter"); if (old) old.remove();
+    const mk = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; };
+    const el = mk("div", "fx-hunter" + (calm() || !prefs.effects ? " is-calm" : ""));
+    el.setAttribute("role", "status");
+    const line = opts.line || "YOU CAN RUN... BUT YOU CAN'T HIDE.";
+    el.setAttribute("aria-label", "A broken hunter robot drops from the ceiling: " + line);
+    const hall = mk("div", "hu-hall", `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0,0 L36,34 L64,34 L100,0 M0,100 L36,70 L64,70 L100,100 M36,34 L36,70 M64,34 L64,70" class="hu-lines"/>
+      <path d="M10,9 L10,91 M20,19 L20,82 M28,26 L28,76 M90,9 L90,91 M80,19 L80,82 M72,26 L72,76" class="hu-ribs"/></svg>`);
+    const alarm = mk("div", "hu-alarm");
+    const panel = mk("div", "hu-panel");
+    const bits = [];
+    for (let i = 0; i < 6; i++) { const b = mk("div", "hu-bit"); panel.append(b); bits.push(b); }
+    const bot = mk("div", "hu-bot", HUNTER_SVG);
+    const dust = mk("div", "hu-dust");
+    const words = mk("div", "hu-words");
+    const say = mk("div", "hu-say");
+    const sub = mk("div", "hu-sub"); sub.textContent = opts.sub || "Hunter Unit VX-9 · RUN. Get to the blast door.";
+    words.append(say, sub);
+    el.append(hall, alarm, panel, bot, dust, words);
+    document.body.append(el);
+    let done = false;
+    const timers = [];
+    const later = (ms, fn) => timers.push(setTimeout(() => { if (!done) fn(); }, ms));
+    ensureLayer(); layer.style.zIndex = "9700";
+    const go = () => { if (done) return; done = true; timers.forEach(clearTimeout); el.classList.add("is-out");
+      setTimeout(() => { el.remove(); if (!document.querySelector(".fx-hunter")) layer.style.zIndex = ""; }, 600); };
+    later(700, () => el.addEventListener("click", go));
+    const typeOut = (text, start, each) => { // the words come out of a broken speaker, a letter at a time, glitching
+      for (let i = 0; i <= text.length; i++) later(start + i * each, () => {
+        say.textContent = text.slice(0, i); say.setAttribute("data-text", say.textContent);
+        if (i % 5 === 0) sound("glitch");
+      });
+    };
+    if (el.classList.contains("is-calm")) { // no movement: it's just there, eye lit, and it says it
+      el.classList.add("is-dropped", "is-eye", "is-words");
+      say.textContent = line; say.setAttribute("data-text", line);
+      sound("thud"); later(300, () => sound("glitch"));
+      later(4500, go);
+      return { close: go };
+    }
+    const anim = (node, frames, o) => node.animate ? node.animate(frames, Object.assign({ fill: "forwards", easing: "ease-in-out" }, o)) : null;
+    // 1) the lights die, the alarm turns, something moves above the ceiling (0 - 1.9 s)
+    sound("alarm");
+    later(500, () => sound("servo"));
+    later(900, () => { el.classList.add("is-shaking"); sound("clank"); });
+    later(1300, () => { sound("clank"); sound("servo"); });
+    later(1650, () => sound("clank"));
+    // 2) the panel bursts and it drops (2 s)
+    later(2000, () => {
+      el.classList.remove("is-shaking"); el.classList.add("is-burst");
+      bits.forEach((b, i) => { const a = (i / bits.length) * Math.PI + Math.PI * 0.08, d = 120 + Math.random() * 160;
+        anim(b, [{ transform: "translate(0,0) rotate(0deg)", opacity: 1 },
+          { transform: `translate(${(Math.cos(a) * d * (i % 2 ? 1 : -1)).toFixed(0)}px, ${(200 + Math.random() * 260).toFixed(0)}px) rotate(${(Math.random() * 900 - 450).toFixed(0)}deg)`, opacity: 0 }],
+          { duration: 1100 + i * 60, easing: "cubic-bezier(.3,.1,.7,1)" }); });
+      burst(panel, "crit", 34);
+      anim(bot, [{ transform: "translate(-50%, -135%) scale(.9) rotate(-8deg)" }, { transform: "translate(-50%, 0%) scale(1.04, .92) rotate(0deg)", offset: 0.62 },
+        { transform: "translate(-50%, -3%) scale(.98, 1.03)", offset: 0.8 }, { transform: "translate(-50%, 0%) scale(1)" }], { duration: 760, easing: "cubic-bezier(.55,0,.9,.5)" });
+    });
+    later(2470, () => {
+      el.classList.add("is-dropped"); sound("thud");
+      anim(el, [{ transform: "translate(0,0)" }, { transform: "translate(-9px,6px)" }, { transform: "translate(8px,-5px)" }, { transform: "translate(-5px,3px)" }, { transform: "translate(0,0)" }], { duration: 480 });
+      anim(dust, [{ opacity: 0, transform: "translateX(-50%) scale(.4)" }, { opacity: 0.85, transform: "translateX(-50%) scale(1)", offset: 0.25 }, { opacity: 0, transform: "translateX(-50%) scale(1.5)" }], { duration: 1600, easing: "ease-out" });
+    });
+    // 3) it straightens up, twitching; the eye flickers on (3 - 4 s)
+    later(3000, () => { el.classList.add("is-rising"); sound("servo"); });
+    later(3500, () => { el.classList.add("is-eye"); sound("glitch"); });
+    // 4) it speaks (4.2 s on)
+    later(4200, () => el.classList.add("is-words"));
+    typeOut(line, 4300, 70);
+    later(4300 + line.length * 70 + 2600, go);
+    return { close: go };
+  }
+
+  /** The hunter says something on its turn: a glitching red line across the top of the screen. */
+  function hunterSays(text) {
+    if (!text) return;
+    const old = document.querySelector(".fx-hunter-says"); if (old) old.remove();
+    const el = document.createElement("div");
+    el.className = "fx-hunter-says" + (calm() || !prefs.effects ? " is-calm" : "");
+    el.setAttribute("role", "status");
+    const t = document.createElement("span");
+    t.textContent = text; t.setAttribute("data-text", text);
+    el.append(t);
+    document.body.append(el);
+    sound("glitch");
+    setTimeout(() => el.classList.add("is-out"), 3200);
+    setTimeout(() => el.remove(), 3800);
+  }
+
   function sound(name) {
     if (!prefs.sounds || !SOUNDS[name]) return;
     const a = ac();
@@ -411,7 +533,7 @@
   }
 
   window.FX = {
-    float, flash, banner, burst, sound, descend, starHeart, finalGraft,
+    float, flash, banner, burst, sound, descend, starHeart, finalGraft, hunterDrop, hunterSays,
     get prefs() { return Object.assign({}, prefs); },
     set(k, v) { prefs[k] = v; save(); if (k === "sounds" && v) { ac(); sound("ping"); } },
   };

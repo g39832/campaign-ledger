@@ -322,6 +322,8 @@ def dm_state(map_id):
     m["space"] = space_public(conn, m)
     from .unbounded import public as arena_public
     m["arena"] = arena_public(conn, m)  # the training grounds' waves
+    from .chase import public as chase_public
+    m["chase"] = chase_public(conn, m)  # the hallway chase: the hunter robot
     from .campaigns import get_campaign
     roam_open = bool(get_campaign(m["campaign_id"])["settings"]["players"].get("roam_open", True))
     return {"map": m, "tokens": tokens_for(conn, map_id, enc["current_id"] if enc and enc["status"] == "active" else None),
@@ -417,6 +419,10 @@ def player_view(conn, map_id, player):
     public["silo"] = silo_public(conn, m)  # the launch bay: countdown, keys, how it ended
     from .space import public as space_public
     public["space"] = space_public(conn, m)  # the chase: the gap, the helm, the guns, breaches
+    from .chase import public as chase_public
+    public["chase"] = chase_public(conn, m, player.get("character_id"))  # the hallway chase: how close the hunter is
+    if public["chase"] and public["chase"].get("path") and public["chase"]["path"].get("token") not in {t["id"] for t in tokens}:
+        public["chase"]["path"] = dict(public["chase"]["path"], cells=[])  # out of sight: they don't see where it went
     visible = {t["id"] for t in tokens}
     zones = [z for z in fight_zones(conn, map_id, enc) if z["token"] in visible]
     return {"map": public, "tokens": tokens, "pings": recent_pings(map_id), "zones": zones}

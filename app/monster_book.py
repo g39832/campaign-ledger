@@ -222,6 +222,8 @@ from .prison_monsters import SPACE_MONSTERS  # noqa: E402
 MONSTERS += SPACE_MONSTERS
 from .prison_monsters import ARENA_MONSTERS, STRONGHOLD_MONSTERS  # noqa: E402
 MONSTERS += ARENA_MONSTERS + STRONGHOLD_MONSTERS
+from .prison_monsters import CHASE_MONSTERS  # noqa: E402
+MONSTERS += CHASE_MONSTERS
 
 BY_NAME = {m["name"]: m for m in MONSTERS}
 

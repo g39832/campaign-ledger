@@ -1382,7 +1382,29 @@
 
   /* ---- loot: what's in a chest, by rarity ----------------------------------------------------- */
   const RARITY = { common: ["Common", "#b9b4a8"], uncommon: ["Uncommon", "#5fc46a"], rare: ["Rare", "#4f9cf0"], epic: ["Epic", "#b06cf0"], legendary: ["Legendary", "#f0a43a"] };
-  const CHEST_ICON = { supply: "backpack", military: "swords", medical: "heart-pulse", vault: "shield", experimental: "zap", legendary: "crown", drop: "backpack", papers: "scroll-text", abort: "key-round", escape: "footprints", breach: "circle-alert" };
+  const CHEST_ICON = { supply: "backpack", military: "swords", medical: "heart-pulse", vault: "shield", experimental: "zap", legendary: "crown", drop: "backpack", papers: "scroll-text", abort: "key-round", escape: "footprints", breach: "circle-alert",
+    shutter: "square", pipe: "droplet", cables: "zap", crates: "archive" };
+  /* The hallway chase (app/chase.py): play the hunter's drop from the ceiling once per drop (on every page
+     looking at that map: the DM's and the players'), and its creepy lines as it hunts. A page opened long
+     after the drop doesn't replay it. */
+  function chaseFx(c, mapId) {
+    if (!c || !window.FX || !FX.hunterDrop) return;
+    const key = "hunter-seen-" + mapId;
+    let seen = {};
+    try { seen = JSON.parse(sessionStorage.getItem(key) || "{}") || {}; } catch (e) { seen = {}; }
+    const was = Object.assign({}, seen);
+    if (c.dropped && c.drop_id && seen.drop !== c.drop_id) {
+      seen.drop = c.drop_id;
+      if (c.drop_fresh) { FX.hunterDrop({ line: c.say && c.say.text }); seen.say = c.say ? c.say.n : seen.say; }
+    }
+    if (c.say && seen.say !== c.say.n) {
+      const fresh = seen.say !== undefined || was.drop !== undefined;
+      seen.say = c.say.n;
+      if (fresh && !document.querySelector(".fx-hunter")) FX.hunterSays(c.say.text);
+    }
+    if (seen.drop === undefined) seen.drop = c.drop_id || 0;
+    if (JSON.stringify(seen) !== JSON.stringify(was)) { try { sessionStorage.setItem(key, JSON.stringify(seen)); } catch (e) { /* ignore */ } }
+  }
   /** A list of items: name, rarity, how many, what it does; opts.take(item) / opts.remove(item) add buttons. */
   function lootList(items, opts) {
     opts = opts || {};
@@ -1399,5 +1421,5 @@
     }));
   }
 
-  window.L = { techniques, RARITY, CHEST_ICON, lootList, h, icon, twoTapBtn, whenUp, pressing: () => press.down, grow, wrapUp, isHealing, attackLines, attackNotes, checkVerdict, monsterEditor, restoreOpen, ATTACK_HELP, SPELL_HELP, spellHelps, spellKind, spellWhat, spellLands, spellView, levelWord, duration, bookSpell, monsterSpells, copiedSpells, castPanel, castResult, castSpell, diceColors, live: Live, bossBar, dmBoss, phase2Scene, attackRows, attackRowParts: { rowFromLine, lineFromRow }, takeBack, parry, offerParry, turnStrip, reactionBox, reactionDone, offerReactions, dmReact, auraButton, KIND_WORD, KIND_ICON, wrapText, $, $$, signed, boot, uid, debounce, fmtTime, fmtDate, initials, toast, api, HttpError, Save, Binder, act, armed };
+  window.L = { techniques, RARITY, CHEST_ICON, chaseFx, lootList, h, icon, twoTapBtn, whenUp, pressing: () => press.down, grow, wrapUp, isHealing, attackLines, attackNotes, checkVerdict, monsterEditor, restoreOpen, ATTACK_HELP, SPELL_HELP, spellHelps, spellKind, spellWhat, spellLands, spellView, levelWord, duration, bookSpell, monsterSpells, copiedSpells, castPanel, castResult, castSpell, diceColors, live: Live, bossBar, dmBoss, phase2Scene, attackRows, attackRowParts: { rowFromLine, lineFromRow }, takeBack, parry, offerParry, turnStrip, reactionBox, reactionDone, offerReactions, dmReact, auraButton, KIND_WORD, KIND_ICON, wrapText, $, $$, signed, boot, uid, debounce, fmtTime, fmtDate, initials, toast, api, HttpError, Save, Binder, act, armed };
 })();

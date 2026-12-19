@@ -39,6 +39,8 @@ def create(conn, cid, theme, level=1, seed=None, name=None, prev=None, prefix=""
     mid = F.insert(conn, "maps", F.MAP, values, {"uid": new_uid(), "campaign_id": cid, "revealed": "0" * (g["cols"] * g["rows"]),
                                                  "created_at": ts, "updated_at": ts})
     info = {k: g[k] for k in ("theme", "seed", "level", "rooms", "start", "exit")}
+    if g.get("objects") is not None:
+        info["objects"] = g["objects"]  # the hallway chase's slow-it-down controls
     info.update(prev=prev, next=None)
     conn.execute("UPDATE maps SET terrain = ?, dungeon = ? WHERE id = ?", (json.dumps(g["terrain"]), json.dumps(info), mid))
     start = next(r for r in g["rooms"] if r["kind"] == "start")
@@ -59,6 +61,9 @@ def create(conn, cid, theme, level=1, seed=None, name=None, prev=None, prefix=""
     elif theme == "stronghold":  # and Steven's stronghold (the armies, the execution units, Steven)
         from .unbounded import furnish as stronghold_furnish
         stronghold_furnish(conn, mid)
+    elif theme == "chase":  # and the hallway chase (the controls on the walls; the robot drops in later)
+        from .chase import furnish as chase_furnish
+        chase_furnish(conn, mid)
     return mid
 
 
@@ -127,6 +132,10 @@ def after_move(conn, m, t, x, y):
         # and what they see on the way, 40 ft round them, as far as the walls let them (app/vision.py)
         from .vision import seen_along
         _reveal_cells(conn, m["id"], seen_along(m, int(round(t["x"])), int(round(t["y"])), x, y, t["size"]))
+    if d.get("theme") == "chase":  # the hallway chase: deep enough in, the robot drops; all behind the blast door, they made it
+        from .chase import hero_moved
+        hero_moved(conn, m, t, x, y)
+        return None
     from .vision import has_vision
     if has_vision(m):
         sight_fight(conn, m)  # someone sees someone: a fight between them is about to start
@@ -254,6 +263,25 @@ def api_space(map_id):
     return jsonify(_maps().dm_state(map_id))
 
 
+@bp.post("/maps/<int:map_id>/chase")
+def api_chase(map_id):
+    """The DM runs the hallway chase by hand. {action: drop | slow | faster | escaped | reset}"""
+    from . import chase
+    action = str((request.get_json(silent=True) or {}).get("action") or "")
+    with tx() as conn:
+        if action == "drop":
+            chase.drop(conn, map_id)
+        elif action in ("slow", "faster"):
+            chase.slow(conn, map_id, 2 if action == "slow" else -2)
+        elif action == "escaped":
+            chase.decide(conn, map_id, "escaped")
+        elif action == "reset":
+            chase.reset(conn, map_id)
+        else:
+            raise F.ApiError("Pick what happens")
+    return jsonify(_maps().dm_state(map_id))
+
+
 @bp.post("/maps/<int:map_id>/next-level")
 def api_next(map_id):
     """The DM takes the party down the stairs now (or opens the next level to get it ready)."""
@@ -321,8 +349,13 @@ def api_reroll(map_id):
         d = m.get("dungeon")
         if not d:
             raise F.ApiError("That isn't a made-up map")
+        if d["theme"] == "chase" and (d.get("chase") or {}).get("dropped"):
+            from .chase import reset as chase_reset
+            chase_reset(conn, map_id)  # the robot and its fight go first
         g = generate(d["theme"], None, int(d.get("level") or 1))
         info = dict(d, **{k: g[k] for k in ("seed", "rooms", "start", "exit")})
+        if g.get("objects") is not None:
+            info["objects"] = g["objects"]
         conn.execute("UPDATE maps SET terrain = ?, dungeon = ?, cols = ?, rows = ?, revealed = ? WHERE id = ?",
                      (json.dumps(g["terrain"]), json.dumps(info), g["cols"], g["rows"], "0" * (g["cols"] * g["rows"]), map_id))
         gone = [r["id"] for r in conn.execute("SELECT t.id, t.character_id, t.combatant_id FROM map_tokens t WHERE t.map_id = ?", (map_id,))
@@ -338,6 +371,9 @@ def api_reroll(map_id):
         _reveal_box(conn, map_id, start["box"], True)
         look_around(conn, map_id)
         M._bump(conn, map_id)
+        if d["theme"] == "chase":  # new maze: its controls on the new walls, nobody hunted yet
+            from .chase import furnish as chase_furnish
+            chase_furnish(conn, map_id)
         if d["theme"] == "stronghold":  # new layout: the armies, the units and Steven placed again
             from .prison import clear
             from .unbounded import furnish as stronghold_furnish

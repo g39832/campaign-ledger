@@ -123,7 +123,7 @@ def _dm_reply(map_id, **extra):
 @bp.get("/api/chest-kinds")
 def api_kinds():
     return jsonify({"kinds": [{"key": k, "name": v["name"], "about": v["about"], "lock": v.get("lock", "")}
-                              for k, v in LOOT.CHESTS.items() if k not in ("drop", "papers", "abort", "escape", "breach")],
+                              for k, v in LOOT.CHESTS.items() if k not in ("drop", "papers", "abort", "escape", "breach", "shutter", "pipe", "cables", "crates")],
                     "cards": LOOT.CARDS, "rarities": [{"key": k, "name": LOOT.RARITY_NAME[k]} for k in LOOT.RARITIES]})
 
 
@@ -342,11 +342,11 @@ def api_play_open(chest_id):
         if not next_to(t, r["x"], r["y"]):
             raise F.ApiError("Walk up to it first: stand next to the chest", status=403)
         name = r["label"] or LOOT.CHESTS.get(r["kind"], LOOT.CHESTS["supply"])["name"]
-        silo_kind = r["kind"] in ("abort", "escape", "breach")  # the launch bay's controls, the ship's breaches
+        silo_kind = r["kind"] in ("abort", "escape", "breach", "shutter", "pipe", "cables", "crates")  # the launch bay's controls, the ship's breaches, the chase's controls
         story = None
         if silo_kind:  # the launch bay: refused once it's all over
-            from . import silo, space
-            story = space if r["kind"] == "breach" else silo
+            from . import chase, silo, space
+            story = space if r["kind"] == "breach" else chase if r["kind"] in chase.KINDS else silo
             story.use(conn, m, r, ch)
         if not r["opened"]:
             if r["locked_by"] and not LOOT.has_item(ch, r["locked_by"]) and not LOOT.has_item(ch, "Omega clearance badge"):

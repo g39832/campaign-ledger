@@ -41,6 +41,9 @@ THEMES = {
     "stronghold": {"name": "Steven's stronghold", "bg": "#2a2a22",
                    "about": "The battle for Steven's stronghold: the Unbounded line and its warriors, a clash with the Voss army across no man's "
                             "land, the execution yard and its execution units behind the gate, and Steven Voss in his war room."},
+    "chase": {"name": "Hallway chase", "bg": "#0b0d10",
+              "about": "The dark maintenance halls before Steven's war room: a maze where a broken hunter robot drops from the ceiling "
+                       "and chases the party to the blast door. Every hero moves, then it does; shutters, pipes, cables and crates slow it down."},
 }
 # what you can't walk through (doors and rubble you can)
 SOLID = {"wall", "pit", "water", "lava", "tree", "table", "rock",
@@ -510,6 +513,10 @@ def generate(theme="dungeon", seed=None, level=1):
     if theme in ("training", "stronghold"):  # after the Steven event (app/unbounded_layout.py)
         from . import unbounded_layout as U
         g = (U.generate_training if theme == "training" else U.generate_stronghold)(seed, path_len)
+        return dict(g, theme=theme, seed=seed, bg_color=THEMES[theme]["bg"])
+    if theme == "chase":  # the hallway chase before Steven: a maze (app/chase_layout.py)
+        from .chase_layout import generate as chase_generate
+        g = chase_generate(seed, path_len)
         return dict(g, theme=theme, seed=seed, bg_color=THEMES[theme]["bg"])
     if theme == "space":  # the chase: one ship in open space (app/space_layout.py)
         from .space_layout import generate as space_generate

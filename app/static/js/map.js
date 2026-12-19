@@ -91,6 +91,7 @@
     if (state.pings) view.setPings(state.pings);
     view.setZones(state.zones);
     ensureEnc(); if (!S.map.encounter_id) L.bossBar([]);
+    L.chaseFx(S.map.chase, MID); // the hallway chase: the hunter drops in, and talks
   }
 
   /* ---- a made-up map (dungeon, cave, prison): its rooms, shown or hidden to the players, and the stairs */
@@ -103,7 +104,7 @@
     if (action === "start" && window.FX) { FX.banner("Roll for initiative!", (s.room_fight.rolled || []).length + " rolled", "crit"); FX.sound("start"); }
     if (window.Dice && Dice.poll) Dice.poll();
   });
-  const THEME_NAME = { dungeon: "Dungeon", cave: "Cave", prison: "Prison", jungle: "Jungle", swamp: "Swamp", desert: "Desert ruins", ice: "Ice cavern", sewer: "Sewer", volcano: "Volcano", futureprison: "Abandoned prison", lab: "Laboratory", silo: "Missile silo", space: "Space chase", training: "Unbounded training grounds", stronghold: "Steven's stronghold" };
+  const THEME_NAME = { dungeon: "Dungeon", cave: "Cave", prison: "Prison", jungle: "Jungle", swamp: "Swamp", desert: "Desert ruins", ice: "Ice cavern", sewer: "Sewer", volcano: "Volcano", futureprison: "Abandoned prison", lab: "Laboratory", silo: "Missile silo", space: "Space chase", training: "Unbounded training grounds", stronghold: "Steven's stronghold", chase: "Hallway chase" };
   try { // just made on the Maps page: a little moment as it opens
     if (sessionStorage.getItem("map-made") === String(MID)) { sessionStorage.removeItem("map-made"); setTimeout(() => window.FX && FX.descend(S.map.name, "Your new map is ready"), 300); }
   } catch (e) { /* ignore */ }
@@ -146,6 +147,37 @@
         btn("Closer", "closer"), btn("Further", "further", "btn-quiet"),
         btn("Boarding pods now", "board", "", "Tap again: pods latch on"), btn("Hull breach now", "breach", "", "Tap again: a breach blows open"),
         btn("On his tail", "tail", "", "Tap again: they end right behind Steven"), btn("Lost him", "planet", "btn-quiet", "Tap again: they lose him in the clouds")));
+  }
+  /* The hallway chase before Steven: the hunter robot, how close it is, slow it, call it (app/chase.py). */
+  function chasePanel() {
+    const c = S.map.chase;
+    if (!c) return null;
+    const go = (action) => act("POST", "/api/maps/" + MID + "/chase", { action }, (st) => { if (st) { enc = null; apply(st); } });
+    const btn = (label, action, cls, confirm) => { const b = h("button", { type: "button", class: "btn btn-sm " + (cls || "") }, label);
+      if (confirm) L.armed(b, () => go(action), confirm); else b.onclick = () => go(action); return b; };
+    const watch = h("button", { type: "button", class: "btn btn-sm btn-quiet", onclick: () => window.FX && FX.hunterDrop() }, icon("play", "sm"), " Watch the drop");
+    if (c.outcome) return h("div", { class: "room-fight silo-box chase-box is-over" }, h("div", { class: "rf-head" }, icon("flag", "sm"), h("b", null, "They made it through the blast door.")),
+      h("p", { style: "margin:4px 0 8px" }, "The door slammed on the hunter's arm. Everyone got a handout. Steven's war room is next."),
+      h("div", { class: "row", style: "gap:6px;flex-wrap:wrap" }, btn("Undo: run it again", "reset", "btn-quiet", "Tap again: the robot goes, the halls go back"), watch));
+    if (!c.dropped) return h("div", { class: "room-fight silo-box chase-box" },
+      h("div", { class: "rf-head" }, icon("skull", "sm"), h("b", null, "The hunter is waiting in the ceiling")),
+      h("p", { style: "margin:4px 0 8px" }, "It drops behind the party when a hero walks a few squares into the maze (everyone sees it fall), and the chase starts at once: "
+        + "every hero moves, then it does. Its turns play themselves."),
+      h("div", { class: "row", style: "gap:6px;flex-wrap:wrap" }, btn("Drop it now", "drop", "btn-primary", "Tap again: it drops behind them"), watch));
+    const near = c.near == null ? null : c.near, close = near != null && near <= 8;
+    return h("div", { class: "room-fight silo-box chase-box" },
+      h("div", { class: "rf-head" }, icon("skull", "sm"), h("b", null, near == null ? "The hunter can't reach anyone" : "The hunter: " + near + " square" + (near === 1 ? "" : "s") + " from the nearest hero")),
+      h("div", { class: "chase-meter" + (close ? " is-close" : ""), "aria-hidden": "true" }, ...Array.from({ length: 10 }, (_, i) => h("span", { class: near != null && i >= Math.min(10, near) ? "is-on" : "" }))),
+      h("p", { style: "margin:4px 0 8px" }, (c.on ? "" : "The chase fight isn't running. ")
+        + "Behind the blast door: " + c.safe + " of " + c.heroes + ". "
+        + (c.stall ? "It's jammed: it loses its next move. " : "")
+        + (c.slow > 0 ? c.slow + " square" + (c.slow === 1 ? "" : "s") + " slower next move. " : c.slow < 0 ? -c.slow + " faster next move. " : "")
+        + (c.traps ? c.traps + " live cable trap" + (c.traps === 1 ? "" : "s") + " in the halls. " : "")
+        + "Controls used: " + c.used + "." + (c.last ? " Last move: " + c.last : "")),
+      h("div", { class: "row", style: "gap:6px;flex-wrap:wrap" },
+        btn("Slower (−2)", "slow"), btn("Faster (+2)", "faster", "btn-quiet"),
+        btn("They made it", "escaped", "", "Tap again: the blast door slams, the chase ends"),
+        btn("Reset the chase", "reset", "btn-quiet", "Tap again: the robot goes, the halls go back"), watch));
   }
   /* The Unbounded's training grounds: send training waves into the sparring ring (app/unbounded.py). */
   function arenaPanel() {
@@ -232,15 +264,21 @@
         h("button", { type: "button", class: "btn btn-sm" + (foes ? " btn-quiet" : ""), onclick: () => { $("#monster-panel").scrollIntoView({ behavior: "smooth", block: "start" }); setTimeout(() => $("#mon-q").focus(), 400); } },
           icon("map-pin", "sm"), " Add monsters")));
     box.replaceChildren(
-      h("h3", { class: "rule-head" }, (THEME_NAME[d.theme] || "Map") + (d.theme === "lab" ? " · floor " + d.level + " of 5" : d.theme === "silo" ? " · level " + d.level + " of 4" : ["space", "training", "stronghold"].includes(d.theme) ? "" : " · level " + d.level)),
+      h("h3", { class: "rule-head" }, (THEME_NAME[d.theme] || "Map") + (d.theme === "lab" ? " · floor " + d.level + " of 5" : d.theme === "silo" ? " · level " + d.level + " of 4" : ["space", "training", "stronghold", "chase"].includes(d.theme) ? "" : " · level " + d.level)),
       siloPanel(),
       spacePanel(),
+      chasePanel(),
       arenaPanel(),
       fightBox,
       joinBox,
       steps,
       h("div", { class: "row", style: "gap:6px;margin:4px 0 8px" }, newLayout),
-      h("p", { class: "faint", style: "font-size:.86rem;margin:0 0 6px" }, d.theme === "training"
+      h("p", { class: "faint", style: "font-size:.86rem;margin:0 0 6px" }, d.theme === "chase"
+        ? "The party starts at the maintenance hatch on the left. The blast door to Steven's war room is on the far right, through the maze. "
+          + "The hunter drops in behind them a few squares in. On the walls: emergency shutters, coolant pipes, live cables and stacked crates (amber lights): "
+          + "a hero next to one uses their action to slow the robot down. They can also throw junk at it (from their screen), or hurt it (every 10 damage: a square slower). "
+          + "It can't be destroyed: at 0 HP it reboots. Everyone behind the blast door ends it."
+        : d.theme === "training"
         ? "The party starts at the camp gate. Nobody's here to fight until you send a training wave into the sparring ring (above). "
           + "The weapon racks, archery range, obstacle course, healing tent and Seraphine's platform are there to play out training scenes."
         : d.theme === "stronghold"

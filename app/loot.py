@@ -115,6 +115,15 @@ CHESTS = {
     # the space chase (app/space.py): a hole in the hull, patched by a hero next to it (nothing inside)
     "breach": {"name": "Hull breach", "items": (0, 0), "odds": {"common": 100}, "types": [], "coins": None, "magic": 0,
                "about": "Patch it to stop the ship slowing down."},
+    # the hallway chase (app/chase.py): controls on the maze's walls that slow the hunter down (nothing inside)
+    "shutter": {"name": "Emergency shutter", "items": (0, 0), "odds": {"common": 100}, "types": [], "coins": None, "magic": 0,
+                "about": "Slam it across the hall: the hunter has to tear through it (that ends its move)."},
+    "pipe": {"name": "Coolant pipe", "items": (0, 0), "odds": {"common": 100}, "types": [], "coins": None, "magic": 0,
+             "about": "Burst it: the hall round it floods, each square costs the hunter 2 extra."},
+    "cables": {"name": "Live cables", "items": (0, 0), "odds": {"common": 100}, "types": [], "coins": None, "magic": 0,
+               "about": "Rip them down into the hall: the hunter stops dead when it walks into them."},
+    "crates": {"name": "Stacked crates", "items": (0, 0), "odds": {"common": 100}, "types": [], "coins": None, "magic": 0,
+               "about": "Topple them into the hall: each square of wreckage costs the hunter 2 extra."},
     "drop": {"name": "Dropped gear", "items": (0, 0), "odds": {"common": 100}, "types": [], "coins": None, "magic": 0,
              "about": "What a fallen enemy was carrying."},
 }

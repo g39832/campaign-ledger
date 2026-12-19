@@ -413,6 +413,25 @@ STRONGHOLD_MONSTERS = [
 ]
 STRONGHOLD_NAMES = [m["name"] for m in STRONGHOLD_MONSTERS]
 
+# The hallway chase before Steven (2026-12-19, app/chase.py): the broken hunter robot that drops out of the
+# ceiling and chases the party through the maze. Its turns play themselves (it always goes last).
+CHASE_MONSTERS = [
+    _m("Hunter Unit VX-9", "Medium construct (seven feet of scorched steel), unaligned", "8", 300, 17, "40 ft.", (20, 12, 18, 3, 10, 1), [
+        "Crushing Grip. Melee Weapon Attack: +6 to hit, reach 5 ft. Hit: 12 (2d8 + 3) bludgeoning damage, and the target is Grappled until the hunter's next turn, look punch.",
+    ], traits=["Malfunctioning. Each turn it rolls a d6: 1 it locks up and doesn't move, 2 it limps 20 ft., 3-5 it moves 40 ft., "
+               "6 OVERDRIVE: 55 ft. It always goes after every hero has moved, and its turn plays itself.",
+               "Hunter. It goes for the nearest hero it can reach through the halls, and grabs them if it ends next to them. "
+               "It can't get past the blast door.",
+               "Broken, Not Beaten. It can't be destroyed here: at 0 HP it crashes down and reboots at full HP, losing its next move. "
+               "Every 10 damage it takes costs it a square on its next move (up to 4).",
+               "Slow It Down. Shutters (it must tear through: that ends its move), coolant pipes and crates (each square costs it 2 extra), "
+               "live cables (it stops dead in them), or junk thrown at its eye (DC 12 Dexterity: 2 squares slower; a natural 20 jams it).",
+               "Homebrew enemy from the hallway chase before Steven."],
+       immunities="poison, psychic", condition_immunities="charmed, frightened, poisoned, prone",
+       senses="darkvision 120 ft., passive Perception 14", languages="understands Common; speaks in broken recordings"),
+]
+CHASE_NAMES = [m["name"] for m in CHASE_MONSTERS]
+
 # How each one fights (app/ai.py):
 #   target: nearest | weakest (lowest HP share) | isolated (farthest from its friends)
 #   style:  melee (walk up and hit) | ranged (stay at range, back off from melee) | kite (fly, never stay next to a foe) | adaptive

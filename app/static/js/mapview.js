@@ -23,6 +23,22 @@
     if (t.hp != null && t.max_hp) return t.hp > 0 && t.hp * 2 <= t.max_hp;
     return t.health === "bloodied";
   }
+  /** The hallway chase's hunter robot on its token: a scorched steel head, a cracked visor and one red eye. */
+  function drawHunter(ctx, cx, cy, r) {
+    ctx.save();
+    const g = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.35, r * 0.1, cx, cy, r);
+    g.addColorStop(0, "#5c6168"); g.addColorStop(0.6, "#2b2e33"); g.addColorStop(1, "#121316");
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, r * 0.9, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#0b0b0d"; // the visor slit
+    ctx.beginPath(); ctx.moveTo(cx - r * 0.62, cy - r * 0.12); ctx.lineTo(cx + r * 0.62, cy - r * 0.12); ctx.lineTo(cx + r * 0.5, cy + r * 0.12); ctx.lineTo(cx - r * 0.5, cy + r * 0.12); ctx.closePath(); ctx.fill();
+    const flick = 0.75 + 0.25 * Math.sin(performance.now() / 90) * Math.sin(performance.now() / 37);
+    ctx.fillStyle = "#ff2a1a"; ctx.shadowColor = "#ff2a1a"; ctx.shadowBlur = r * 0.9 * flick;
+    ctx.beginPath(); ctx.arc(cx + r * 0.12, cy, r * 0.13, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = "rgba(255,255,255,.28)"; ctx.lineWidth = Math.max(1, r * 0.05); // a crack across the plating
+    ctx.beginPath(); ctx.moveTo(cx - r * 0.55, cy - r * 0.6); ctx.lineTo(cx - r * 0.3, cy - r * 0.35); ctx.lineTo(cx - r * 0.38, cy - r * 0.2); ctx.stroke();
+    ctx.restore();
+  }
   function drawGrafts(ctx, cx, cy, r) {
     ctx.save();
     ctx.shadowColor = "rgba(110,255,140,.6)"; ctx.shadowBlur = r * 0.4; ctx.lineCap = "round"; ctx.lineJoin = "round";
@@ -192,6 +208,7 @@
     return [Math.round(cx * 2) / 2, Math.round(cy * 2) / 2];
   }
 
+  const CHASE_KINDS = { shutter: "#e0a822", pipe: "#5ec8ff", cables: "#ffe14d", crates: "#c98b4a" }; // the hallway chase's controls
   const GLIDE_FARTHEST = 24; // squares: farther than this a token just arrives (stairs, Party to start)
   class MapView {
     constructor(stage, opts) {
@@ -226,6 +243,7 @@
         if (fresh.size) { this.fade = { cells: fresh, t0: performance.now() }; }
       }
       if (first) this.glides.clear(); else { this.startGlides(tokens); this.noticeChests(this.map, map); }
+      this.hunterWalk(map, first);
       this.map = map; this.tokens = tokens;
       // the ground (terrain, grid, lights, chests) and the fog are drawn once into pictures and reused
       // every frame; they're drawn again only when they change (this is what keeps tablets smooth)
@@ -260,12 +278,28 @@
       }
       if (this.glides.size && !this.raf) this.raf = requestAnimationFrame(() => this.loop());
     }
+    /** The hallway chase: the hunter robot walks its token along the halls square by square, the way
+        it went (map.chase.path), instead of sliding straight through the maze's walls. */
+    hunterWalk(map, first) {
+      const p = map.chase && map.chase.path;
+      if (!p) return;
+      const seen = this.hunterSeen;
+      this.hunterSeen = p.n;
+      if (first || seen === undefined || seen === p.n || !p.cells || p.cells.length < 2) return;
+      if (document.hidden || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) return;
+      this.glides.set(p.token, { path: p.cells, t0: performance.now(), ms: Math.min(3200, 300 * (p.cells.length - 1)) });
+      if (!this.raf) this.raf = requestAnimationFrame(() => this.loop());
+    }
     /** Where a token is drawn right now, and how lifted it is (0 to 1) while it slides. */
     shownAt(t, now) {
       const g = this.glides.get(t.id);
       if (!g) return [t.x, t.y, 0];
       const k = ((now === undefined ? performance.now() : now) - g.t0) / g.ms;
       if (k >= 1) { this.glides.delete(t.id); return [t.x, t.y, 0]; }
+      if (g.path) { // stomping along the halls: one square at a time, a little bob on each step
+        const seg = g.path.length - 1, f = Math.max(0, k) * seg, i = Math.min(seg - 1, Math.floor(f)), u = f - i, a = g.path[i], b = g.path[i + 1];
+        return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, 0.5 * Math.abs(Math.sin(Math.PI * u))];
+      }
       const e = k <= 0 ? 0 : 1 - Math.pow(1 - k, 3);
       return [g.x + (t.x - g.x) * e, g.y + (t.y - g.y) * e, Math.sin(Math.PI * Math.max(0, k))];
     }
@@ -1332,6 +1366,7 @@
         if (c.kind === "papers") { this.drawPapers(c, cp, ox, oy); continue; }
         if (c.kind === "abort" || c.kind === "escape") { this.drawSiloControl(c, cp, ox, oy); continue; }
         if (c.kind === "breach") continue; // the hole (or its patch) is drawn as the ground
+        if (CHASE_KINDS[c.kind]) { this.drawChaseControl(c, cp, ox, oy); continue; }
         const [body, stripe, light] = CHEST_LOOK[c.kind] || CHEST_LOOK.supply;
         const small = c.kind === "drop", big = c.kind === "legendary" || c.kind === "vault";
         const w = cp * (small ? 0.56 : big ? 0.86 : 0.76), hgt = cp * (small ? 0.38 : 0.5);
@@ -1370,6 +1405,33 @@
         }
         ctx.restore();
       }
+    }
+    /** The hallway chase: a control on the wall that slows the hunter down. Lit up (amber) until a hero
+        uses it, then dark. A shutter's lever, a coolant valve, a junction box of live cables, a stack of crates. */
+    drawChaseControl(c, cp, ox, oy) {
+      const ctx = this.ctx, X = ox + c.x * cp, Y = oy + c.y * cp, used = !!c.opened, col = used ? "#5a5f66" : CHASE_KINDS[c.kind];
+      ctx.save();
+      if (c.hidden) ctx.globalAlpha = 0.5;
+      ctx.shadowColor = "rgba(0,0,0,.55)"; ctx.shadowBlur = cp * 0.12;
+      ctx.fillStyle = "#2b2f35"; ctx.fillRect(X + cp * 0.14, Y + cp * 0.14, cp * 0.72, cp * 0.72); ctx.shadowBlur = 0;
+      ctx.strokeStyle = col; ctx.lineWidth = cp * 0.05; ctx.strokeRect(X + cp * 0.14, Y + cp * 0.14, cp * 0.72, cp * 0.72);
+      ctx.fillStyle = col; ctx.strokeStyle = col;
+      if (!used) { ctx.shadowColor = col; ctx.shadowBlur = cp * 0.35; }
+      if (c.kind === "shutter") { // hazard stripes and a lever
+        for (let i = 0; i < 3; i++) ctx.fillRect(X + cp * (0.22 + i * 0.2), Y + cp * 0.22, cp * 0.1, cp * 0.16);
+        ctx.lineWidth = cp * 0.08; ctx.beginPath(); ctx.moveTo(X + cp * 0.5, Y + cp * 0.74);
+        ctx.lineTo(X + cp * (used ? 0.5 : 0.7), Y + cp * (used ? 0.74 - 0.001 : 0.48)); ctx.lineTo(X + cp * (used ? 0.3 : 0.7), Y + cp * (used ? 0.74 : 0.48)); ctx.stroke();
+      } else if (c.kind === "pipe") { // a valve wheel
+        ctx.lineWidth = cp * 0.06; ctx.beginPath(); ctx.arc(X + cp * 0.5, Y + cp * 0.5, cp * 0.22, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(X + cp * 0.28, Y + cp * 0.5); ctx.lineTo(X + cp * 0.72, Y + cp * 0.5); ctx.moveTo(X + cp * 0.5, Y + cp * 0.28); ctx.lineTo(X + cp * 0.5, Y + cp * 0.72); ctx.stroke();
+      } else if (c.kind === "cables") { // a lightning bolt on the junction box
+        ctx.beginPath(); ctx.moveTo(X + cp * 0.56, Y + cp * 0.2); ctx.lineTo(X + cp * 0.34, Y + cp * 0.54); ctx.lineTo(X + cp * 0.5, Y + cp * 0.54);
+        ctx.lineTo(X + cp * 0.42, Y + cp * 0.82); ctx.lineTo(X + cp * 0.68, Y + cp * 0.44); ctx.lineTo(X + cp * 0.52, Y + cp * 0.44); ctx.closePath(); ctx.fill();
+      } else { // crates stacked up
+        ctx.lineWidth = cp * 0.04;
+        [[0.22, 0.5], [0.5, 0.5], [0.36, 0.24]].forEach(([a, b]) => ctx.strokeRect(X + cp * a, Y + cp * b, cp * 0.26, cp * 0.26));
+      }
+      ctx.restore();
     }
     /** The launch bay: an abort key on its pedestal (red until it's turned, then green), and Steven's
         lift lever (amber until someone reaches it). */
@@ -1549,6 +1611,8 @@
       if (img && img.complete && img.naturalWidth) {
         ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, r * 0.86, 0, Math.PI * 2); ctx.clip();
         ctx.drawImage(img, cx - r, cy - r, r * 2, r * 2); ctx.restore();
+      } else if (this.map && this.map.chase && this.map.chase.robot_token === t.id) {
+        drawHunter(ctx, cx, cy, r);
       } else {
         ctx.fillStyle = t.kind === "pc" ? "#1d140a" : "#fff";
         ctx.font = `700 ${r * 0.8}px 'Alegreya SC', serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";

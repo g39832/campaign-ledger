@@ -1497,6 +1497,8 @@ def apply_hp(ctx, cid, data, by=None):
         enemy_down(ctx, ctx.combatant(cid))  # a prison enemy drops its gear on its square
         from .unbounded import enemy_down as wave_down
         wave_down(ctx, ctx.combatant(cid))  # the last of a training wave: XP for the party
+        from .chase import enemy_down as hunter_down
+        hunter_down(ctx, ctx.combatant(cid))  # the hallway chase's hunter can't be destroyed: it reboots
     return v
 
 

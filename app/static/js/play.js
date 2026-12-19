@@ -853,6 +853,7 @@
     $("#turns").replaceChildren(
       m && m.silo ? siloBox(m.silo) : null,
       m && m.space ? spaceBox(m.space) : null,
+      m && m.chase ? chaseBox(m.chase, ch) : null,
       fs ? h("div", { class: "room-fight" }, h("div", { class: "rf-head" }, icon("swords", "sm"), h("b", null, "Enemies in " + fs.room + "!")),
         h("p", { style: "margin:4px 0 0" }, (fs.what || fs.by + " walked in on them") + ". Hold still: the DM is rolling initiative.")) : null,
       ch && ch.in_fight ? L.reactionBox(ch, (kind, body) => me("react", Object.assign({ kind }, body)), { you: true, burn: !ch.my_turn }) : null,
@@ -1100,7 +1101,7 @@
     if (!box) return;
     if (!t || !m) { box.hidden = true; return; }
     const chests = (m.chests || []).filter((c) => nextTo(t, c.x, c.y));
-    const doors = Object.entries(m.terrain || {}).filter(([, v]) => DOOR_WORD[v]).map(([k, v]) => [k.split(",").map(Number), v])
+    const doors = Object.entries(m.terrain || {}).filter(([, v]) => DOOR_WORD[v] && !m.chase) // (the chase's slammed shutters aren't doors).map(([k, v]) => [k.split(",").map(Number), v])
       .filter(([[x, y]]) => nextTo(t, x, y));
     box.hidden = !chests.length && !doors.length;
     if (box.hidden) return;
@@ -1113,9 +1114,21 @@
         h("button", { type: "button", class: "btn btn-sm", "data-door": x + "," + y, onclick: () => openDoor(x, y) }, v === "panel" ? "Push it" : "Use a card"))));
   }
   // the missile silo's launch bay: turn an abort key, or stop Steven at his lift (app/silo.py)
-  const SILO_WORD = { abort: ["Turn the key", "Turned"], escape: ["Stop him!", "Reached"], breach: ["Patch it", "Patched"] };
+  const SILO_WORD = { abort: ["Turn the key", "Turned"], escape: ["Stop him!", "Reached"], breach: ["Patch it", "Patched"],
+    shutter: ["Slam it", "Slammed"], pipe: ["Burst it", "Burst"], cables: ["Rip them down", "Ripped down"], crates: ["Topple them", "Toppled"] };
+  const CHASE_HINT = { shutter: " · blocks the hall (for you too!)", pipe: " · floods the hall", cables: " · stops it dead", crates: " · blocks the hall with wreckage" };
   function siloRow(c) {
-    const s = S.map && (c.kind === "breach" ? null : S.map.silo), over = !!(s && s.outcome), [go, done] = SILO_WORD[c.kind];
+    const chase = !!CHASE_HINT[c.kind];
+    const s = S.map && (c.kind === "breach" ? null : chase ? S.map.chase : S.map.silo), over = !!(s && s.outcome), [go, done] = SILO_WORD[c.kind];
+    if (chase) return h("div", { class: "nearby-row" }, icon(L.CHEST_ICON[c.kind], "sm"),
+      h("span", { class: "grow" }, c.name, h("span", { class: "faint" }, c.opened ? " · " + done.toLowerCase() : CHASE_HINT[c.kind] + " · takes your action")),
+      h("button", { type: "button", class: "btn btn-sm btn-primary", "data-chest": c.id, disabled: c.opened || over,
+        onclick: async (ev) => {
+          ev.currentTarget.disabled = true;
+          try { await api("POST", "/api/play/chests/" + c.id + "/open", {}); if (window.FX) FX.sound(c.kind === "cables" ? "glitch" : "thud"); }
+          catch (e) { toast(e.message, "error"); if (window.FX) FX.sound("denied"); }
+          load(true);
+        } }, c.opened ? done : go));
     return h("div", { class: "nearby-row" }, icon(L.CHEST_ICON[c.kind], "sm"),
       h("span", { class: "grow" }, c.kind === "escape" ? "Steven Voss's escape lift" : c.name,
         h("span", { class: "faint" }, c.opened ? " · " + done.toLowerCase() : c.kind === "escape" ? " · the missiles will launch" : c.kind === "breach" ? " · takes your action" : "")),
@@ -1126,6 +1139,28 @@
           catch (e) { toast(e.message, "error"); if (window.FX) FX.sound("denied"); }
           load(true);
         } }, c.opened ? done : go));
+  }
+  // the hallway chase: how close the hunter is to you, and throwing junk at it (app/chase.py)
+  function chaseBox(c, ch) {
+    if (!c) return null;
+    if (c.outcome) return h("div", { class: "room-fight silo-box chase-box is-over" }, h("div", { class: "rf-head" }, icon("flag", "sm"), h("b", null, "You made it through the blast door.")));
+    if (!c.dropped) return null; // nothing yet: it's waiting in the ceiling
+    const mine = c.mine, safe = !!c.mine_safe, d = mine != null ? mine : c.near;
+    const close = d != null && d <= 8;
+    const throwBtn = h("button", { type: "button", class: "btn btn-sm", disabled: !(ch && ch.my_turn) || d == null || d > 6,
+      title: "Your action: d20 + Dexterity against DC 12. Hit: it's 2 squares slower next move", onclick: async (ev) => {
+        ev.currentTarget.disabled = true;
+        try { const r = await api("POST", "/api/play/chase/throw", {}); toast(r.text, r.hit ? "ok" : "info"); if (window.FX) FX.sound(r.hit ? "thud" : "denied"); }
+        catch (e) { toast(e.message, "error"); if (window.FX) FX.sound("denied"); }
+        load(true);
+      } }, icon("zap", "sm"), " Throw junk at it");
+    return h("div", { class: "room-fight silo-box chase-box" },
+      h("div", { class: "rf-head" }, icon("skull", "sm"), h("b", null, safe ? "You're behind the blast door. Safe." : d == null ? "Something is hunting you." : close ? "IT'S " + d + " SQUARE" + (d === 1 ? "" : "S") + " BEHIND YOU" : "It's " + d + " squares behind you")),
+      safe ? null : h("div", { class: "chase-meter" + (close ? " is-close" : ""), "aria-hidden": "true" }, ...Array.from({ length: 10 }, (_, i) => h("span", { class: d != null && i >= Math.min(10, d) ? "is-on" : "" }))),
+      h("p", { style: "margin:4px 0 6px" }, "Run for the blast door at the far end. Every hero moves, then it does. "
+        + "Amber lights on the walls are things to slow it: stand next to one and use your action."
+        + (c.stall ? " It's jammed: it loses its next move." : c.slow > 0 ? " It'll be " + c.slow + " square" + (c.slow === 1 ? "" : "s") + " slower next move." : "")),
+      safe ? null : h("div", { class: "row", style: "gap:6px;flex-wrap:wrap" }, throwBtn));
   }
   // the space chase: how far ahead Steven's shuttle is, and what the ship needs (app/space.py)
   function spaceBox(s) {
@@ -1220,6 +1255,7 @@
       if (s === stamp) return;
       const before = S;
       stamp = s; S = d; render(); nearby(); refreshLoot();
+      if (S.map) L.chaseFx(S.map.chase, S.map.id); // the hallway chase: the hunter drops in, and talks
       celebrate(before, d);
     } catch (e) {
       setStatus(false, e);

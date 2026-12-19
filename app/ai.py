@@ -582,6 +582,9 @@ def auto_enemies(ctx, depth=0):
     the turn on, and so on until it's a hero's turn (or 30 turns, so nothing can run away)."""
     from .campaigns import get_campaign
     from .combat import next_turn
+    from .chase import robot_turn
+    if robot_turn(ctx, depth):  # the hallway chase's hunter robot: its turn always plays itself
+        return
     if depth > 30 or ctx.enc["status"] != "active" or not get_campaign(ctx.enc["campaign_id"])["settings"]["loot"].get("auto_act"):
         return
     try:
