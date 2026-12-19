@@ -1116,7 +1116,7 @@
   // the missile silo's launch bay: turn an abort key, or stop Steven at his lift (app/silo.py)
   const SILO_WORD = { abort: ["Turn the key", "Turned"], escape: ["Stop him!", "Reached"], breach: ["Patch it", "Patched"],
     shutter: ["Slam it", "Slammed"], pipe: ["Burst it", "Burst"], cables: ["Rip them down", "Ripped down"], crates: ["Topple them", "Toppled"] };
-  const CHASE_HINT = { shutter: " · blocks the hall (for you too!)", pipe: " · floods the hall", cables: " · stops it dead", crates: " · blocks the hall with wreckage" };
+  const CHASE_HINT = { shutter: " · blocks the hall, for you as well", pipe: " · floods the hall", cables: " · stops it dead", crates: " · blocks the hall with wreckage" };
   function siloRow(c) {
     const chase = !!CHASE_HINT[c.kind];
     const s = S.map && (c.kind === "breach" ? null : chase ? S.map.chase : S.map.silo), over = !!(s && s.outcome), [go, done] = SILO_WORD[c.kind];
@@ -1143,22 +1143,21 @@
   // the hallway chase: how close the hunter is to you, and throwing junk at it (app/chase.py)
   function chaseBox(c, ch) {
     if (!c) return null;
-    if (c.outcome) return h("div", { class: "room-fight silo-box chase-box is-over" }, h("div", { class: "rf-head" }, icon("flag", "sm"), h("b", null, "You made it through the blast door.")));
+    if (c.outcome) return h("div", { class: "room-fight silo-box chase-box is-over" }, h("div", { class: "rf-head" }, h("b", null, "You made it through the blast door.")));
     if (!c.dropped) return null; // nothing yet: it's waiting in the ceiling
     const mine = c.mine, safe = !!c.mine_safe, d = mine != null ? mine : c.near;
-    const close = d != null && d <= 8;
     const throwBtn = h("button", { type: "button", class: "btn btn-sm", disabled: !(ch && ch.my_turn) || d == null || d > 6,
       title: "Your action: d20 + Dexterity against DC 12. Hit: it's 2 squares slower next move", onclick: async (ev) => {
         ev.currentTarget.disabled = true;
         try { const r = await api("POST", "/api/play/chase/throw", {}); toast(r.text, r.hit ? "ok" : "info"); if (window.FX) FX.sound(r.hit ? "thud" : "denied"); }
         catch (e) { toast(e.message, "error"); if (window.FX) FX.sound("denied"); }
         load(true);
-      } }, icon("zap", "sm"), " Throw junk at it");
+      } }, "Throw something at it");
     return h("div", { class: "room-fight silo-box chase-box" },
-      h("div", { class: "rf-head" }, icon("skull", "sm"), h("b", null, safe ? "You're behind the blast door. Safe." : d == null ? "Something is hunting you." : close ? "IT'S " + d + " SQUARE" + (d === 1 ? "" : "S") + " BEHIND YOU" : "It's " + d + " squares behind you")),
-      safe ? null : h("div", { class: "chase-meter" + (close ? " is-close" : ""), "aria-hidden": "true" }, ...Array.from({ length: 10 }, (_, i) => h("span", { class: d != null && i >= Math.min(10, d) ? "is-on" : "" }))),
+      h("div", { class: "rf-head" }, h("b", null, safe ? "You're behind the blast door." : d == null ? "Something is following you."
+        : d === 0 ? "It's right next to you." : "It's " + d + " square" + (d === 1 ? "" : "s") + " behind you.")),
       h("p", { style: "margin:4px 0 6px" }, "Run for the blast door at the far end. Every hero moves, then it does. "
-        + "Amber lights on the walls are things to slow it: stand next to one and use your action."
+        + "The amber lights on the walls mark things you can use to slow it down (stand next to one, use your action)."
         + (c.stall ? " It's jammed: it loses its next move." : c.slow > 0 ? " It'll be " + c.slow + " square" + (c.slow === 1 ? "" : "s") + " slower next move." : "")),
       safe ? null : h("div", { class: "row", style: "gap:6px;flex-wrap:wrap" }, throwBtn));
   }

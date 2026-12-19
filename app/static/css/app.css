@@ -730,17 +730,10 @@ mark { background: var(--brass-soft); color: inherit; padding: 0 1px; }
 .hu-sub.is-on { opacity: 1; }
 .fx-hunter-says { position: fixed; left: 50%; bottom: 15%; z-index: 9500; transform: translateX(-50%); max-width: calc(100vw - 32px); width: max-content;
   padding: 6px 14px 7px; background: rgba(0,0,0,.78); text-align: center; pointer-events: none; animation: bm-in .15s ease-out; }
-.fx-hunter-says .who { display: block; font: 500 .68rem var(--caps); font-style: normal; letter-spacing: .14em; color: #a59e8e; margin-bottom: 1px; }
 .fx-hunter-says.is-out { animation: bm-out .5s ease-in forwards; }
 /* the hallway chase's box (map page and player screen) */
-.chase-box { border-color: #8f3328; background: rgba(143, 51, 40, .08); }
-.chase-box .rf-head { color: #d4584a; letter-spacing: .02em; }
-.chase-box.is-over { border-color: var(--line, #666); background: transparent; }
-.chase-box.is-over .rf-head { color: inherit; }
-.chase-meter { display: flex; gap: 3px; margin: 6px 0 2px; }
-.chase-meter span { flex: 1; height: 8px; border-radius: 4px; background: rgba(128, 140, 160, .25); }
-.chase-meter .is-on { background: #c23a2b; }
-.chase-meter.is-close .is-on { background: #e0442f; }
+.chase-box { border-color: var(--line, #666); border-left: 3px solid #9a8a6a; background: transparent; }
+.chase-box .rf-head { color: inherit; }
 .fx-banner.is-out { animation: fx-out .35s ease-in forwards; }
 .fx-banner-title { font: 700 2rem/1.1 var(--caps); letter-spacing: .03em; color: #f3ead6; overflow-wrap: break-word; }
 .fx-banner-sub { font-size: .95rem; color: #c9b896; margin-top: 4px; overflow-wrap: break-word; }

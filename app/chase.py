@@ -1,6 +1,6 @@
 """The hallway chase before Steven (2026-12-19, Grayson's design). Before the party reaches Steven's war
 room they go through the maintenance halls under the stronghold: a dark maze (app/chase_layout.py).
-A broken Voss hunter robot drops out of the ceiling behind them ("You can run... but you can't hide")
+A broken Voss security robot drops out of the ceiling behind them ("You can run, but you can't hide")
 and chases them to the blast door at the far end.
 
 - It starts when a hero walks a few squares into the maze (or the DM taps "Drop it now"). Everyone
@@ -15,7 +15,7 @@ and chases them to the blast door at the far end.
     * pipe: burst a coolant pipe. The hall round it floods (coolant): every square costs it 2 extra.
     * cables: rip down live cables into the hall. The first time it walks into them it's shocked and stops dead.
     * crates: topple a stack of crates into the hall (rubble): each square costs it 2 extra.
-    * "Throw junk at it" (from the chase box, the robot within 30 ft): d20 + Dex vs DC 12. Hit: 2 squares
+    * "Throw something at it" (from the chase box, the robot within 30 ft): d20 + Dex vs DC 12. Hit: 2 squares
       slower next move; a natural 20 jams it (it loses its next move).
     * hurting it: every 10 damage it took since its last move costs it a square (up to 4). It can't be
       destroyed: at 0 HP it crashes down and reboots at full HP, losing its next move.
@@ -36,8 +36,9 @@ from .db import new_uid, now_iso, tx
 
 bp = Blueprint("chase", __name__, url_prefix="/api")
 
-ROBOT = "Hunter Unit VX-9"
-BASE_STEPS = 8          # 40 ft
+ROBOT = "Corridor Security Robot"
+BASE_STEPS = 5          # 25 ft: a little faster than the party (HERO_FT)
+HERO_FT = 20            # heroes move at most 20 ft a turn in the chase (Dash included): the halls are tight and dark
 THROW_DC = 12
 THROW_SLOW = 2
 DAMAGE_PER_SQUARE = 10
@@ -48,31 +49,29 @@ WORDS = {"shutter": "Emergency shutter", "pipe": "Coolant pipe", "cables": "Live
 
 # the malfunction roll (a d6 each turn): (steps, what the log says)
 GLITCH = {
-    1: (0, "SYSTEM ERROR: it locks up, twitching and sparking, and doesn't move"),
-    2: (4, "its leg servo grinds and stutters: it limps"),
-    3: (8, "it lurches after you"),
-    4: (8, "it stalks after you"),
-    5: (8, "it comes after you, steady and fast"),
-    6: (11, "OVERDRIVE: its eye flares white and it sprints"),
+    1: (0, "it locks up and stands there ticking"),
+    2: (3, "one knee won't bend: it drags the leg"),
+    3: (5, "it walks after you"),
+    4: (5, "it walks after you"),
+    5: (5, "it walks after you"),
+    6: (7, "something in its legs gives out and it runs"),
 }
 TAUNTS = [
-    "You can run... but you can't hide.",
-    "Target... reacquired.",
-    "W-w-why are you running?",
-    "I can hear your heartbeat.",
-    "There is no exit. There is no exit. There is no—",
-    "Mr. Voss sends his regards.",
-    "Error. Error. Err— I see you.",
-    "Come out, come out.",
-    "Hold still. This will only hurt forever.",
-    "You left footprints.",
+    "You can run, but you can't hide.",
+    "Please remain where you are.",
+    "Please do not run in the corridors.",
+    "You are not authorised to be in this area.",
+    "Please return to your cell.",
+    "A member of staff will be with you shortly.",
+    "Thank you for your patience.",
+    "Please keep your hands where I can see them.",
 ]
-DROP_LINE = "You can run... but you can't hide."
+DROP_LINE = "You can run, but you can't hide."
 
 ESCAPED = ("Through the blast door",
-           "You throw yourselves through the blast door and someone slams the release. The door crashes down — "
-           "right onto the hunter's arm. It screams in static, claws at the steel, and then the arm shears off "
-           "and the halls behind you go quiet.\n\nAhead, past one more door, you can hear Steven Voss's voice.")
+           "You get through the blast door and someone hits the release. It comes down on the robot's arm. "
+           "The arm keeps reaching for a while, then it stops. Through the steel you hear it, very calm: "
+           "\"Have a nice day.\" Then nothing.\n\nAhead, past one more door, you can hear Steven Voss's voice.")
 
 
 def _maps():
@@ -361,9 +360,9 @@ def drop(conn, map_id, by="The DM"):
     ctx = Ctx(conn, eid)
     roll_missing_initiative(ctx)
     start_fight(ctx)
-    ctx.log("system", "A ceiling panel bursts open behind you and something huge drops through it in a shower of sparks. "
+    ctx.log("system", "A ceiling panel bursts open behind you and something heavy drops through it. "
                       "One red lens clicks on. \"" + DROP_LINE + "\"")
-    ctx.log("system", "THE CHASE: every hero moves, then the hunter does. Get to the blast door at the far end. "
+    ctx.log("system", "The chase: every hero moves, then the robot does. Get to the blast door at the far end. "
                       "Shutters, coolant pipes, live cables and crates on the walls can slow it down (your action, standing next to one).")
     conn.execute("UPDATE encounters SET rev = rev + 1, updated_at = ? WHERE id = ?", (now_iso(), eid))
     m = M.map_dict(M._map_row(conn, map_id))
@@ -418,7 +417,7 @@ def decide(conn, map_id, outcome="escaped", by="The DM"):
                 held = {x["id"] for x in c["conditions"] if isinstance(x, dict) and x.get("note") == "Crushing Grip"}
                 if held:
                     drop_conditions(ctx, c, held, quiet=True)
-            ctx.log("system", f"{title}! The blast door slams on the hunter. ({by})")
+            ctx.log("system", f"{title}. The blast door comes down on the robot. ({by})")
             ctx.save_enc(status="ended", ended_at=now_iso())
             ctx.log("system", f"Encounter ended after {ctx.enc['round']} round{'s' if ctx.enc['round'] != 1 else ''}")
     ts = now_iso()
@@ -427,7 +426,7 @@ def decide(conn, map_id, outcome="escaped", by="The DM"):
     m = M.map_dict(M._map_row(conn, map_id))
     s = dict(info(m))
     s.update(outcome=outcome, by=by, at=ts, path=None)
-    _say(s, "N-n-no. Not— fair—")
+    _say(s, "Have a nice day.")
     _put(conn, m, s)
     M._bump(conn, map_id)
     return title
@@ -469,7 +468,7 @@ def slow(conn, map_id, n=2):
     m, s = _state(conn, map_id)
     s = dict(s, slow=max(-6, min(12, (s.get("slow") or 0) + int(n))))
     _put(conn, m, s)
-    _log(conn, m, f"The DM: the hunter is {abs(s['slow'])} square{'s' if abs(s['slow']) != 1 else ''} "
+    _log(conn, m, f"The DM: the robot is {abs(s['slow'])} square{'s' if abs(s['slow']) != 1 else ''} "
                   + ("slower" if s["slow"] >= 0 else "faster") + " on its next move")
     M._bump(conn, map_id)
 
@@ -530,12 +529,12 @@ def act(ctx, m, c, rnd=None):
     from_hurt = min(MAX_DAMAGE_SLOW, hurt // DAMAGE_PER_SQUARE)
     if (s.get("stall") or 0) > 0:
         s["stall"] -= 1
-        lines.append(f"{c['name']} is still jammed, sparking and twitching: it doesn't move this turn")
+        lines.append(f"{c['name']} is still standing there ticking: it doesn't move this turn")
         steps, path = 0, []
     else:
         r = dice.roll("1d6", rng=rnd)
         save_roll(conn, DMV, ctx.enc["campaign_id"], r, label="Malfunction roll", kind="check", subject=c["name"], ids=ids,
-                  outcome={1: "Locked up", 2: "Stutters", 6: "OVERDRIVE"}.get(r["total"], "Moves"))
+                  outcome={1: "Locks up", 2: "Limps", 6: "Runs"}.get(r["total"], "Moves"))
         base, what = GLITCH[r["total"]]
         off = (s.get("slow") or 0) + from_hurt
         steps = max(0, base - off) if base else 0
@@ -544,7 +543,7 @@ def act(ctx, m, c, rnd=None):
             why.append(f"{s['slow']} from what you did to it" if s["slow"] > 0 else f"{-s['slow']} faster (DM)")
         if from_hurt:
             why.append(f"{from_hurt} from the {hurt} damage it took")
-        lines.append(f"{c['name']} — malfunction roll {r['total']}: {what}"
+        lines.append(f"{c['name']}: malfunction roll {r['total']}: {what}"
                      + (f" ({steps} square{'s' if steps != 1 else ''}" + (", " + ", ".join(why) + " slower" if why else "") + ")" if base else ""))
         s["slow"] = 0
         path = []
@@ -563,12 +562,12 @@ def act(ctx, m, c, rnd=None):
     grabbed = _grab(ctx, m, c, here, rnd)
     # it speaks
     if grabbed:
-        _say(s, rnd.choice(["Got you.", "Found you.", "Hold still.", "There you are."]))
+        _say(s, rnd.choice(["Please hold still.", "Thank you for your cooperation.", "There you are."]))
     else:
         _say(s, rnd.choice(TAUNTS[1:]))
     ctx.log("system", f"{c['name']}: \"{s['say']['text']}\"")
     s["hp_mark"] = ctx.combatant(c["id"])["hp"]
-    s["last"] = " ".join(lines)[:300]
+    s["last"] = " ".join(x if x.endswith((".", "!", "?")) else x + "." for x in lines)[:300]
     m2 = M.map_dict(M._map_row(conn, m["id"]))
     d = m2["dungeon"]
     d["chase"] = s
@@ -609,7 +608,7 @@ def _walk(conn, ctx, m, s, me, here, steps, lines):
         if kind == "sealed":  # a slammed shutter: it tears it open, and that's its move done
             m["terrain"][key] = "rubble"
             terrain_changed = True
-            lines.append(f"{ROBOT} hits the shutter and tears it open with its bare hands — that stops it for this turn")
+            lines.append(f"{ROBOT} hits the shutter and pulls it open, which takes it the rest of its turn")
             break
         cost = COSTS.get(kind, 1)
         if cost > budget:
@@ -673,13 +672,13 @@ def enemy_down(ctx, c):
         return
     m = _chase_map(ctx.conn, ctx.enc["id"])
     ctx.set_vitals(c, hp=c["max_hp"], status="ok")
-    ctx.log("system", f"{c['name']} crashes to the floor in a shower of sparks... then its eye flickers back on. "
-                      "REBOOTING. It loses its next move, and it's at full HP again.")
+    ctx.log("system", f"{c['name']} drops to the floor and goes still. A few seconds later its lamp comes back on "
+                      "and it gets up. It loses its next move, and it's at full HP again.")
     if m is not None:
         s = dict(info(m))
         s["stall"] = max(1, s.get("stall") or 0)
         s["hp_mark"] = c["max_hp"]
-        _say(s, "R-r-rebooting... I am still here.")
+        _say(s, "Restarting. Please remain where you are.")
         _put(ctx.conn, m, s)
         _maps()._bump(ctx.conn, m["id"])
 
@@ -763,18 +762,24 @@ def api_throw():
         nat = roll.get("natural")
         hit = nat == 20 or (nat != 1 and roll["total"] >= THROW_DC)
         save_roll(conn, dict(ident, name=ch["name"]), m["campaign_id"], roll,
-                  label=f"Throw junk at the hunter (DC {THROW_DC})", kind="check", subject=ch["name"],
+                  label=f"Throw something at the robot (DC {THROW_DC})", kind="check", subject=ch["name"],
                   ids={"character_id": ch["id"], "encounter_id": m.get("encounter_id")}, outcome="JAMMED!" if nat == 20 else "Hit" if hit else "Miss")
         s = dict(s)
         if nat == 20:
             s["stall"] = max(1, s.get("stall") or 0)
-            text = f"{ch['name']} hurls a wrench straight into the hunter's eye ({roll['total']}): it jams! It loses its next move."
+            text = f"{ch['name']} hits the robot's lamp dead on ({roll['total']}). It stops to reset its sensors and loses its next move."
         elif hit:
             s["slow"] = (s.get("slow") or 0) + THROW_SLOW
-            text = f"{ch['name']} throws junk at the hunter ({roll['total']}): CLANG, right in the sensor. It'll be {THROW_SLOW} squares slower next move."
+            text = f"{ch['name']} hits the robot ({roll['total']}). It turns its head to find you. {THROW_SLOW} squares slower next move."
         else:
-            text = f"{ch['name']} throws junk at the hunter ({roll['total']}): it bounces off its plating."
+            text = f"{ch['name']} throws something at the robot ({roll['total']}). It doesn't notice."
         _put(conn, m, s)
         _log(conn, m, text)
         _maps()._bump(conn, m["id"])
     return jsonify({"hit": hit, "total": roll["total"], "jammed": nat == 20, "text": text})
+
+
+def hero_speed_cap(conn, encounter_id):
+    """HERO_FT while this encounter is a hallway chase (app/movement.py turn_info caps the heroes), else None."""
+    row = conn.execute("SELECT 1 FROM maps WHERE encounter_id = ? AND dungeon LIKE '%\"chase\"%'", (encounter_id,)).fetchone()
+    return HERO_FT if row else None

@@ -91,6 +91,12 @@ def turn_info(conn, cb_id):
     mine = row["current_id"] == row["cb_id"]
     done = _turn(row)
     speed = speed_ft(conn, row["character_id"]) if row["character_id"] else monster_speed(row)
+    capped = None
+    if row["character_id"]:
+        from .chase import hero_speed_cap
+        capped = hero_speed_cap(conn, row["eid"])
+        if capped and speed > capped:
+            speed = capped  # the hallway chase: 20 ft a turn, Dash or not
     held = held_by(conn, row)
     if held:
         speed = 0  # Grappled, Restrained, down...: they can't move at all
@@ -100,7 +106,7 @@ def turn_info(conn, cb_id):
     used = done.get("ft", 0) if mine else 0
     # "spent": movement locked in when they used an action (moving out, attacking and walking back
     # isn't free); "budget": what's left to move from where they stand since then
-    budget = max(0, speed * (2 if done.get("dash") else 1) - (done.get("spent", 0) if mine else 0))
+    budget = max(0, speed * (2 if done.get("dash") and not capped else 1) - (done.get("spent", 0) if mine else 0))
     return {"cb_id": row["cb_id"], "name": row["name"], "my_turn": mine, "speed": speed, "used": used, "dash": bool(done.get("dash")),
             "left": max(0, budget - used) if mine else 0, "budget": budget if mine else 0, "held": held, "spent": done.get("spent", 0) if mine else 0,
             "slowed": slowed[0] if slowed else None, "from": done.get("from") if mine else None}

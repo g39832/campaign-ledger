@@ -2,6 +2,7 @@
 robot drops from the ceiling behind the party; every hero moves, then it does (its turn plays itself);
 shutters, pipes, cables, crates and thrown junk slow it down; it can't be destroyed; everyone behind the
 blast door = they made it."""
+import json
 import random
 
 import pytest
@@ -127,7 +128,7 @@ def test_slowdowns_shutters_cables_and_reboot(app, api, joined):
         m["terrain"][f"{block[0]},{block[1]}"] = "sealed"
         lines = []
         path = C._walk(conn, ctx, m, dict(st), tok, here, 8, lines)
-        assert path == route[:1] and m["terrain"][f"{block[0]},{block[1]}"] == "rubble" and "tears it open" in " ".join(lines)
+        assert path == route[:1] and m["terrain"][f"{block[0]},{block[1]}"] == "rubble" and "pulls it open" in " ".join(lines)
         # live cables: it stops dead in them
         m["terrain"][f"{block[0]},{block[1]}"] = "cable"
         st2 = dict(st, traps={f"{block[0]},{block[1]}": "cables"})
@@ -173,7 +174,7 @@ def test_using_controls_and_throwing_junk(app, api, joined):
         api.post(f"/api/tokens/{me['id']}/move", {"x": x, "y": y, "free": True})
     random.seed(1)
     out = pa.post("/api/play/chase/throw", {})
-    assert "total" in out and ("slower" in out["text"] or "bounces" in out["text"] or "jams" in out["text"])
+    assert "total" in out and ("slower" in out["text"] or "notice" in out["text"] or "loses its next move" in out["text"])
 
 
 def _near_free(s, r):
@@ -207,3 +208,19 @@ def test_everyone_behind_the_blast_door_ends_it(api, joined):
     # and it can drop again
     s = api.post(f"/api/maps/{mid}/chase", {"action": "drop"})
     assert s["map"]["chase"]["dropped"] and s["map"]["chase"]["drop_id"] == 2
+
+
+def test_heroes_move_at_most_20_ft_in_the_chase_even_dashing(app, api, joined):
+    from app.db import get_db
+    from app.movement import turn_info
+    mid, s = _setup(api, joined)
+    api.post(f"/api/maps/{mid}/chase", {"action": "drop"})
+    s = api.get(f"/api/maps/{mid}")
+    enc = api.get(f"/api/encounters/{s['map']['encounter_id']}")
+    cur = enc["encounter"]["current_id"]
+    with app.app_context():
+        info = turn_info(get_db(), cur)
+        assert info["speed"] == C.HERO_FT and info["left"] == C.HERO_FT
+        conn = get_db()
+        conn.execute("UPDATE combatants SET moved = ? WHERE id = ?", (json.dumps({"round": enc["encounter"]["round"], "dash": True}), cur))
+        assert turn_info(conn, cur)["left"] == C.HERO_FT  # Dash doesn't help in the halls

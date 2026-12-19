@@ -433,7 +433,7 @@
     el.className = "fx-hunter";
     el.setAttribute("role", "status");
     const line = String(opts.line || "You can run... but you can't hide.");
-    const cut = line.indexOf("...") > 0 ? line.indexOf("...") + 3 : Math.ceil(line.length / 2);
+    const brk = line.indexOf("...") > 0 ? line.indexOf("...") + 3 : line.indexOf(",") > 0 ? line.indexOf(",") + 1 : Math.ceil(line.length / 2), cut = brk;
     const first = line.slice(0, cut).trim(), second = "..." + line.slice(cut).trim().replace(/^\.+\s*/, "");
     el.setAttribute("aria-label", "A broken hunter robot drops from the ceiling. It says: " + line);
     const cv = document.createElement("canvas");
@@ -532,7 +532,7 @@
 
     function glow() {
       if (back > 0) { const [x, y] = P(0, 0.2, 16), g = ctx.createRadialGradient(x, y, 0, x, y, Math.max(W, H) * 0.55);
-        g.addColorStop(0, `rgba(200,30,18,${0.75 * back})`); g.addColorStop(0.25, `rgba(120,14,8,${0.35 * back})`); g.addColorStop(1, "rgba(0,0,0,0)");
+        g.addColorStop(0, `rgba(150,104,52,${0.5 * back})`); g.addColorStop(0.25, `rgba(60,40,20,${0.25 * back})`); g.addColorStop(1, "rgba(0,0,0,0)");
         ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
     }
     function vignette() {
@@ -556,7 +556,7 @@
       const k = f() / rz, ox = W / 2 + rx * k, oy = cy() + FLOOR * k;
       const S = (p) => [ox + p[0] * k, oy - p[1] * k];
       const lt = lightAt(rz), rim = Math.max(1, k * 0.014);
-      const body = "rgb(11,11,13)", hi = `rgba(214,218,200,${Math.min(1, lt * 1.1)})`, red = `rgba(255,70,48,${0.9 * back})`;
+      const body = "rgb(11,11,13)", hi = `rgba(214,218,200,${Math.min(1, lt * 1.1)})`, warm = `rgba(196,150,96,${0.55 * back})`;
       // Its parts are gathered first and filled as one shape: the light catching its edges (pale from the tube
       // above, red from the lamp behind) as a slightly shifted copy, then the dark body over it. Details last.
       const parts = [], after = [];
@@ -582,7 +582,7 @@
       poly([[c[0] - 0.44, c[1] + 0.06], [c[0] - 0.1, c[1] + 0.12], [c[0] + 0.46, c[1] + 0.04], [c[0] + 0.3, c[1] - 0.2], [c[0] + 0.2, c[1] - 0.18],
         [p[0] + 0.12, p[1] + 0.12], [p[0] - 0.14, p[1] + 0.1], [c[0] - 0.3, c[1] - 0.22]]);
       // ribs and a piston showing through where the plate's gone
-      after.push(() => { ctx.strokeStyle = `rgba(214,218,200,${lt * 0.3})`; ctx.strokeStyle = back > 0 ? `rgba(255,70,48,${0.35 * back})` : ctx.strokeStyle; ctx.lineWidth = Math.max(1, k * 0.012);
+      after.push(() => { ctx.strokeStyle = `rgba(214,218,200,${lt * 0.3})`; ctx.strokeStyle = back > 0 ? `rgba(196,150,96,${0.18 * back})` : ctx.strokeStyle; ctx.lineWidth = Math.max(1, k * 0.012);
       for (let i = 0; i < 3; i++) { const v = p[1] + 0.16 + i * ((c[1] - p[1]) * 0.22); const A = S([-0.12 + c[0] * 0.5, v]), B = S([0.16 + c[0] * 0.5, v + 0.02]); ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.stroke(); } });
       limb([p[0] - 0.16, p[1] + 0.1], [c[0] - 0.24, c[1] - 0.1], 0.025, 0.02);
       // heavy shoulder plates
@@ -606,10 +606,10 @@
       const H2 = (u, v) => [u * k * 1.35, -v * k * 1.35];
       const headPath = () => { ctx.beginPath(); [[-0.13, 0.2], [0.14, 0.22], [0.16, 0.02], [0.06, -0.2], [-0.03, -0.22], [-0.14, 0.0]].forEach(([u, v], i) => { const q = H2(u, v + 0.16); (i ? ctx.lineTo : ctx.moveTo).call(ctx, q[0], q[1]); }); ctx.closePath(); };
       draw(() => { ctx.save(); ctx.translate(n[0], n[1]); ctx.rotate(pose.rot); headPath(); ctx.restore(); });
-      const lit = (rgb, a) => back > 0 ? `rgba(255,70,48,${a * back})` : `rgba(${rgb},${a * lt})`;
+      const lit = (rgb, a) => back > 0 ? `rgba(196,150,96,${a * 0.5 * back})` : `rgba(${rgb},${a * lt})`;
       // the passes (in the dark, only the lens shows)
       const seen = back > 0 || lt > 0.001;
-      if (back > 0) for (const [dx, dy] of [[-1, -0.5], [1, -0.5]]) { ctx.save(); ctx.translate(dx * rim * 1.5, dy * rim * 1.5); ctx.fillStyle = `rgba(255,70,48,${0.9 * back})`; parts.forEach((q) => { q(); ctx.fill(); }); ctx.restore(); }
+      if (back > 0) for (const [dx, dy] of [[1.2, -0.3]]) { ctx.save(); ctx.translate(dx * rim * 1.5, dy * rim * 1.5); ctx.fillStyle = `rgba(196,150,96,${0.55 * back})`; parts.forEach((q) => { q(); ctx.fill(); }); ctx.restore(); }
       if (lt > 0.02) { ctx.save(); ctx.translate(0, -rim); ctx.fillStyle = hi; parts.forEach((q) => { q(); ctx.fill(); }); ctx.restore(); }
       if (seen) { ctx.fillStyle = body; parts.forEach((q) => { q(); ctx.fill(); }); after.forEach((q) => q()); }
       ctx.save(); ctx.translate(n[0], n[1]); ctx.rotate(pose.rot);
@@ -620,11 +620,11 @@
       const eye = H2(0.05, 0.2);
       if (eyeOn) {
         const r = Math.max(1.6, k * 0.022);
-        ctx.shadowColor = "#ff3b26"; ctx.shadowBlur = Math.max(4, k * 0.05);
-        ctx.fillStyle = "#e0301e"; ctx.beginPath(); ctx.arc(eye[0], eye[1], r, 0, Math.PI * 2); ctx.fill();
-        ctx.shadowBlur = 0; ctx.fillStyle = "#ffe2d8"; ctx.beginPath(); ctx.arc(eye[0], eye[1], r * 0.38, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = "rgba(255,80,60,.35)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(eye[0] - r * 7, eye[1]); ctx.lineTo(eye[0] + r * 7, eye[1]); ctx.stroke();
-      } else if (seen) { ctx.fillStyle = "rgb(24,10,9)"; ctx.beginPath(); ctx.arc(eye[0], eye[1], Math.max(1.4, k * 0.02), 0, Math.PI * 2); ctx.fill(); }
+        // a plain work lamp in its face, not a glowing eye: a small off-white disc, a little bloom, a dirty lens
+        ctx.shadowColor = "rgba(255,244,214,.8)"; ctx.shadowBlur = Math.max(3, k * 0.03);
+        ctx.fillStyle = "#efe6cf"; ctx.beginPath(); ctx.arc(eye[0], eye[1], r, 0, Math.PI * 2); ctx.fill();
+        ctx.shadowBlur = 0; ctx.fillStyle = "rgba(90,80,60,.35)"; ctx.beginPath(); ctx.arc(eye[0] + r * 0.3, eye[1] - r * 0.2, r * 0.45, 0, Math.PI * 2); ctx.fill();
+      } else if (seen) { ctx.fillStyle = "rgb(30,29,26)"; ctx.beginPath(); ctx.arc(eye[0], eye[1], Math.max(1.4, k * 0.02), 0, Math.PI * 2); ctx.fill(); }
       ctx.restore();
     }
     function debris(rz) { // bits of the ceiling panel round where it landed
@@ -654,7 +654,7 @@
         const pose = Object.assign({}, CROUCH, snapped ? { rot: -0.42, head: [0.1, 1.16] } : {});
         robot(pose, 0.05 + (t > 3300 && t < 3330 ? 0.01 : 0), ROBOT_Z, t, t >= 4380);
       }
-      if (close) { glow(); robot(STAND, 0.12, 2.15, t, true); }
+      if (close) { glow(); robot(STAND, W > H ? 0.55 : 0.3, 1.75, t, true); }
       for (const s of sparks) { s.x += s.vx; s.y += s.vy; s.vy += s.k * 0.0016; s.life -= 0.04; }
       for (let i = sparks.length - 1; i >= 0; i--) if (sparks[i].life <= 0) sparks.splice(i, 1);
       ctx.strokeStyle = "rgba(255,214,150,.9)"; ctx.lineWidth = 1.2;
@@ -702,9 +702,8 @@
     const el = document.createElement("div");
     el.className = "fx-hunter-says";
     el.setAttribute("role", "status");
-    const who = document.createElement("span"); who.className = "who"; who.textContent = "VX-9";
     const t = document.createElement("span"); t.textContent = text;
-    el.append(who, t);
+    el.append(t);
     document.body.append(el);
     sound("servo");
     if (prefs.sounds && window.speechSynthesis) {

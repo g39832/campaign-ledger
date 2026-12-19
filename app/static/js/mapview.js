@@ -24,7 +24,7 @@
     return t.health === "bloodied";
   }
   /** The hallway chase's hunter robot on its token: a dark steel head seen from the front, long and narrow,
-      with one small red lens off-centre and a crack across the plate. */
+      with one small work lamp off-centre and a crack across the plate. */
   function drawHunter(ctx, cx, cy, r) {
     ctx.save();
     ctx.fillStyle = "#17181b"; ctx.beginPath(); ctx.arc(cx, cy, r * 0.9, 0, Math.PI * 2); ctx.fill();
@@ -34,8 +34,7 @@
     ctx.strokeStyle = "#5d6066"; ctx.lineWidth = Math.max(1, r * 0.04); // the top edge catching the light, and a crack
     ctx.beginPath(); ctx.moveTo(cx - r * 0.34, cy - r * 0.5); ctx.lineTo(cx + r * 0.36, cy - r * 0.54); ctx.stroke();
     ctx.strokeStyle = "#0a0a0b"; ctx.beginPath(); ctx.moveTo(cx - r * 0.22, cy - r * 0.48); ctx.lineTo(cx - r * 0.06, cy - r * 0.2); ctx.lineTo(cx - r * 0.18, cy + r * 0.04); ctx.stroke();
-    ctx.fillStyle = "#e0301e"; ctx.beginPath(); ctx.arc(cx + r * 0.14, cy - r * 0.08, Math.max(1.5, r * 0.11), 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#ffe2d8"; ctx.beginPath(); ctx.arc(cx + r * 0.14, cy - r * 0.08, Math.max(0.8, r * 0.04), 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#e8dfc6"; ctx.beginPath(); ctx.arc(cx + r * 0.14, cy - r * 0.08, Math.max(1.5, r * 0.11), 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
   function drawGrafts(ctx, cx, cy, r) {

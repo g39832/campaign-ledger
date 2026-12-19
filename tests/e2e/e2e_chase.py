@@ -91,7 +91,7 @@ with sync_playwright() as p:
     eid = s["map"]["encounter_id"]
     enc = call("GET", f"/api/encounters/{eid}")
     order = [c["name"] for c in enc["combatants"]]
-    check(enc["encounter"]["status"] == "active" and order[-1].startswith("Hunter Unit VX-9"), "the chase fight is on, the robot goes last")
+    check(enc["encounter"]["status"] == "active" and order[-1].startswith("Corridor Security Robot"), "the chase fight is on, the robot goes last")
     dm.wait_for_timeout(1500)
     check("from the nearest hero" in dm.locator(".chase-box").inner_text(), "DM: the panel shows how close it is")
     dm.screenshot(path=f"{SHOTS}/chase_5_dm_hunting_{engine.NAME}.png")
@@ -102,12 +102,12 @@ with sync_playwright() as p:
     ph0.screenshot(path=f"{SHOTS}/chase_5_phone_hunting_{engine.NAME}.png", full_page=True)
 
     # the heroes all end their turns: the robot walks the halls by itself and talks
-    before = [t for t in s["tokens"] if t["display"].startswith("Hunter Unit VX-9")][0]
-    heroes_in = [c for c in enc["combatants"] if not c["name"].startswith("Hunter Unit VX-9")]
+    before = [t for t in s["tokens"] if t["display"].startswith("Corridor Security Robot")][0]
+    heroes_in = [c for c in enc["combatants"] if not c["name"].startswith("Corridor Security Robot")]
     for _ in heroes_in:
         call("POST", f"/api/encounters/{eid}/next", {})
     s = call("GET", f"/api/maps/{mid}")
-    after = [t for t in s["tokens"] if t["display"].startswith("Hunter Unit VX-9")][0]
+    after = [t for t in s["tokens"] if t["display"].startswith("Corridor Security Robot")][0]
     log = " ".join(x["message"] for x in call("GET", f"/api/encounters/{eid}")["log"])
     check("Malfunction roll" in log or "malfunction roll" in log, "the robot rolled its malfunction roll")
     check(s["map"]["chase"]["path"]["n"] == 1, f"it took its turn by itself (moved {before['x']},{before['y']} -> {after['x']},{after['y']})")
