@@ -23,20 +23,19 @@
     if (t.hp != null && t.max_hp) return t.hp > 0 && t.hp * 2 <= t.max_hp;
     return t.health === "bloodied";
   }
-  /** The hallway chase's hunter robot on its token: a scorched steel head, a cracked visor and one red eye. */
+  /** The hallway chase's hunter robot on its token: a dark steel head seen from the front, long and narrow,
+      with one small red lens off-centre and a crack across the plate. */
   function drawHunter(ctx, cx, cy, r) {
     ctx.save();
-    const g = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.35, r * 0.1, cx, cy, r);
-    g.addColorStop(0, "#5c6168"); g.addColorStop(0.6, "#2b2e33"); g.addColorStop(1, "#121316");
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(cx, cy, r * 0.9, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#0b0b0d"; // the visor slit
-    ctx.beginPath(); ctx.moveTo(cx - r * 0.62, cy - r * 0.12); ctx.lineTo(cx + r * 0.62, cy - r * 0.12); ctx.lineTo(cx + r * 0.5, cy + r * 0.12); ctx.lineTo(cx - r * 0.5, cy + r * 0.12); ctx.closePath(); ctx.fill();
-    const flick = 0.75 + 0.25 * Math.sin(performance.now() / 90) * Math.sin(performance.now() / 37);
-    ctx.fillStyle = "#ff2a1a"; ctx.shadowColor = "#ff2a1a"; ctx.shadowBlur = r * 0.9 * flick;
-    ctx.beginPath(); ctx.arc(cx + r * 0.12, cy, r * 0.13, 0, Math.PI * 2); ctx.fill();
-    ctx.shadowBlur = 0;
-    ctx.strokeStyle = "rgba(255,255,255,.28)"; ctx.lineWidth = Math.max(1, r * 0.05); // a crack across the plating
-    ctx.beginPath(); ctx.moveTo(cx - r * 0.55, cy - r * 0.6); ctx.lineTo(cx - r * 0.3, cy - r * 0.35); ctx.lineTo(cx - r * 0.38, cy - r * 0.2); ctx.stroke();
+    ctx.fillStyle = "#17181b"; ctx.beginPath(); ctx.arc(cx, cy, r * 0.9, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#2a2c30"; ctx.strokeStyle = "#0a0a0b"; ctx.lineWidth = Math.max(1, r * 0.05);
+    ctx.beginPath(); [[-0.36, -0.52], [0.38, -0.56], [0.42, -0.04], [0.16, 0.6], [-0.08, 0.64], [-0.4, 0.02]]
+      .forEach(([u, v], i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, cx + u * r, cy + v * r)); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = "#5d6066"; ctx.lineWidth = Math.max(1, r * 0.04); // the top edge catching the light, and a crack
+    ctx.beginPath(); ctx.moveTo(cx - r * 0.34, cy - r * 0.5); ctx.lineTo(cx + r * 0.36, cy - r * 0.54); ctx.stroke();
+    ctx.strokeStyle = "#0a0a0b"; ctx.beginPath(); ctx.moveTo(cx - r * 0.22, cy - r * 0.48); ctx.lineTo(cx - r * 0.06, cy - r * 0.2); ctx.lineTo(cx - r * 0.18, cy + r * 0.04); ctx.stroke();
+    ctx.fillStyle = "#e0301e"; ctx.beginPath(); ctx.arc(cx + r * 0.14, cy - r * 0.08, Math.max(1.5, r * 0.11), 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#ffe2d8"; ctx.beginPath(); ctx.arc(cx + r * 0.14, cy - r * 0.08, Math.max(0.8, r * 0.04), 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
   function drawGrafts(ctx, cx, cy, r) {

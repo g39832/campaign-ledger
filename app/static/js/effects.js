@@ -191,6 +191,12 @@
     glitch: (a) => { // broken speaker: stuttering square bursts and static
       for (let i = 0; i < 7; i++) tone(a, { type: "square", from: 120 + Math.random() * 900, dur: 0.03 + Math.random() * 0.04, vol: 0.07, delay: i * 0.055 });
       noise(a, { dur: 0.4, vol: 0.12, freq: 5200 }); },
+    buzz: (a) => { tone(a, { type: "sawtooth", from: 100, to: 100, dur: 0.9, vol: 0.035 }); tone(a, { type: "square", from: 200, dur: 0.5, vol: 0.012 }); noise(a, { dur: 0.05, vol: 0.12, freq: 4000 }); },
+    pop: (a) => { noise(a, { dur: 0.08, vol: 0.45, freq: 5000 }); tone(a, { type: "square", from: 900, to: 90, dur: 0.12, vol: 0.08 }); for (let i = 0; i < 5; i++) noise(a, { dur: 0.03, vol: 0.15, freq: 6000, delay: 0.1 + i * 0.07 }); },
+    click: (a) => { noise(a, { dur: 0.025, vol: 0.4, freq: 7000 }); tone(a, { type: "square", from: 2400, to: 1800, dur: 0.03, vol: 0.06 }); },
+    stinger: (a) => { // the flash: a hard low hit and a scrape of metal
+      tone(a, { type: "sine", from: 70, to: 30, dur: 1.1, vol: 0.6 }); noise(a, { dur: 0.35, vol: 0.5, freq: 260 });
+      tone(a, { type: "sawtooth", from: 1100, to: 700, dur: 0.6, vol: 0.05 }); tone(a, { type: "sawtooth", from: 1170, to: 740, dur: 0.6, vol: 0.04 }); },
     alarm: (a) => { for (let i = 0; i < 3; i++) { tone(a, { type: "sawtooth", from: 420, to: 600, dur: 0.38, vol: 0.06, delay: i * 0.8 }); tone(a, { type: "sawtooth", from: 600, to: 420, dur: 0.38, vol: 0.06, delay: i * 0.8 + 0.4 }); } },
     scrap: (a) => { for (let i = 0; i < 8; i++) noise(a, { dur: 0.05, vol: 0.18, freq: 2500 + Math.random() * 3000, delay: i * 0.11 + Math.random() * 0.05 }); },
     clank: (a) => { tone(a, { type: "square", from: 1400 + Math.random() * 600, to: 900, dur: 0.07, vol: 0.06 }); noise(a, { dur: 0.06, vol: 0.2, freq: 3200 }); },
@@ -413,116 +419,299 @@
     return { close: go };
   }
 
-  /** The hallway chase (2026-12-19): the lights die in the maintenance hall, a red alarm turns, the ceiling
-     panel shakes, then bursts, and a broken hunter robot drops through it in a shower of sparks. It slams
-     down, straightens up, one red eye flickers on, and it speaks: "YOU CAN RUN... BUT YOU CAN'T HIDE."
-     About eight seconds; tap to skip. opts: {line, sub} */
-  const HUNTER_SVG = `<svg viewBox="0 0 200 260" aria-hidden="true"><defs>
-      <linearGradient id="hu-steel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4a3634"/><stop offset=".35" stop-color="#1c1d21"/><stop offset="1" stop-color="#060607"/></linearGradient>
-      <linearGradient id="hu-dark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c2f34"/><stop offset="1" stop-color="#0d0e10"/></linearGradient></defs>
-    <g class="hu-arm is-left"><path d="M58,92 L30,150 L36,206 L18,244 M36,206 L38,252 M36,206 L54,244" stroke="url(#hu-steel)" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-      <path d="M30,150 L36,206" stroke="#ff4b2b" stroke-width="2" opacity=".55" class="hu-wire"/></g>
-    <g class="hu-arm is-right"><path d="M142,92 L172,146 L166,200 L186,240 M166,200 L162,250 M166,200 L146,242" stroke="url(#hu-steel)" stroke-width="13" stroke-linecap="round" stroke-linejoin="round" fill="none"/></g>
-    <path d="M70,190 L62,250 M130,190 L140,250" stroke="url(#hu-dark)" stroke-width="18" stroke-linecap="round"/>
-    <path d="M52,84 Q100,62 148,84 L140,150 Q100,176 60,150 Z" fill="url(#hu-steel)" stroke="#0b0c0e" stroke-width="3"/>
-    <path d="M66,150 L134,150 L128,196 L72,196 Z" fill="url(#hu-dark)" stroke="#0b0c0e" stroke-width="3"/>
-    <path d="M78,96 L92,118 L86,132 M120,100 L112,124" stroke="#0b0c0e" stroke-width="2.5" fill="none" opacity=".8"/>
-    <circle cx="100" cy="128" r="9" fill="#1b0d0b" stroke="#0b0c0e" stroke-width="2"/><circle cx="100" cy="128" r="4" class="hu-core"/>
-    <g class="hu-head"><path d="M76,40 Q100,22 124,40 L122,74 Q100,84 78,74 Z" fill="url(#hu-steel)" stroke="#0b0c0e" stroke-width="3"/>
-      <path d="M80,52 L120,52 L116,62 L84,62 Z" fill="#050506"/>
-      <circle cx="106" cy="57" r="5" class="hu-eye"/><path d="M80,38 L72,24 L88,33 M118,36 L130,20 L114,31" fill="#141518" stroke="#0b0c0e" stroke-width="2"/>
-      <path d="M78,74 L84,84 L90,76 L96,86 L102,76 L108,86 L114,76 L120,84 L122,74" fill="none" stroke="#2a2b2f" stroke-width="3" stroke-linejoin="bevel"/></g>
-  </svg>`;
+  /** The hallway chase (2026-12-19, redrawn the same day): a short horror beat, drawn on a canvas. One failing
+     fluorescent tube lights a maintenance hall. The ceiling panel past it rattles; the tube dies; something
+     lands in the dark. When the light stutters back, a broken machine is crouched under the hole, head down.
+     It holds still. Its head snaps up and one small red lens comes on. Dark again, then a single flash: it's
+     standing right in front of you. Subtitles (and, with sounds on, its voice): "You can run... but you can't
+     hide." About nine seconds; tap to skip. opts: {line} */
   function hunterDrop(opts) {
     opts = opts || {};
     const old = document.querySelector(".fx-hunter"); if (old) old.remove();
-    const mk = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; };
-    const el = mk("div", "fx-hunter" + (calm() || !prefs.effects ? " is-calm" : ""));
+    const calmNow = calm() || !prefs.effects;
+    const el = document.createElement("div");
+    el.className = "fx-hunter";
     el.setAttribute("role", "status");
-    const line = opts.line || "YOU CAN RUN... BUT YOU CAN'T HIDE.";
-    el.setAttribute("aria-label", "A broken hunter robot drops from the ceiling: " + line);
-    const hall = mk("div", "hu-hall", `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M0,0 L36,34 L64,34 L100,0 M0,100 L36,70 L64,70 L100,100 M36,34 L36,70 M64,34 L64,70" class="hu-lines"/>
-      <path d="M10,9 L10,91 M20,19 L20,82 M28,26 L28,76 M90,9 L90,91 M80,19 L80,82 M72,26 L72,76" class="hu-ribs"/></svg>`);
-    const alarm = mk("div", "hu-alarm");
-    const panel = mk("div", "hu-panel");
-    const bits = [];
-    for (let i = 0; i < 6; i++) { const b = mk("div", "hu-bit"); panel.append(b); bits.push(b); }
-    const bot = mk("div", "hu-bot", HUNTER_SVG);
-    const dust = mk("div", "hu-dust");
-    const words = mk("div", "hu-words");
-    const say = mk("div", "hu-say");
-    const sub = mk("div", "hu-sub"); sub.textContent = opts.sub || "Hunter Unit VX-9 · RUN. Get to the blast door.";
-    words.append(say, sub);
-    el.append(hall, alarm, panel, bot, dust, words);
+    const line = String(opts.line || "You can run... but you can't hide.");
+    const cut = line.indexOf("...") > 0 ? line.indexOf("...") + 3 : Math.ceil(line.length / 2);
+    const first = line.slice(0, cut).trim(), second = "..." + line.slice(cut).trim().replace(/^\.+\s*/, "");
+    el.setAttribute("aria-label", "A broken hunter robot drops from the ceiling. It says: " + line);
+    const cv = document.createElement("canvas");
+    const sub = document.createElement("div"); sub.className = "hu-sub";
+    el.append(cv, sub);
     document.body.append(el);
-    let done = false;
+    const ctx = cv.getContext("2d");
+    let W = 0, H = 0, dpr = 1;
+    const size = () => { dpr = Math.min(2, window.devicePixelRatio || 1); W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + "px"; cv.style.height = H + "px"; };
+    size(); addEventListener("resize", size);
+    let done = false, raf = 0;
     const timers = [];
     const later = (ms, fn) => timers.push(setTimeout(() => { if (!done) fn(); }, ms));
-    ensureLayer(); layer.style.zIndex = "9700";
-    const go = () => { if (done) return; done = true; timers.forEach(clearTimeout); el.classList.add("is-out");
-      setTimeout(() => { el.remove(); if (!document.querySelector(".fx-hunter")) layer.style.zIndex = ""; }, 600); };
-    later(700, () => el.addEventListener("click", go));
-    const typeOut = (text, start, each) => { // the words come out of a broken speaker, a letter at a time, glitching
-      for (let i = 0; i <= text.length; i++) later(start + i * each, () => {
-        say.textContent = text.slice(0, i); say.setAttribute("data-text", say.textContent);
-        if (i % 5 === 0) sound("glitch");
-      });
-    };
-    if (el.classList.contains("is-calm")) { // no movement: it's just there, eye lit, and it says it
-      el.classList.add("is-dropped", "is-eye", "is-words");
-      say.textContent = line; say.setAttribute("data-text", line);
-      sound("thud"); later(300, () => sound("glitch"));
-      later(4500, go);
-      return { close: go };
+    const close = () => { if (done) return; done = true; timers.forEach(clearTimeout); cancelAnimationFrame(raf); removeEventListener("resize", size);
+      try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+      el.classList.add("is-out"); setTimeout(() => el.remove(), 700); };
+    later(700, () => el.addEventListener("click", close));
+    const say = (text, ms) => { sub.textContent = text; sub.classList.add("is-on"); later(ms, () => sub.classList.remove("is-on")); };
+
+    // ---- the world: a hall seen from inside it, x across, y down (floor +1.55, ceiling -1.35), z ahead
+    const FLOOR = 1.55, CEIL = -1.35, WALL = 1.4, TUBE = [3.0, 3.9], HOLE = [4.8, 5.6], ROBOT_Z = 5.25;
+    const f = () => Math.max(W * 0.5, H * 0.56);
+    const cy = () => H * 0.44;
+    const P = (x, y, z) => [W / 2 + x * f() / z, cy() + y * f() / z];
+    let L = 0, shake = [0, 0];
+    const lightAt = (z) => L * (0.04 + 0.96 / (1 + Math.pow(z - (TUBE[0] + TUBE[1]) / 2, 2) * 0.55)) / (1 + z * 0.06);
+    let back = 0; // a red emergency lamp far down the hall, behind it (the close-up is lit only by this)
+    const shade = (rgb, b) => `rgb(${Math.round(rgb[0] * b)},${Math.round(rgb[1] * b)},${Math.round(rgb[2] * b)})`;
+    const quad = (pts, fill) => { ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, p[0], p[1])); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); };
+
+    // a little film grain, made once
+    const grain = document.createElement("canvas"); grain.width = grain.height = 160;
+    { const g = grain.getContext("2d"), d = g.createImageData(160, 160);
+      for (let i = 0; i < d.data.length; i += 4) { const v = Math.random() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; }
+      g.putImageData(d, 0, 0); }
+
+    // the lights: [ms, level], held until the next one (a dead tube doesn't fade, it cuts)
+    const LIGHT = [[0, 0], [380, 0.85], [430, 0], [560, 1], [610, 0.15], [660, 1], [1880, 0], [2560, 0.55], [2610, 0], [2740, 1], [2790, 0.25],
+      [2850, 0.95], [3720, 0.7], [3770, 0.95], [4750, 0], [6320, 1], [6440, 0], [6520, 0.6], [6580, 0]];
+    const lightNow = (t) => { let v = 0; for (const [ms, lv] of LIGHT) { if (t >= ms) v = lv; else break; } return v ? v * (0.94 + 0.06 * Math.sin(t * 0.31)) : 0; };
+
+    // ---- the hall --------------------------------------------------------------------------------
+    function hall(t) {
+      if (!L) return; // the tube's out: nothing to see
+      const zs = []; for (let z = 0.55; z < 18; z *= 1.07) zs.push(z);
+      for (let i = zs.length - 2; i >= 0; i--) {
+        const a = zs[i], b = zs[i + 1], m = (a + b) / 2, lt = lightAt(m);
+        quad([P(-WALL, FLOOR, a), P(WALL, FLOOR, a), P(WALL, FLOOR, b), P(-WALL, FLOOR, b)], shade([52, 52, 50], lt));
+        quad([P(-WALL, CEIL, a), P(WALL, CEIL, a), P(WALL, CEIL, b), P(-WALL, CEIL, b)], shade([60, 61, 58], lt * 0.7));
+        quad([P(-WALL, CEIL, a), P(-WALL, FLOOR, a), P(-WALL, FLOOR, b), P(-WALL, CEIL, b)], shade([84, 86, 80], lt));
+        quad([P(WALL, CEIL, a), P(WALL, FLOOR, a), P(WALL, FLOOR, b), P(WALL, CEIL, b)], shade([80, 82, 77], lt));
+      }
+      ctx.lineWidth = 1;
+      // wall panel seams, floor grating, a kick rail along each wall
+      for (let z = 1.2; z < 18; z += 1.6) {
+        const lt = lightAt(z);
+        ctx.strokeStyle = shade([30, 31, 29], 0.4 + lt);
+        for (const x of [-WALL, WALL]) { const [ax, ay] = P(x, CEIL, z), [bx, by] = P(x, FLOOR, z); ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke(); }
+      }
+      for (let z = 0.8; z < 18; z += 0.45) {
+        const [ax, ay] = P(-WALL, FLOOR, z), [bx] = P(WALL, FLOOR, z);
+        ctx.strokeStyle = shade([22, 23, 21], 0.5 + lightAt(z)); ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, ay); ctx.stroke();
+      }
+      for (const x of [-WALL, WALL]) {
+        ctx.strokeStyle = shade([150, 150, 136], lightAt(3.5) * 0.7); ctx.lineWidth = Math.max(1, f() * 0.012);
+        const [ax, ay] = P(x, FLOOR - 0.35, 0.6), [bx, by] = P(x, FLOOR - 0.35, 18); ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+      }
+      // two pipes running along the ceiling
+      for (const x of [-1.05, 1.15]) {
+        for (let z = 0.7; z < 17; z += 0.35) {
+          const [ax, ay] = P(x, CEIL + 0.14, z), [bx, by] = P(x, CEIL + 0.14, z + 0.36);
+          ctx.strokeStyle = shade([60, 58, 52], 0.25 + lightAt(z) * 0.9); ctx.lineWidth = 0.16 * f() / z;
+          ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+          ctx.strokeStyle = shade([170, 168, 150], lightAt(z) * 0.6); ctx.lineWidth = 0.03 * f() / z;
+          ctx.beginPath(); ctx.moveTo(ax, ay - 0.06 * f() / z); ctx.lineTo(bx, by - 0.06 * f() / (z + 0.36)); ctx.stroke();
+        }
+      }
+      // the tube itself
+      quad([P(-0.09, CEIL + 0.02, TUBE[0]), P(0.09, CEIL + 0.02, TUBE[0]), P(0.09, CEIL + 0.02, TUBE[1]), P(-0.09, CEIL + 0.02, TUBE[1])],
+        L ? `rgba(238,244,228,${0.55 + 0.45 * L})` : "rgb(34,35,33)");
+      // the ceiling panel over there: rattling, then gone, hanging off one hinge
+      const burst = t >= 1880, rattle = t > 900 && t < 1880 ? (Math.random() - 0.5) * 0.03 : 0;
+      const hx = 0.55, lt = lightAt(HOLE[0]);
+      if (!burst) quad([P(-hx, CEIL + rattle, HOLE[0]), P(hx, CEIL + rattle, HOLE[0]), P(hx, CEIL + rattle, HOLE[1]), P(-hx, CEIL + rattle, HOLE[1])], shade([110, 112, 104], lt * 0.85));
+      else {
+        quad([P(-hx, CEIL, HOLE[0]), P(hx, CEIL, HOLE[0]), P(hx, CEIL, HOLE[1]), P(-hx, CEIL, HOLE[1])], "rgb(3,3,3)");
+        const sw = Math.sin(t / 380) * 0.06, len = HOLE[1] - HOLE[0];
+        quad([P(-hx, CEIL, HOLE[1]), P(hx, CEIL, HOLE[1]), P(hx + sw, CEIL + len * 0.97, HOLE[1] - len * 0.2), P(-hx + sw, CEIL + len * 0.97, HOLE[1] - len * 0.2)], shade([96, 98, 90], lt * 0.75));
+        ctx.lineWidth = Math.max(1, f() * 0.004);
+        [[-0.3, 0.9], [0.1, 1.25], [0.38, 0.7]].forEach(([x, drop], i) => { // cables hanging out of the hole
+          const s = Math.sin(t / (300 + i * 90) + i) * 0.05, [ax, ay] = P(x, CEIL, HOLE[0] + 0.3), [bx, by] = P(x + s, CEIL + drop, HOLE[0] + 0.3);
+          ctx.strokeStyle = shade([40, 40, 38], 0.3 + lt); ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(ax + (bx - ax) * 0.2, (ay + by) / 2, bx, by); ctx.stroke();
+        });
+      }
     }
-    const anim = (node, frames, o) => node.animate ? node.animate(frames, Object.assign({ fill: "forwards", easing: "ease-in-out" }, o)) : null;
-    // 1) the lights die, the alarm turns, something moves above the ceiling (0 - 1.9 s)
-    sound("alarm");
-    later(500, () => sound("servo"));
-    later(900, () => { el.classList.add("is-shaking"); sound("clank"); });
-    later(1300, () => { sound("clank"); sound("servo"); });
-    later(1650, () => sound("clank"));
-    // 2) the panel bursts and it drops (2 s)
-    later(2000, () => {
-      el.classList.remove("is-shaking"); el.classList.add("is-burst");
-      bits.forEach((b, i) => { const a = (i / bits.length) * Math.PI + Math.PI * 0.08, d = 120 + Math.random() * 160;
-        anim(b, [{ transform: "translate(0,0) rotate(0deg)", opacity: 1 },
-          { transform: `translate(${(Math.cos(a) * d * (i % 2 ? 1 : -1)).toFixed(0)}px, ${(200 + Math.random() * 260).toFixed(0)}px) rotate(${(Math.random() * 900 - 450).toFixed(0)}deg)`, opacity: 0 }],
-          { duration: 1100 + i * 60, easing: "cubic-bezier(.3,.1,.7,1)" }); });
-      burst(panel, "crit", 34);
-      anim(bot, [{ transform: "translate(-50%, -135%) scale(.9) rotate(-8deg)" }, { transform: "translate(-50%, 0%) scale(1.04, .92) rotate(0deg)", offset: 0.62 },
-        { transform: "translate(-50%, -3%) scale(.98, 1.03)", offset: 0.8 }, { transform: "translate(-50%, 0%) scale(1)" }], { duration: 760, easing: "cubic-bezier(.55,0,.9,.5)" });
-    });
-    later(2470, () => {
-      el.classList.add("is-dropped"); sound("thud");
-      anim(el, [{ transform: "translate(0,0)" }, { transform: "translate(-9px,6px)" }, { transform: "translate(8px,-5px)" }, { transform: "translate(-5px,3px)" }, { transform: "translate(0,0)" }], { duration: 480 });
-      anim(dust, [{ opacity: 0, transform: "translateX(-50%) scale(.4)" }, { opacity: 0.85, transform: "translateX(-50%) scale(1)", offset: 0.25 }, { opacity: 0, transform: "translateX(-50%) scale(1.5)" }], { duration: 1600, easing: "ease-out" });
-    });
-    // 3) it straightens up, twitching; the eye flickers on (3 - 4 s)
-    later(3000, () => { el.classList.add("is-rising"); sound("servo"); });
-    later(3500, () => { el.classList.add("is-eye"); sound("glitch"); });
-    // 4) it speaks (4.2 s on)
-    later(4200, () => el.classList.add("is-words"));
-    typeOut(line, 4300, 70);
-    later(4300 + line.length * 70 + 2600, go);
-    return { close: go };
+
+    function glow() {
+      if (back > 0) { const [x, y] = P(0, 0.2, 16), g = ctx.createRadialGradient(x, y, 0, x, y, Math.max(W, H) * 0.55);
+        g.addColorStop(0, `rgba(200,30,18,${0.75 * back})`); g.addColorStop(0.25, `rgba(120,14,8,${0.35 * back})`); g.addColorStop(1, "rgba(0,0,0,0)");
+        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
+    }
+    function vignette() {
+      const g = ctx.createRadialGradient(W / 2, H * 0.46, Math.min(W, H) * 0.2, W / 2, H * 0.46, Math.hypot(W, H) * 0.6);
+      g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,.88)"); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    }
+
+    // ---- the machine -------------------------------------------------------------------------------
+    // Poses in its own metres (u across, v up from the floor). Reverse-jointed legs, a long clamp arm on its
+    // left that drags, a right arm torn off at the elbow with cables hanging out, a long head on a thin neck.
+    const CROUCH = { pel: [0, 0.5], chest: [0.02, 0.98], neck: [0.06, 1.08], head: [0.08, 0.98], rot: 1.15,
+      hipL: [-0.2, 0.52], kneeL: [-0.55, 0.78], ankL: [-0.44, 0.2], footL: [-0.62, 0],
+      hipR: [0.2, 0.52], kneeR: [0.56, 0.82], ankR: [0.47, 0.22], footR: [0.66, 0],
+      shL: [-0.36, 1.0], elL: [-0.78, 0.62], wrL: [-0.74, 0.07], shR: [0.38, 1.02], elR: [0.62, 0.74], clampOpen: 0.25 };
+    const STAND = { pel: [0, 1.0], chest: [0.04, 1.62], neck: [0.1, 1.86], head: [0.16, 2.02], rot: -0.32,
+      hipL: [-0.2, 1.0], kneeL: [-0.36, 0.62], ankL: [-0.24, 0.26], footL: [-0.38, 0],
+      hipR: [0.2, 1.0], kneeR: [0.36, 0.66], ankR: [0.27, 0.28], footR: [0.4, 0],
+      shL: [-0.42, 1.68], elL: [-0.9, 1.92], wrL: [-1.02, 1.42], shR: [0.44, 1.7], elR: [0.66, 1.42], clampOpen: 0.7 };
+    const sparks = [];
+    function robot(pose, rx, rz, t, eyeOn) {
+      const k = f() / rz, ox = W / 2 + rx * k, oy = cy() + FLOOR * k;
+      const S = (p) => [ox + p[0] * k, oy - p[1] * k];
+      const lt = lightAt(rz), rim = Math.max(1, k * 0.014);
+      const body = "rgb(11,11,13)", hi = `rgba(214,218,200,${Math.min(1, lt * 1.1)})`, red = `rgba(255,70,48,${0.9 * back})`;
+      // Its parts are gathered first and filled as one shape: the light catching its edges (pale from the tube
+      // above, red from the lamp behind) as a slightly shifted copy, then the dark body over it. Details last.
+      const parts = [], after = [];
+      const draw = (path) => parts.push(path);
+      const limb = (a, b, w1, w2) => draw(() => {
+        const A = S(a), B = S(b), dx = B[0] - A[0], dy = B[1] - A[1], n = Math.hypot(dx, dy) || 1, nx = -dy / n, ny = dx / n;
+        ctx.beginPath(); ctx.moveTo(A[0] + nx * w1 * k, A[1] + ny * w1 * k); ctx.lineTo(B[0] + nx * w2 * k, B[1] + ny * w2 * k);
+        ctx.lineTo(B[0] - nx * w2 * k, B[1] - ny * w2 * k); ctx.lineTo(A[0] - nx * w1 * k, A[1] - ny * w1 * k); ctx.closePath();
+        ctx.moveTo(B[0] + w2 * k, B[1]); ctx.arc(B[0], B[1], w2 * k, 0, Math.PI * 2);
+      });
+      const poly = (pts) => draw(() => { ctx.beginPath(); pts.forEach((p, i) => { const q = S(p); (i ? ctx.lineTo : ctx.moveTo).call(ctx, q[0], q[1]); }); ctx.closePath(); });
+      // legs (back to front): thigh, shin, the long reversed foot, three toes
+      for (const s of ["L", "R"]) {
+        limb(pose["hip" + s], pose["knee" + s], 0.11, 0.08);
+        limb(pose["knee" + s], pose["ank" + s], 0.07, 0.05);
+        limb(pose["ank" + s], pose["foot" + s], 0.04, 0.025);
+        const ft = pose["foot" + s], d = s === "L" ? -1 : 1;
+        [[0.16, 0.0], [0.12, 0.04], [0.06, 0.07]].forEach(([a, b]) => limb(ft, [ft[0] + d * a, b * 0.2], 0.018, 0.008));
+      }
+      // the pelvis block and the torso: wide shoulders, a pinched waist, a plate missing on its right side
+      const p = pose.pel, c = pose.chest;
+      poly([[p[0] - 0.24, p[1] + 0.02], [p[0] + 0.22, p[1]], [p[0] + 0.16, p[1] - 0.14], [p[0] - 0.18, p[1] - 0.12]]);
+      poly([[c[0] - 0.44, c[1] + 0.06], [c[0] - 0.1, c[1] + 0.12], [c[0] + 0.46, c[1] + 0.04], [c[0] + 0.3, c[1] - 0.2], [c[0] + 0.2, c[1] - 0.18],
+        [p[0] + 0.12, p[1] + 0.12], [p[0] - 0.14, p[1] + 0.1], [c[0] - 0.3, c[1] - 0.22]]);
+      // ribs and a piston showing through where the plate's gone
+      after.push(() => { ctx.strokeStyle = `rgba(214,218,200,${lt * 0.3})`; ctx.strokeStyle = back > 0 ? `rgba(255,70,48,${0.35 * back})` : ctx.strokeStyle; ctx.lineWidth = Math.max(1, k * 0.012);
+      for (let i = 0; i < 3; i++) { const v = p[1] + 0.16 + i * ((c[1] - p[1]) * 0.22); const A = S([-0.12 + c[0] * 0.5, v]), B = S([0.16 + c[0] * 0.5, v + 0.02]); ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.stroke(); } });
+      limb([p[0] - 0.16, p[1] + 0.1], [c[0] - 0.24, c[1] - 0.1], 0.025, 0.02);
+      // heavy shoulder plates
+      [[pose.shL, -1], [pose.shR, 1]].forEach(([sp, d]) => poly([[sp[0] - 0.16 * d, sp[1] + 0.1], [sp[0] + 0.14 * d, sp[1] + 0.16], [sp[0] + 0.2 * d, sp[1] - 0.04], [sp[0] - 0.04 * d, sp[1] - 0.14]]));
+      // the clamp arm (its left, our right of centre... it's facing us, so on screen left)
+      limb(pose.shL, pose.elL, 0.1, 0.075); limb(pose.elL, pose.wrL, 0.085, 0.05);
+      const w = pose.wrL, ang = Math.atan2(w[1] - pose.elL[1], w[0] - pose.elL[0]);
+      [-1, 0, 1].forEach((side) => { const a = ang + side * pose.clampOpen, mid = [w[0] + Math.cos(a) * 0.14, w[1] + Math.sin(a) * 0.14];
+        limb(w, mid, 0.03, 0.022); limb(mid, [mid[0] + Math.cos(a - side * 0.6) * 0.12, mid[1] + Math.sin(a - side * 0.6) * 0.12], 0.022, 0.006); });
+      // the torn-off arm: a stump, cables hanging out of it, now and then a spark
+      limb(pose.shR, pose.elR, 0.1, 0.085);
+      const e = S(pose.elR);
+      after.push(() => { ctx.strokeStyle = `rgba(30,30,32,1)`; ctx.lineWidth = Math.max(1, k * 0.012);
+      [[0.32, -0.02], [0.45, 0.05], [0.26, 0.09]].forEach(([drop, dx], i) => { const s = Math.sin(t / (240 + i * 70) + i) * 0.04 * k;
+        ctx.beginPath(); ctx.moveTo(e[0] + dx * k, e[1]); ctx.quadraticCurveTo(e[0] + dx * k + s, e[1] + drop * k * 0.6, e[0] + dx * k * 1.6 + s, e[1] + drop * k); ctx.stroke(); }); });
+      if (Math.random() < 0.06) for (let i = 0; i < 5; i++) sparks.push({ x: e[0] + 0.05 * k, y: e[1] + 0.1 * k, vx: (Math.random() - 0.3) * k * 0.02, vy: -Math.random() * k * 0.015, life: 1, k });
+      // the neck: two thin rods
+      limb([pose.chest[0] - 0.05, pose.chest[1] + 0.08], pose.neck, 0.02, 0.016); limb([pose.chest[0] + 0.08, pose.chest[1] + 0.08], pose.neck, 0.016, 0.014);
+      // the head: long and narrow, a cracked faceplate, one lens off-centre
+      const n = S(pose.neck);
+      const H2 = (u, v) => [u * k * 1.35, -v * k * 1.35];
+      const headPath = () => { ctx.beginPath(); [[-0.13, 0.2], [0.14, 0.22], [0.16, 0.02], [0.06, -0.2], [-0.03, -0.22], [-0.14, 0.0]].forEach(([u, v], i) => { const q = H2(u, v + 0.16); (i ? ctx.lineTo : ctx.moveTo).call(ctx, q[0], q[1]); }); ctx.closePath(); };
+      draw(() => { ctx.save(); ctx.translate(n[0], n[1]); ctx.rotate(pose.rot); headPath(); ctx.restore(); });
+      const lit = (rgb, a) => back > 0 ? `rgba(255,70,48,${a * back})` : `rgba(${rgb},${a * lt})`;
+      // the passes (in the dark, only the lens shows)
+      const seen = back > 0 || lt > 0.001;
+      if (back > 0) for (const [dx, dy] of [[-1, -0.5], [1, -0.5]]) { ctx.save(); ctx.translate(dx * rim * 1.5, dy * rim * 1.5); ctx.fillStyle = `rgba(255,70,48,${0.9 * back})`; parts.forEach((q) => { q(); ctx.fill(); }); ctx.restore(); }
+      if (lt > 0.02) { ctx.save(); ctx.translate(0, -rim); ctx.fillStyle = hi; parts.forEach((q) => { q(); ctx.fill(); }); ctx.restore(); }
+      if (seen) { ctx.fillStyle = body; parts.forEach((q) => { q(); ctx.fill(); }); after.forEach((q) => q()); }
+      ctx.save(); ctx.translate(n[0], n[1]); ctx.rotate(pose.rot);
+      if (!seen) ctx.globalAlpha = 0;
+      ctx.strokeStyle = lit("214,218,200", 0.45); ctx.lineWidth = Math.max(1, k * 0.008);
+      ctx.beginPath(); const c1 = H2(-0.08, 0.34), c2 = H2(-0.02, 0.24), c3 = H2(-0.07, 0.14); ctx.moveTo(c1[0], c1[1]); ctx.lineTo(c2[0], c2[1]); ctx.lineTo(c3[0], c3[1]); ctx.stroke();
+      ctx.globalAlpha = 1;
+      const eye = H2(0.05, 0.2);
+      if (eyeOn) {
+        const r = Math.max(1.6, k * 0.022);
+        ctx.shadowColor = "#ff3b26"; ctx.shadowBlur = Math.max(4, k * 0.05);
+        ctx.fillStyle = "#e0301e"; ctx.beginPath(); ctx.arc(eye[0], eye[1], r, 0, Math.PI * 2); ctx.fill();
+        ctx.shadowBlur = 0; ctx.fillStyle = "#ffe2d8"; ctx.beginPath(); ctx.arc(eye[0], eye[1], r * 0.38, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "rgba(255,80,60,.35)"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(eye[0] - r * 7, eye[1]); ctx.lineTo(eye[0] + r * 7, eye[1]); ctx.stroke();
+      } else if (seen) { ctx.fillStyle = "rgb(24,10,9)"; ctx.beginPath(); ctx.arc(eye[0], eye[1], Math.max(1.4, k * 0.02), 0, Math.PI * 2); ctx.fill(); }
+      ctx.restore();
+    }
+    function debris(rz) { // bits of the ceiling panel round where it landed
+      const lt = lightAt(rz);
+      [[-0.9, 0.3, 0.22], [0.75, -0.2, 0.3], [-0.3, 0.55, 0.14], [1.0, 0.45, 0.18], [0.2, -0.45, 0.12]].forEach(([x, dz, s]) => {
+        const z = rz + dz; quad([P(x - s, FLOOR, z - s * 0.4), P(x + s, FLOOR, z - s * 0.2), P(x + s * 0.7, FLOOR, z + s * 0.5), P(x - s * 0.8, FLOOR, z + s * 0.3)], shade([96, 98, 90], lt * 0.8));
+      });
+    }
+
+    // ---- the cut ------------------------------------------------------------------------------------
+    const t0 = performance.now();
+    function frame(now) {
+      if (done) return;
+      const t = calmNow ? 3300 : now - t0;
+      L = calmNow ? 0.9 : lightNow(t);
+      back = calmNow ? 0 : t >= 6320 ? Math.min(1, (t - 6320) / 120) * (0.85 + 0.15 * Math.sin(t / 90)) : 0;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const sh = t > 2000 && t < 2400 ? (2400 - t) / 400 : t > 6320 && t < 6600 ? (6600 - t) / 280 : 0;
+      shake = sh ? [(Math.random() - 0.5) * 14 * sh, (Math.random() - 0.5) * 10 * sh] : [0, 0];
+      ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+      ctx.save(); ctx.translate(shake[0], shake[1]);
+      hall(t);
+      const close = t >= 6320, landed = t >= 2000;
+      if (landed && !close) {
+        debris(ROBOT_Z);
+        const snapped = t >= 4300;
+        const pose = Object.assign({}, CROUCH, snapped ? { rot: -0.42, head: [0.1, 1.16] } : {});
+        robot(pose, 0.05 + (t > 3300 && t < 3330 ? 0.01 : 0), ROBOT_Z, t, t >= 4380);
+      }
+      if (close) { glow(); robot(STAND, 0.12, 2.15, t, true); }
+      for (const s of sparks) { s.x += s.vx; s.y += s.vy; s.vy += s.k * 0.0016; s.life -= 0.04; }
+      for (let i = sparks.length - 1; i >= 0; i--) if (sparks[i].life <= 0) sparks.splice(i, 1);
+      ctx.strokeStyle = "rgba(255,214,150,.9)"; ctx.lineWidth = 1.2;
+      sparks.forEach((s) => { ctx.globalAlpha = Math.max(0, s.life); ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - s.vx * 2, s.y - s.vy * 2); ctx.stroke(); });
+      ctx.globalAlpha = 1;
+      ctx.restore();
+      vignette();
+      // grain over everything
+      ctx.globalAlpha = 0.07; ctx.globalCompositeOperation = "overlay";
+      const gx = -Math.random() * 160, gy = -Math.random() * 160;
+      for (let x = gx; x < W; x += 160) for (let y = gy; y < H; y += 160) ctx.drawImage(grain, x, y);
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+      if (!calmNow) raf = requestAnimationFrame(frame);
+    }
+    raf = requestAnimationFrame(frame);
+
+    const speak = (text) => {
+      if (!prefs.sounds || !window.speechSynthesis) return;
+      try { const u = new SpeechSynthesisUtterance(text); u.pitch = 0.1; u.rate = 0.62; u.volume = Math.min(1, prefs.volume * 1.4); speechSynthesis.speak(u); } catch (e) { /* ignore */ }
+    };
+    if (calmNow) {
+      say(line, 4200); speak(line);
+      later(4600, close);
+      return { close };
+    }
+    // the sounds, on the cut
+    later(370, () => sound("buzz")); later(650, () => sound("buzz"));
+    later(950, () => sound("clank")); later(1250, () => sound("clank")); later(1500, () => sound("servo")); later(1700, () => sound("clank"));
+    later(1880, () => { sound("pop"); for (let i = 0; i < 14; i++) { const [x, y] = P(0, CEIL + 0.02, 3.45); sparks.push({ x, y, vx: (Math.random() - 0.5) * 6, vy: Math.random() * 2, life: 1, k: f() / 3.4 }); } });
+    later(2000, () => sound("thud"));
+    later(2740, () => sound("buzz"));
+    later(3300, () => sound("servo"));
+    later(4300, () => { sound("click"); sound("servo"); });
+    later(5000, () => { say(first, 1250); speak(first.replace(/\.+$/, "")); });
+    later(6320, () => sound("stinger"));
+    later(6650, () => { say(second, 2100); speak(second.replace(/^\.+/, "")); });
+    later(9100, close);
+    return { close };
   }
 
-  /** The hunter says something on its turn: a glitching red line across the top of the screen. */
+  /** The hunter says something on its turn: a subtitle along the bottom of the screen (and its voice). */
   function hunterSays(text) {
     if (!text) return;
     const old = document.querySelector(".fx-hunter-says"); if (old) old.remove();
     const el = document.createElement("div");
-    el.className = "fx-hunter-says" + (calm() || !prefs.effects ? " is-calm" : "");
+    el.className = "fx-hunter-says";
     el.setAttribute("role", "status");
-    const t = document.createElement("span");
-    t.textContent = text; t.setAttribute("data-text", text);
-    el.append(t);
+    const who = document.createElement("span"); who.className = "who"; who.textContent = "VX-9";
+    const t = document.createElement("span"); t.textContent = text;
+    el.append(who, t);
     document.body.append(el);
-    sound("glitch");
-    setTimeout(() => el.classList.add("is-out"), 3200);
-    setTimeout(() => el.remove(), 3800);
+    sound("servo");
+    if (prefs.sounds && window.speechSynthesis) {
+      try { const u = new SpeechSynthesisUtterance(text); u.pitch = 0.1; u.rate = 0.66; u.volume = Math.min(1, prefs.volume * 1.2); speechSynthesis.speak(u); } catch (e) { /* ignore */ }
+    }
+    setTimeout(() => el.classList.add("is-out"), 3600);
+    setTimeout(() => el.remove(), 4200);
   }
 
   function sound(name) {

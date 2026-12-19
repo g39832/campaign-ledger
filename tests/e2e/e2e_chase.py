@@ -81,8 +81,8 @@ with sync_playwright() as p:
             check(False, f"{name}'s phone: the drop scene plays too")
     dm.wait_for_timeout(2500); dm.screenshot(path=f"{SHOTS}/chase_3_dm_eye_{engine.NAME}.png")
     phones[0][1].screenshot(path=f"{SHOTS}/chase_3_phone_eye_{engine.NAME}.png")
-    dm.wait_for_function("document.querySelector('.hu-say') && document.querySelector('.hu-say').textContent.includes(\"CAN'T HIDE\")", timeout=9000)
-    check(True, "the robot says it: YOU CAN RUN... BUT YOU CAN'T HIDE.")
+    dm.wait_for_function("document.querySelector('.hu-sub.is-on') && document.querySelector('.hu-sub').textContent.includes(\"can't hide\")", timeout=9000)
+    check(True, "the robot says it: You can run... but you can't hide.")
     dm.screenshot(path=f"{SHOTS}/chase_4_dm_words_{engine.NAME}.png")
     dm.wait_for_selector(".fx-hunter", state="detached", timeout=12000)
     for _, ph in phones:

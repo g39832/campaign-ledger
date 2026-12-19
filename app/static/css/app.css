@@ -719,75 +719,28 @@ mark { background: var(--brass-soft); color: inherit; padding: 0 1px; }
 .is-words .fg-sub { opacity: 1; }
 .fx-graft.is-calm, .fx-graft.is-calm * { animation: none !important; transition: none !important; }
 .fx-graft.is-calm .fg-kicker { opacity: 1; }
-/* The hallway chase's hunter robot (effects.js FX.hunterDrop): it drops out of the ceiling */
-.fx-hunter { position: fixed; inset: 0; z-index: 9600; overflow: hidden; cursor: pointer; color: #f3ead6; background: #040405; animation: bm-in .35s ease-out; }
-.fx-hunter.is-out { animation: bm-out .6s ease-in forwards; }
-.fx-hunter::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 55%, rgba(0,0,0,0) 30%, rgba(0,0,0,.85) 85%); }
-.hu-bot svg path[stroke="url(#hu-steel)"], .hu-bot svg path[fill="url(#hu-steel)"] { filter: drop-shadow(0 -2px 0 rgba(255,60,40,.55)); }
-.hu-hall { position: absolute; inset: 0; opacity: .55; animation: hu-flicker 2.2s steps(1) infinite; }
-.hu-hall svg { width: 100%; height: 100%; display: block; }
-.hu-lines { fill: none; stroke: #3b4048; stroke-width: .5; vector-effect: non-scaling-stroke; }
-.hu-ribs { fill: none; stroke: #23272c; stroke-width: 3; vector-effect: non-scaling-stroke; }
-.hu-alarm { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 0%, rgba(255,30,20,.55), rgba(255,30,20,0) 60%);
-  animation: hu-alarm 1.6s ease-in-out infinite; mix-blend-mode: screen; }
-.hu-panel { position: absolute; left: 50%; top: 0; width: min(46vmin, 300px); height: 5vmin; transform: translateX(-50%); background: #2b2f35;
-  border: 2px solid #15171a; border-top: 0; box-shadow: 0 4px 14px rgba(0,0,0,.8); }
-.is-shaking .hu-panel { animation: hu-rattle .09s linear infinite; }
-.is-burst .hu-panel { background: #050506; border-color: #050506; box-shadow: inset 0 -6px 18px rgba(255,90,40,.5); }
-.hu-bit { position: absolute; top: 0; width: 18%; height: 100%; background: #3a3e44; border: 1px solid #15171a; opacity: 0; }
-.hu-bit:nth-child(1) { left: 0; } .hu-bit:nth-child(2) { left: 17%; } .hu-bit:nth-child(3) { left: 34%; }
-.hu-bit:nth-child(4) { left: 50%; } .hu-bit:nth-child(5) { left: 66%; } .hu-bit:nth-child(6) { left: 82%; }
-.is-burst .hu-bit { opacity: 1; }
-.hu-bot { position: absolute; left: 50%; bottom: 17%; width: min(52vmin, 340px); aspect-ratio: 200 / 260; transform: translate(-50%, -135%); opacity: 0;
-  filter: drop-shadow(0 -4px 14px rgba(255,40,20,.45)) drop-shadow(0 20px 24px rgba(0,0,0,.9)); }
-.is-burst .hu-bot, .is-calm .hu-bot { opacity: 1; }
-.is-calm .hu-bot { transform: translate(-50%, 0); }
-.hu-bot svg { width: 100%; height: 100%; display: block; overflow: visible; }
-.hu-head { transform-origin: 100px 76px; }
-.is-dropped:not(.is-rising) .hu-head { transform: rotate(18deg) translateY(10px); }
-.is-rising .hu-head { animation: hu-twitch 1.4s steps(1) infinite; }
-.hu-arm.is-left { transform-origin: 58px 92px; } .hu-arm.is-right { transform-origin: 142px 92px; }
-.is-rising .hu-arm.is-left { animation: hu-sway 2.6s ease-in-out infinite; }
-.is-rising .hu-arm.is-right { animation: hu-sway 2.2s ease-in-out infinite reverse; }
-.hu-wire { animation: hu-flicker .7s steps(1) infinite; }
-.hu-eye, .hu-core { fill: #2a0c08; transition: fill .2s; }
-.is-eye .hu-eye { fill: #ff2a1a; filter: drop-shadow(0 0 6px #ff2a1a) drop-shadow(0 0 16px #ff2a1a); animation: hu-eye 1.3s steps(1) infinite; }
-.is-eye .hu-core { fill: #ff5a2a; filter: drop-shadow(0 0 6px #ff5a2a); }
-.hu-dust { position: absolute; left: 50%; bottom: 10%; width: min(90vmin, 640px); height: 22vmin; transform: translateX(-50%); opacity: 0; pointer-events: none;
-  background: radial-gradient(ellipse at 50% 70%, rgba(150,140,130,.55), rgba(90,85,80,.2) 45%, rgba(0,0,0,0) 70%); }
-.hu-words { position: absolute; left: 0; right: 0; bottom: 4%; text-align: center; padding: 0 16px; opacity: 0; transition: opacity .3s; }
-.is-words .hu-words { opacity: 1; }
-.hu-say, .fx-hunter-says span { position: relative; display: inline-block; font: 700 clamp(1.15rem, 4.2vw, 2.3rem)/1.15 ui-monospace, "Cascadia Mono", Consolas, monospace;
-  letter-spacing: .08em; color: #ff3b2b; text-shadow: 0 0 12px rgba(255,40,20,.7); min-height: 1.2em; }
-.hu-say::before, .hu-say::after, .fx-hunter-says span::before, .fx-hunter-says span::after { content: attr(data-text); position: absolute; left: 0; top: 0; width: 100%; overflow: hidden; }
-.hu-say::before, .fx-hunter-says span::before { color: #3fe3ff; opacity: .55; animation: hu-glitch-a 1.9s steps(1) infinite; }
-.hu-say::after, .fx-hunter-says span::after { color: #fff; opacity: .5; animation: hu-glitch-b 1.3s steps(1) infinite; }
-.hu-sub { margin-top: 10px; font: 600 .95rem var(--caps, serif); letter-spacing: .06em; color: #c9b896; }
-.fx-hunter.is-calm, .fx-hunter.is-calm * { animation: none !important; transition: none !important; }
-.fx-hunter-says { position: fixed; left: 50%; top: 12%; z-index: 9500; transform: translateX(-50%); max-width: calc(100vw - 24px); padding: 10px 16px; text-align: center;
-  background: rgba(12,2,2,.88); border: 1px solid rgba(255,59,43,.6); border-radius: 6px; box-shadow: 0 0 30px rgba(255,30,20,.35); pointer-events: none;
-  animation: hu-says-in .25s steps(3); }
-.fx-hunter-says span { font-size: clamp(1rem, 3.4vw, 1.6rem); }
+/* The hallway chase's hunter robot (effects.js FX.hunterDrop): drawn on a canvas, subtitles under it */
+.fx-hunter { position: fixed; inset: 0; z-index: 9600; background: #000; cursor: pointer; }
+.fx-hunter canvas { display: block; }
+.fx-hunter.is-out { animation: bm-out .7s ease-in forwards; }
+.hu-sub, .fx-hunter-says { font: italic 400 clamp(1.05rem, 3.6vw, 1.55rem)/1.3 var(--sans, "Alegreya Sans", sans-serif); color: #ece7da;
+  text-shadow: 0 1px 2px #000, 0 0 1px #000; }
+.hu-sub { position: absolute; left: 50%; bottom: 9%; transform: translateX(-50%); width: max-content; max-width: 88vw; text-align: center;
+  opacity: 0; transition: opacity .12s; pointer-events: none; }
+.hu-sub.is-on { opacity: 1; }
+.fx-hunter-says { position: fixed; left: 50%; bottom: 15%; z-index: 9500; transform: translateX(-50%); max-width: calc(100vw - 32px); width: max-content;
+  padding: 6px 14px 7px; background: rgba(0,0,0,.78); text-align: center; pointer-events: none; animation: bm-in .15s ease-out; }
+.fx-hunter-says .who { display: block; font: 500 .68rem var(--caps); font-style: normal; letter-spacing: .14em; color: #a59e8e; margin-bottom: 1px; }
 .fx-hunter-says.is-out { animation: bm-out .5s ease-in forwards; }
-.fx-hunter-says.is-calm, .fx-hunter-says.is-calm * { animation: none !important; }
-@keyframes hu-flicker { 0% { opacity: .55; } 8% { opacity: .1; } 11% { opacity: .5; } 46% { opacity: .55; } 48% { opacity: .2; } 50% { opacity: .55; } }
-@keyframes hu-alarm { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
-@keyframes hu-rattle { 0% { transform: translateX(-50%) translateY(0); } 50% { transform: translateX(calc(-50% + 3px)) translateY(2px); } 100% { transform: translateX(calc(-50% - 2px)) translateY(-1px); } }
-@keyframes hu-twitch { 0% { transform: rotate(0deg); } 30% { transform: rotate(-7deg); } 34% { transform: rotate(4deg); } 62% { transform: rotate(0deg); } 80% { transform: rotate(12deg) translateY(2px); } 84% { transform: rotate(0deg); } }
-@keyframes hu-sway { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-6deg); } }
-@keyframes hu-eye { 0% { opacity: 1; } 40% { opacity: .35; } 43% { opacity: 1; } 77% { opacity: .6; } 79% { opacity: 1; } }
-@keyframes hu-glitch-a { 0% { transform: translate(0,0); clip-path: inset(0 0 60% 0); } 20% { transform: translate(-3px,1px); clip-path: inset(40% 0 20% 0); } 40% { transform: translate(2px,-1px); clip-path: inset(70% 0 0 0); } 60% { transform: translate(0,0); clip-path: inset(0 0 100% 0); } }
-@keyframes hu-glitch-b { 0% { transform: translate(0,0); clip-path: inset(0 0 100% 0); } 30% { transform: translate(3px,0); clip-path: inset(10% 0 70% 0); } 50% { transform: translate(-2px,1px); clip-path: inset(55% 0 25% 0); } 70% { transform: translate(0,0); clip-path: inset(0 0 100% 0); } }
-@keyframes hu-says-in { from { opacity: 0; transform: translateX(-50%) skewX(-12deg); } to { opacity: 1; transform: translateX(-50%); } }
 /* the hallway chase's box (map page and player screen) */
-.chase-box { border-color: #ff3b2b; background: rgba(255, 59, 43, .1); }
-.chase-box .rf-head { color: #ff5a45; letter-spacing: .02em; }
+.chase-box { border-color: #8f3328; background: rgba(143, 51, 40, .08); }
+.chase-box .rf-head { color: #d4584a; letter-spacing: .02em; }
 .chase-box.is-over { border-color: var(--line, #666); background: transparent; }
 .chase-box.is-over .rf-head { color: inherit; }
 .chase-meter { display: flex; gap: 3px; margin: 6px 0 2px; }
 .chase-meter span { flex: 1; height: 8px; border-radius: 4px; background: rgba(128, 140, 160, .25); }
-.chase-meter .is-on { background: #ff3b2b; box-shadow: 0 0 6px rgba(255, 59, 43, .6); }
-.chase-meter.is-close .is-on { animation: hu-eye 0.9s steps(1) infinite; }
+.chase-meter .is-on { background: #c23a2b; }
+.chase-meter.is-close .is-on { background: #e0442f; }
 .fx-banner.is-out { animation: fx-out .35s ease-in forwards; }
 .fx-banner-title { font: 700 2rem/1.1 var(--caps); letter-spacing: .03em; color: #f3ead6; overflow-wrap: break-word; }
 .fx-banner-sub { font-size: .95rem; color: #c9b896; margin-top: 4px; overflow-wrap: break-word; }

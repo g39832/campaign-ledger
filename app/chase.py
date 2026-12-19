@@ -56,18 +56,18 @@ GLITCH = {
     6: (11, "OVERDRIVE: its eye flares white and it sprints"),
 }
 TAUNTS = [
-    "YOU CAN RUN... BUT YOU CAN'T HIDE.",
-    "TARGET... REACQUIRED.",
-    "W-W-WHY ARE YOU RUNNING?",
-    "I CAN HEAR YOUR HEARTBEAT.",
-    "THERE IS NO EXIT. THERE IS NO EXIT. THERE IS NO—",
-    "MR. VOSS SENDS HIS REGARDS.",
-    "ERROR. ERROR. ERR— I SEE YOU.",
-    "COME OUT, COME OUT.",
-    "HOLD STILL. THIS WILL ONLY HURT FOREVER.",
-    "YOU LEFT FOOTPRINTS.",
+    "You can run... but you can't hide.",
+    "Target... reacquired.",
+    "W-w-why are you running?",
+    "I can hear your heartbeat.",
+    "There is no exit. There is no exit. There is no—",
+    "Mr. Voss sends his regards.",
+    "Error. Error. Err— I see you.",
+    "Come out, come out.",
+    "Hold still. This will only hurt forever.",
+    "You left footprints.",
 ]
-DROP_LINE = "YOU CAN RUN... BUT YOU CAN'T HIDE."
+DROP_LINE = "You can run... but you can't hide."
 
 ESCAPED = ("Through the blast door",
            "You throw yourselves through the blast door and someone slams the release. The door crashes down — "
@@ -362,7 +362,7 @@ def drop(conn, map_id, by="The DM"):
     roll_missing_initiative(ctx)
     start_fight(ctx)
     ctx.log("system", "A ceiling panel bursts open behind you and something huge drops through it in a shower of sparks. "
-                      "One red eye flickers on. \"" + DROP_LINE + "\"")
+                      "One red lens clicks on. \"" + DROP_LINE + "\"")
     ctx.log("system", "THE CHASE: every hero moves, then the hunter does. Get to the blast door at the far end. "
                       "Shutters, coolant pipes, live cables and crates on the walls can slow it down (your action, standing next to one).")
     conn.execute("UPDATE encounters SET rev = rev + 1, updated_at = ? WHERE id = ?", (now_iso(), eid))
@@ -427,7 +427,7 @@ def decide(conn, map_id, outcome="escaped", by="The DM"):
     m = M.map_dict(M._map_row(conn, map_id))
     s = dict(info(m))
     s.update(outcome=outcome, by=by, at=ts, path=None)
-    _say(s, "N-N-NO. NOT— FAIR—")
+    _say(s, "N-n-no. Not— fair—")
     _put(conn, m, s)
     M._bump(conn, map_id)
     return title
@@ -563,7 +563,7 @@ def act(ctx, m, c, rnd=None):
     grabbed = _grab(ctx, m, c, here, rnd)
     # it speaks
     if grabbed:
-        _say(s, rnd.choice(["GOT YOU.", "FOUND YOU.", "HOLD STILL.", "THERE YOU ARE."]))
+        _say(s, rnd.choice(["Got you.", "Found you.", "Hold still.", "There you are."]))
     else:
         _say(s, rnd.choice(TAUNTS[1:]))
     ctx.log("system", f"{c['name']}: \"{s['say']['text']}\"")
@@ -679,7 +679,7 @@ def enemy_down(ctx, c):
         s = dict(info(m))
         s["stall"] = max(1, s.get("stall") or 0)
         s["hp_mark"] = c["max_hp"]
-        _say(s, "R-R-REBOOTING... I AM STILL HERE.")
+        _say(s, "R-r-rebooting... I am still here.")
         _put(ctx.conn, m, s)
         _maps()._bump(ctx.conn, m["id"])
 
