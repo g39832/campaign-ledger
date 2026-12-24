@@ -1,0 +1,25 @@
+# Runs the test suite on every push to main and every pull request.
+# The browser tests in tests/e2e need a real browser and are run by hand (see tests/e2e/README.md).
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: pip install -r requirements.txt pytest-xdist
+      - run: python -m pytest -q -n auto

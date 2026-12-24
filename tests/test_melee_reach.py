@@ -30,6 +30,8 @@ def setup(api, bm):
     api.post(f"/api/tokens/{tok(m, 'Bandit 2')['id']}/move", {"x": 2, "y": 0, "free": True})   # one square between: 10 ft
     st = api.post(f"/api/encounters/{eid}/start")
     by = {c["name"]: c for c in st["combatants"]}
+    for n in ("Bandit 1", "Bandit 2"):  # tough enough that a lucky hit never ends the test early
+        api.post(f"/api/combatants/{by[n]['id']}/hp", {"op": "temp", "amount": 500})
     api.post(f"/api/encounters/{eid}/set-turn", {"combatant_id": by["Aria"]["id"]})
     return by
 

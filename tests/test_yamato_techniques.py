@@ -180,6 +180,7 @@ def test_mirage_on_spot_check_and_it_ends_with_the_last_clone(api, battlemap, mo
     st = tech(api, eid, by, "mirage")
     assert conds(st, by["Aria"]["id"])["Mirage"]["note"].endswith("DC 14 to pick out the real one")
     loaded.rest = "min"
+    monkeypatch.setattr("random.SystemRandom.randint", lambda self, lo, hi: lo)  # this check rolls its own d20
     r = api.post(f"/api/encounters/{eid}/mirage-spot", {"caster_id": by["Aria"]["id"], "enemy_id": by["Bandit 1"]["id"]})
     assert "fooled" in r["spot"]
     for k in clones_of(r, by):
