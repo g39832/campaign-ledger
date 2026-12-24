@@ -9,3 +9,6 @@ data/
 tests/e2e/shots/
 tests/e2e/.tmp/
 tests/e2e/.venv/
+
+# local tool state
+.freebuff/
