@@ -2,8 +2,8 @@
    (race, trade, what they carry, what their Appearance says); heroLook() turns the words into a look for
    people3d.js. The race gives the body and face, the trade gives the clothes, what they carry goes in their
    hands, and Appearance has the last word. Small choices come from the character's id, so they never change. */
-import { curve, dice, shade } from "./clay3d.js?v=212";
-import { horns, sunBadge, tail } from "./cast3d.js?v=212";
+import { curve, dice, shade } from "./clay3d.js?v=213";
+import { horns, sunBadge, tail } from "./cast3d.js?v=213";
 
 const pick = (list, r) => list[Math.floor(r() * list.length) % list.length];
 const SKINS = ["#e0b595", "#d3a27f", "#c4936f", "#ad7a56", "#8f6142", "#6e4931"], HAIRS = ["#2b211b", "#3f2c20", "#5b4030", "#7a5434", "#9a6b3c", "#7d3f26", "#b8955c"];

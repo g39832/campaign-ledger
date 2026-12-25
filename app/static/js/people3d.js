@@ -7,8 +7,8 @@
 
    look = { body: { tall, w, chest, waist, belly, hip, arm, leg, neck, head, hunch, soft }, skin, face: {...}, hair: {...}, beard: {...},
      ears, top, legs, boots, gloves, belt, armor, cloak, hood, scarf, helm, pack..., R: { at, dir, item }, L: {...}, feet, manner, extra } */
-import { add, along, blend, clamp, cross, curve, dice, dot, ease, len, lerp, norm, rgb, shade, sub } from "./clay3d.js?v=212";
-import { GEAR } from "./gear3d.js?v=212";
+import { add, along, blend, clamp, cross, curve, dice, dot, ease, len, lerp, norm, rgb, shade, sub } from "./clay3d.js?v=213";
+import { GEAR } from "./gear3d.js?v=213";
 
 const PI = Math.PI, SIDES = [["R", -1], ["L", 1]];
 const g = (x, s) => Math.exp(-x * x / (2 * s * s));
@@ -131,7 +131,7 @@ function face(P) {
       d -= 0.062 * g(X - ex, 0.082) * g(y - ey, 0.05); // eye sockets
       if (!F.flat) { const run = clamp((0.545 - y) / 0.215), n = y > 0.29 ? ease(0, 1, run) : ease(0.262, 0.3, y); d += F.nose * n * (0.035 + 0.115 * run + F.hook * 0.05 * g(run - 0.45, 0.2)) * g(x, 0.036 * F.noseW * (0.75 + 0.55 * run)) + 0.028 * F.nose * g(X - 0.056 * F.noseW, 0.022) * g(y - 0.315, 0.024); }
       d += 0.024 * F.cheek * g(X - 0.235, 0.06) * g(y - 0.395, 0.05) - 0.045 * F.gaunt * g(X - 0.23, 0.05) * g(y - 0.26, 0.07) - 0.02 * F.gaunt * g(X - 0.3, 0.05) * g(y - 0.62, 0.05);
-      const m = g(x, mw * 0.72) * ease(mw * 1.3, mw * 0.85, X); d += m * F.lips * (0.02 * g(y - 0.228, 0.013) + 0.024 * g(y - 0.176, 0.017)) - 0.02 * m * g(y - 0.201, 0.009) - 0.012 * g(y - 0.13, 0.016) * g(x, 0.1) + 0.02 * F.chin * g(x, 0.075) * g(y - 0.065, 0.035);
+      const m = g(x, mw * 0.72) * ease(mw * 1.3, mw * 0.85, X); d += m * F.lips * ((F.cleanLip ? 0.005 : 0.02) * g(y - 0.228, 0.013) + 0.024 * g(y - 0.176, 0.017)) - (F.cleanLip ? 0.007 : 0.02) * m * g(y - 0.201, 0.009) - 0.012 * g(y - 0.13, 0.016) * g(x, 0.1) + 0.02 * F.chin * g(x, 0.075) * g(y - 0.065, 0.035);
       d -= 0.012 * g(X - 0.15 - (0.3 - y) * 0.2, 0.02) * g(y - 0.27, 0.05) * (F.age || 0); // lines from the nose to the mouth
       z += d; if (y > 0.19 && y < 0.215) yy -= F.frown * 0.028 * ease(0.03, mw, X);
     }
@@ -140,12 +140,15 @@ function face(P) {
   P.skull = at;
   // the head itself, its color painted on: darker sockets and jaw, warmer cheeks, nose and lips
   const cols = f.small ? 24 : 38, ang = [...Array(cols).keys()].map((j) => { const u = j / cols * 2 * PI; return u - 0.52 * Math.sin(u); }), lipC = blend(L.skin, F.lipC || "#8e3f38", F.lipK == null ? 0.55 : F.lipK), G = [], C = [], W = [], stub = F.stubble || 0, bc = L.beard ? L.beard.c : L.hair && L.hair.c ? L.hair.c : "#3a2c22";
-  ROWS.forEach((y, i) => { G.push([]); C.push([]); W.push([]); for (const a of ang) {
+  // a clean upper lip: extra rows stop the dark mouth line spreading up under the nose like a mustache
+  const clean = F.cleanLip, rows = clean ? [...ROWS, 0.207, 0.236].sort((a, b) => a - b) : ROWS;
+  rows.forEach((y, i) => { G.push([]); C.push([]); W.push([]); for (const a of ang) {
     const p = i === 0 ? [0, 0.012, 0.13] : at(a, y), X = Math.abs(p[0]), front = p[2] > 0; G[i].push(H(...p));
     let c = sk; const mx = (o, k) => { c = lerp(c, rgb(o), clamp(k)); };
     if (front) {
       mx(shade(L.skin, 0.5), 0.5 * g(X - ex, 0.075) * g(y - ey, 0.045)); mx(F.blushC || "#b04a38", 0.17 * F.blush * (g(X - 0.23, 0.07) * g(y - 0.37, 0.05) + 0.9 * g(X, 0.055) * g(y - 0.325, 0.03)));
-      if (X < mw * 1.05) mx(lipC, ease(0.246, 0.232, y) * ease(0.152, 0.17, y) * ease(mw * 1.05, mw * 0.8, X)); if (X < mw * 0.95 && y > 0.195 && y < 0.21) mx("#2a1310", 0.72);
+      if (X < mw * 1.05) mx(lipC, (clean && y > 0.204 ? 0.45 : 1) * ease(clean ? 0.236 : 0.246, clean ? 0.226 : 0.232, y) * ease(0.152, 0.17, y) * ease(mw * 1.05, mw * 0.8, X)); if (X < mw * 0.95 && y > 0.195 && y < (clean ? 0.205 : 0.21)) mx("#2a1310", 0.72);
+      if (clean) mx(shade(L.skin, 1.45), 0.85 * ease(0.205, 0.225, y) * ease(0.32, 0.295, y) * ease(mw * 1.3, mw * 0.7, X)); // lift the shadow under the nose
       if (stub) mx(bc, stub * ease(0.3, 0.2, y + 0.0) * (1 - 0.8 * ease(mw, mw * 0.7, X) * g(y - 0.2, 0.03)) + stub * 0.8 * g(y - 0.262, 0.016) * ease(mw * 1.2, mw * 0.6, X));
       if (F.warpaint) for (const [x0, x1, y0, y1, col] of F.warpaint) if (X > x0 && X < x1 && y > y0 && y < y1) mx(col, 0.8);
       if (F.age) mx(shade(L.skin, 0.75), F.age * 0.4 * (g(y - 0.68, 0.008) + g(y - 0.73, 0.008)) * g(x0(p), 0.2)); }

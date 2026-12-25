@@ -1,6 +1,6 @@
 /* The lay of the land on the 3D map: which squares are sunk or raised, the ground's mesh with real cliffs
    between them, and the water and lava that fill it. Heights are in squares (1 = 5 ft); 0 is the table. */
-import * as T from "./vendor/three-188-2.js?v=212";
+import * as T from "./vendor/three-188-2.js?v=213";
 
 // cut: straight sides  slope: the ground dips smoothly inside the square  fill: what lies on top  ft: what the ruler says
 export const HEIGHTS = {
