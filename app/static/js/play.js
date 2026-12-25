@@ -141,7 +141,7 @@
   soundIcon();
   $("#zoom-in").addEventListener("click", () => view.zoom(1.25));
   $("#zoom-out").addEventListener("click", () => view.zoom(0.8));
-  $("#zoom-fit").addEventListener("click", () => view.fit());
+  $("#zoom-fit").addEventListener("click", () => { if (view.three) view.three.asked = true; view.fit(); });
   // turning the phone or tablet (or a big resize): fit the map to its new shape
   let lastShape = innerWidth + "x" + innerHeight;
   window.addEventListener("resize", L.debounce(() => {

@@ -11,7 +11,8 @@ CATCH_VIEW = """
 (() => { let real; Object.defineProperty(window, 'MapView', { configurable: true, get() { return real; },
   set(v) { real = class extends v { constructor(...a) { super(...a); window.__view = this; } }; } }); })();
 """
-FX = "() => (window.__view && window.__view.fx || []).map((f) => f.type + (f.style ? ':' + f.style : ''))"
+FX = """() => { const v = window.__view; if (!v) return []; const t = v.three; // on the 3D table most of them play in 3D
+  return (v.fx || []).map((f) => f.type + (f.style ? ':' + f.style : '')).concat(t && t.fx ? t.fx.runs.filter((r) => r.style).map((r) => 'attack:' + r.style) : []); }"""
 def call(m, path, body=None):
     data = json.dumps(dict(body or {}, op_id=uuid.uuid4().hex)).encode() if m != "GET" else None
     return json.load(urllib.request.urlopen(urllib.request.Request(DM_URL + path, data=data, method=m, headers={"Content-Type": "application/json"})))

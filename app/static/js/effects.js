@@ -6,7 +6,7 @@
 (function () {
   "use strict";
   const KEY = "cl-fx";
-  const DEFAULTS = { effects: true, sounds: true, volume: 0.5 };
+  const DEFAULTS = { effects: true, sounds: true, volume: 0.5, detail: "auto" }; // detail: how much the 3D map draws (auto, low, medium, high)
   let prefs = Object.assign({}, DEFAULTS);
   try { Object.assign(prefs, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { /* storage unavailable */ }
   const calm = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -139,6 +139,12 @@
   }
   const SOUNDS = {
     hit: (a) => { noise(a, { dur: 0.14, vol: 0.5, freq: 700 }); tone(a, { type: "triangle", from: 180, to: 70, dur: 0.18, vol: 0.35 }); },
+    whoosh: (a) => { noise(a, { dur: 0.16, vol: 0.13, freq: 1500 }); noise(a, { dur: 0.1, vol: 0.1, freq: 2600, delay: 0.05 }); },
+    fire: (a) => { noise(a, { dur: 0.45, vol: 0.2, freq: 620 }); noise(a, { dur: 0.3, vol: 0.12, freq: 1500, delay: 0.06 }); },
+    ice: (a) => { [2100, 2700, 3300].forEach((f, i) => tone(a, { type: "sine", from: f, to: f * 0.8, dur: 0.18, vol: 0.06, delay: i * 0.05 })); noise(a, { dur: 0.16, vol: 0.18, freq: 4200, delay: 0.05 }); },
+    zap: (a) => { for (let i = 0; i < 4; i++) noise(a, { dur: 0.05, vol: 0.24, freq: 2200 + i * 500, delay: i * 0.055 }); tone(a, { type: "sawtooth", from: 900, to: 120, dur: 0.22, vol: 0.09 }); },
+    beam: (a) => { tone(a, { type: "sawtooth", from: 340, to: 210, dur: 0.5, vol: 0.07 }); tone(a, { type: "sine", from: 680, to: 420, dur: 0.5, vol: 0.09 }); },
+    splash: (a) => { noise(a, { dur: 0.28, vol: 0.2, freq: 900 }); noise(a, { dur: 0.2, vol: 0.12, freq: 2400, delay: 0.08 }); },
     heal: (a) => { [523, 659, 784].forEach((f, i) => tone(a, { type: "sine", from: f, dur: 0.35, vol: 0.18, delay: i * 0.07 })); },
     crit: (a) => { [392, 523, 659, 784, 1047].forEach((f, i) => tone(a, { type: "triangle", from: f, dur: 0.3, vol: 0.22, delay: i * 0.06 })); noise(a, { dur: 0.3, vol: 0.15, freq: 3000, delay: 0.2 }); },
     fumble: (a) => { tone(a, { type: "sawtooth", from: 220, to: 80, dur: 0.5, vol: 0.18 }); tone(a, { type: "sawtooth", from: 165, to: 60, dur: 0.6, vol: 0.12, delay: 0.1 }); },

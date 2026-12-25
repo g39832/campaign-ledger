@@ -110,6 +110,18 @@
       <ul class="token-list" id="tokens"></ul>
     </div>
 
+    <details class="panel" id="light-panel">
+      <summary class="rule-head" style="cursor:pointer;list-style:none">3D light &amp; mood</summary>
+      <div style="display:grid;gap:8px">
+        <label class="field"><span>Mood</span><select id="light-preset"></select></label>
+        <div id="light-more" style="display:grid;gap:6px"></div>
+        <div class="row"><button type="button" class="btn btn-sm btn-quiet" id="light-reset">Undo my changes</button></div>
+        <label class="field"><span>Detail on this device</span>
+          <select id="light-detail"><option value="auto">Automatic</option><option value="low">Low (fastest)</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+        <p class="faint" style="font-size:.84rem;margin:0">The mood is saved with this map and shows on every screen. Detail only changes this device.</p>
+      </div>
+    </details>
+
     <details class="panel" open>
       <summary class="rule-head" style="cursor:pointer;list-style:none">Map &amp; grid settings</summary>
       <div style="display:grid;gap:8px">
@@ -144,6 +156,6 @@
 {% endblock %}
 {% block scripts %}
 <script>window.SPELL_BOOK = {{ SPELL_BOOK | tojson }};</script>
-<script src="{{ url_for('static', filename='js/mapview.js') }}?v=207"></script>
-<script src="{{ url_for('static', filename='js/map.js') }}?v=207"></script>
+<script src="{{ url_for('static', filename='js/mapview.js') }}?v=209"></script>
+<script src="{{ url_for('static', filename='js/map.js') }}?v=209"></script>
 {% endblock %}

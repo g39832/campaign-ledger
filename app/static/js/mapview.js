@@ -147,6 +147,13 @@
     fence: { fill: "#7e9c5a", label: "Fence / hurdle", speckle: "#6c8a4a", camp: true, fence: true },
     barricade: { fill: "#6b6152", label: "Barricade (cover)", camp: true, barricade: true },
     gallows: { fill: "#7b7973", label: "Gallows", camp: true, gallows: true },
+    // ground at different heights, and things to put on it (drawBuilt)
+    platform: { fill: "#a89f90", label: "Raised platform (5 ft up)", built: true, platform: true },
+    ramp: { fill: "#a89f90", label: "Ramp up to a platform", built: true, ramp: true },
+    railing: { fill: "#a89f90", label: "Platform edge with a railing (blocks)", built: true, platform: true, railing: true },
+    pillar: { fill: "#8b8478", label: "Pillar (blocks)", built: true, pillar: true },
+    brazier: { fill: "#8b8478", label: "Brazier (blocks, lights the room)", built: true, brazier: true },
+    barrel: { fill: "#8b8478", label: "Barrel (blocks)", built: true, barrel: true },
   };
   // How each kind of chest looks: body, stripe, light. (Rarity colours live in core.js L.RARITY.)
   const CHEST_LOOK = { supply: ["#6d6f62", "#e0b43a", "#9fdc7a"], military: ["#4e5a3c", "#d07a2a", "#e0b43a"], medical: ["#d8dde0", "#d23b3b", "#7fe0ff"],
@@ -253,6 +260,12 @@
         return true;
       } catch (e) { return false; }
     }
+    /** Build the 3D table again (its detail changed), looking at the same spot. */
+    async redo3d() {
+      if (!this.three) return; const cam = Object.assign({}, this.three.cam);
+      await this.set3d(false); await this.set3d(true);
+      if (this.three) { this.three.render(); Object.assign(this.three.cam, cam); Object.assign(this.three.soft, { x: 0, z: 0, turn: 0, dist: 0 }); this.three.invalidate(); }
+    }
     async set3d(on, asked) {
       const btn = this.stage.querySelector("#map-3d"), spin = this.stage.querySelector("#map-turn");
       const say = (text, kind) => window.L && L.toast && L.toast(text, kind || null, { ms: 7000 });
@@ -262,7 +275,14 @@
         try {
           const own = document.querySelector('script[src*="mapview.js"]').src;
           const [{ Map3D }, figures] = await Promise.all(["map3d.js", "figures3d.js"].map((file) => import(own.replace("mapview.js", file))));
-          const three = new Map3D(this, figures);
+          const three = new Map3D(this, figures); let lost = false;
+          three.onLost = () => { lost = true; };
+          await three.prepare(); // (the flat map is there meanwhile)
+          if (lost) { three.dispose(); throw new Error("lost"); }
+          three.onSlow = (level) => { // too much for this device: the same view, drawn lighter
+            try { sessionStorage.setItem("map-3d-slow", level); } catch (e) { /* private window */ }
+            this.redo3d();
+          };
           three.onLost = () => { this.set3d(false); say("The 3D view stopped on this device, so here's the flat map.", "error"); };
           this.three = three;
           if (asked) say(matchMedia("(pointer: coarse)").matches ? "One finger slides the table. Two fingers zoom, turn and tilt it." : "Drag the table to turn it, right-drag to slide it, scroll to zoom.");
@@ -321,7 +341,8 @@
         if (this.drag && this.drag.token && this.drag.token.id === t.id) continue;
         const [x, y] = this.shownAt(old, now), dist = Math.hypot(t.x - x, t.y - y);
         if (dist > GLIDE_FARTHEST) { this.glides.delete(t.id); continue; }
-        this.glides.set(t.id, { x, y, t0: now, ms: Math.min(480, 170 + dist * 45) });
+        // on the 3D table they walk there, so it takes a little longer
+        this.glides.set(t.id, this.three ? { x, y, t0: now, ms: Math.min(1900, 260 + dist * 170), walk: true } : { x, y, t0: now, ms: Math.min(480, 170 + dist * 45) });
       }
       if (this.glides.size && !this.raf) this.raf = requestAnimationFrame(() => this.loop());
     }
@@ -347,7 +368,7 @@
         const seg = g.path.length - 1, f = Math.max(0, k) * seg, i = Math.min(seg - 1, Math.floor(f)), u = f - i, a = g.path[i], b = g.path[i + 1];
         return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, 0.5 * Math.abs(Math.sin(Math.PI * u))];
       }
-      const e = k <= 0 ? 0 : 1 - Math.pow(1 - k, 3);
+      const e = k <= 0 ? 0 : g.walk ? (k < 0.2 ? k * k * 3.125 : k > 0.8 ? 1 - (1 - k) * (1 - k) * 3.125 : 0.125 + (k - 0.2) * 1.25) : 1 - Math.pow(1 - k, 3); // walking: gets going, keeps pace, slows down
       return [g.x + (t.x - g.x) * e, g.y + (t.y - g.y) * e, Math.sin(Math.PI * Math.max(0, k))];
     }
     /** Floating numbers when HP changes, and a pulse when the turn moves on. */
@@ -358,9 +379,10 @@
         for (const t of this.tokens) {
           const was = this.lastHp.get(t.id);
           if (was == null || t.hp == null || was === t.hp) continue;
-          const diff = t.hp - was;
-          this.addFx({ type: "float", token: t.id, text: (diff > 0 ? "+" : "−") + Math.abs(diff), color: diff > 0 ? "#9fdc7a" : "#ff7a5c", ms: 1600 });
-          if (t.hp === 0 && was > 0) this.addFx({ type: "float", token: t.id, text: "Down!", color: "#f3ead6", ms: 2000, delay: 300 });
+          const diff = t.hp - was, floats = [{ type: "float", token: t.id, text: (diff > 0 ? "+" : "−") + Math.abs(diff), color: diff > 0 ? "#9fdc7a" : "#ff7a5c", ms: 1600 }];
+          if (t.hp === 0 && was > 0) floats.push({ type: "float", token: t.id, text: "Down!", color: "#f3ead6", ms: 2000, delay: 300 });
+          floats.forEach((f) => this.addFx(f));
+          if (this.three) this.three.hpChanged(t, was, floats);
         }
         if (cur && cur !== this.lastCurrent) this.addFx({ type: "pulse", token: cur, ms: 2400 });
       }
@@ -435,9 +457,12 @@
       const quakeAt = !quake ? null : circle ? fx.area.at || fx.from || (fx.to && fx.to[0]) : (fx.to && fx.to[0]) || fx.from;
       if (quakeAt) {
         const r = circle ? Math.max(1, (fx.area.squares || 3) * 5 / ((this.map && this.map.scale_value) || 5)) : 2;
-        this.addFx({ type: "quake", x: quakeAt[0], y: quakeAt[1], r, cracks: MapView.cracks(r), ms: 2600, start });
+        const split = { type: "quake", x: quakeAt[0], y: quakeAt[1], r, cracks: MapView.cracks(r), ms: 2600, start };
+        if (this.three && this.three.show(fx, style, { color, quake: split })) return;
+        this.addFx(split);
         if (window.FX) FX.sound("quake");
       }
+      if (!quakeAt && this.three && this.three.show(fx, style, { color })) return; // the 3D table acts it out itself
       const sweep = style === "slash" && fx.area && fx.area.kind === "cone" && fx.from && fx.to && fx.to.length;
       if (sweep) { // Wide Slash: one wide slash the full length of the cone, pointed at the ones it reaches
         const cx = fx.to.reduce((s, p) => s + p[0], 0) / fx.to.length, cy = fx.to.reduce((s, p) => s + p[1], 0) / fx.to.length;
@@ -862,6 +887,7 @@
       if (T.silo) this.drawSilo(kind, T, x, y, X, Y, cp);
       if (T.space) this.drawSpace(kind, T, x, y, X, Y, cp);
       if (T.camp) this.drawCamp(kind, T, x, y, X, Y, cp);
+      if (T.built) this.drawBuilt(T, x, y, X, Y, cp);
       ctx.restore();
       if (T.tree) {
         ctx.fillStyle = "#3f5f2e"; ctx.beginPath(); ctx.arc(X + cp / 2, Y + cp / 2, cp * 0.62, 0, Math.PI * 2); ctx.fill();
@@ -1023,6 +1049,24 @@
        the big viewport in the nose, the helm, the gun seats, engines, cargo, berths, and hull breaches. */
     /* The Unbounded's camp and Steven's stronghold (app/unbounded_layout.py): banners, weapon racks,
        archery targets, tents, fences, barricades, gallows, trenches and shell craters. */
+    /** Platforms, ramps and railings, and the pillar, brazier and barrel, on the flat map. */
+    drawBuilt(T, x, y, X, Y, cp) {
+      const c = this.ctx, ter = (this.map && this.map.terrain) || {}, at = (a, b) => ter[(x + a) + "," + (y + b)], high = (k) => k === "platform" || k === "railing";
+      const disc = (r, fill, edge) => { c.fillStyle = fill; c.strokeStyle = edge; c.lineWidth = cp * 0.05; c.beginPath(); c.arc(X + cp / 2, Y + cp / 2, cp * r, 0, Math.PI * 2); c.fill(); c.stroke(); };
+      if (T.platform || T.ramp) { c.strokeStyle = "rgba(40,34,26,.22)"; c.lineWidth = cp * 0.025; c.strokeRect(X + cp * 0.03, Y + cp * 0.03, cp * 0.94, cp * 0.94); }
+      if (T.platform) for (const [a, b] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) { // a dark edge where it drops
+        const k = at(a, b); if (high(k) || k === "ramp") continue;
+        c.fillStyle = "rgba(30,24,18,.5)"; c.fillRect(X + (a > 0 ? cp * 0.9 : 0), Y + (b > 0 ? cp * 0.9 : 0), a ? cp * 0.1 : cp, b ? cp * 0.1 : cp);
+        if (T.railing) { c.strokeStyle = "#59616a"; c.lineWidth = cp * 0.07; c.setLineDash([cp * 0.16, cp * 0.09]); c.beginPath(); c.moveTo(X + (a > 0 ? cp * 0.86 : cp * 0.14 * (a ? 1 : 0)), Y + (b > 0 ? cp * 0.86 : cp * 0.14 * (b ? 1 : 0))); c.lineTo(X + (a ? (a > 0 ? cp * 0.86 : cp * 0.14) : cp), Y + (b ? (b > 0 ? cp * 0.86 : cp * 0.14) : cp)); c.stroke(); c.setLineDash([]); }
+      }
+      if (T.ramp) { // chevrons pointing up the slope
+        const [a, b] = [[0, 1], [0, -1], [1, 0], [-1, 0]].find(([q, r]) => high(at(q, r))) || [0, -1], turn = Math.atan2(b, a);
+        c.save(); c.translate(X + cp / 2, Y + cp / 2); c.rotate(turn); c.strokeStyle = "rgba(50,42,32,.6)"; c.lineWidth = cp * 0.06; for (const q of [-0.25, 0, 0.25]) { c.beginPath(); c.moveTo((q - 0.09) * cp, -0.22 * cp); c.lineTo((q + 0.07) * cp, 0); c.lineTo((q - 0.09) * cp, 0.22 * cp); c.stroke(); } c.restore();
+      }
+      if (T.pillar) { disc(0.36, "#a9a295", "#5c564c"); disc(0.24, "#b8b1a4", "rgba(60,54,46,.5)"); }
+      if (T.brazier) { disc(0.34, "#3a3532", "#1f1c1a"); disc(0.23, "#e8762b", "#ffb45e"); disc(0.1, "#ffe0a0", "#ffd08a"); }
+      if (T.barrel) { disc(0.31, "#7d5a36", "#4c4a48"); c.strokeStyle = "rgba(50,34,20,.6)"; c.lineWidth = cp * 0.03; for (const q of [-0.12, 0, 0.12]) { c.beginPath(); c.moveTo(X + cp * (0.5 + q), Y + cp * 0.24); c.lineTo(X + cp * (0.5 + q), Y + cp * 0.76); c.stroke(); } }
+    }
     drawCamp(kind, T, x, y, X, Y, cp) {
       const ctx = this.ctx, hv = hash(x * 13 + 5, y * 31 + 7);
       const L = (pts, w, c) => { ctx.strokeStyle = c; ctx.lineWidth = cp * w; ctx.lineCap = "round"; ctx.beginPath(); pts.forEach(([a, b], i) => i ? ctx.lineTo(X + a * cp, Y + b * cp) : ctx.moveTo(X + a * cp, Y + b * cp)); ctx.stroke(); };

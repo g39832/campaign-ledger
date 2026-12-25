@@ -7,6 +7,7 @@ someone else changed that field since this page loaded, so we refuse rather
 than silently overwrite newer data.
 """
 import json
+import re
 
 from .db import now_iso
 
@@ -48,6 +49,39 @@ def Bool():
 
 def Json(kind):
     return ("json", {"kind": kind})
+
+
+LIGHTING_PRESETS = ("tabletop", "dungeon", "prison", "facility", "space", "day", "fire", "night")  # app/static/js/lighting3d.js
+_LIGHT_NUMBERS = {"ambient": (0.1, 3), "sun": (0, 6), "shadows": (0, 1), "fog": (0, 1), "lamps": (0, 3), "glow": (0, 2), "flicker": (0, 1), "hour": (0, 24)}
+_LIGHT_COLORS = ("sky", "ground", "sunColor", "fogColor")
+_LIGHT_WORDS = {"decor": ("", "torch", "panel", "warning"), "air": ("", "dust", "smoke", "steam", "embers", "leaves", "sparks")}
+
+
+def Lighting():
+    """A 3D map's light: a preset and what's changed from it. Empty: the app picks by the kind of place."""
+    return ("json", {"kind": "lighting"})
+
+
+def _lighting(value, field):
+    if not isinstance(value, dict):
+        raise ApiError(f"{field} must be an object")
+    out = {}
+    for k, v in value.items():
+        if v is None:
+            continue
+        if k == "preset":
+            out[k] = coerce(Choice(*LIGHTING_PRESETS), v, "Light")
+        elif k in _LIGHT_NUMBERS:
+            out[k] = coerce(Num(*_LIGHT_NUMBERS[k]), v, k)
+        elif k in _LIGHT_COLORS:
+            if not re.fullmatch(r"#[0-9a-fA-F]{6}", str(v)):
+                raise ApiError(f"{k} must be a color")
+            out[k] = v
+        elif k in _LIGHT_WORDS:
+            out[k] = coerce(Choice(*_LIGHT_WORDS[k]), v, k)
+        else:
+            raise ApiError(f"Unknown light setting: {k}")
+    return out
 
 
 def Choice(*options):
@@ -99,6 +133,8 @@ def coerce(spec, value, field):
         return value
     if typ == "json":
         kind = opts["kind"]
+        if kind == "lighting":
+            return _lighting(value, field)
         if kind == "list" and not isinstance(value, list):
             raise ApiError(f"{field} must be a list")
         if kind == "dict" and not isinstance(value, dict):
@@ -360,6 +396,7 @@ MAP = {
     "players_can_move": Bool(),
     "notes": Text(20000),
     "encounter_id": Int(1, 10**12, nullable=True),
+    "lighting": Lighting(),
 }
 
 TOKEN_KINDS = ("pc", "npc", "enemy", "trap", "marker", "object")

@@ -461,7 +461,7 @@
   $$("[data-fog]").forEach((b) => armed(b, () => run("POST", "/api/maps/" + MID + "/fog", { all: b.dataset.fog }), b.dataset.fog === "reveal" ? "Reveal everything?" : "Hide everything?"));
   $("#zoom-in").addEventListener("click", () => view.zoom(1.25));
   $("#zoom-out").addEventListener("click", () => view.zoom(0.8));
-  $("#zoom-fit").addEventListener("click", () => view.fit());
+  $("#zoom-fit").addEventListener("click", () => { if (view.three) view.three.asked = true; view.fit(); });
   setTool("select");
 
   // ---- add monsters from the library or the Monster Book -------------------------------------
@@ -1169,6 +1169,7 @@
       h("a", { class: "faint", style: "font-size:.85rem", href: "/combat/" + EID() }, "Open the full fight on the Combat screen"));
   }
 
+  let paintLight = () => {};
   // ---- settings autosave -----------------------------------------------------------------
   const settingsModel = {};
   $$("[data-m]").forEach((el) => { settingsModel[el.dataset.m] = S.map[el.dataset.m]; });
@@ -1181,7 +1182,35 @@
       const v = Number(el.value); if (Number.isFinite(v)) { S.map[f] = v; view.draw(); }
     });
   });
-  function syncSettings() { sb.refresh(Object.fromEntries(Object.keys(settingsModel).map((k) => [k, S.map[k]]))); }
+  function syncSettings() { paintLight(); sb.refresh(Object.fromEntries(Object.keys(settingsModel).map((k) => [k, S.map[k]]))); }
+
+  // ---- the 3D map's light (saved with the map; lighting3d.js has the moods) -----------------------
+  (async () => {
+    const { PRESETS, resolve } = await import(document.querySelector('script[src*="mapview.js"]').src.replace("mapview.js", "lighting3d.js"));
+    const pickP = $("#light-preset"), more = $("#light-more"), saved = () => Object.assign({}, S.map.lighting), auto = () => (PRESETS[S.map.mood] || PRESETS.tabletop).label;
+    const SLIDERS = [["hour", "Time of day", 0, 24, 0.5], ["ambient", "Brightness", 0.1, 3, 0.05], ["sun", "Main light", 0, 6, 0.1], ["lamps", "Torches and lamps", 0, 3, 0.05], ["flicker", "Flicker", 0, 1, 0.05], ["glow", "Glowing parts", 0, 2, 0.05], ["shadows", "Shadows", 0, 1, 0.05], ["fog", "Haze", 0, 1, 0.05]];
+    const COLORS = [["sunColor", "Main light"], ["sky", "Light from above"], ["fogColor", "Haze"]];
+    const clock = (v) => Math.floor(v) % 24 + ":" + (v % 1 ? "30" : "00");
+    let shown = "";
+    const save = (L) => { S.map.lighting = L; view.draw(); run("PATCH", "/api/maps/" + MID, { changes: { lighting: { to: L } } }); };
+    const set = (k, v, done) => { const L = Object.assign(saved(), { [k]: v }); if (done) save(L); else { S.map.lighting = L; view.draw(); } };
+    function paint() {
+      const key = JSON.stringify([S.map.lighting, S.map.mood]); if (key === shown || more.contains(document.activeElement) && document.activeElement.type === "range") return; shown = key;
+      const now = resolve(S.map), base = PRESETS[now.name], cur = Object.assign({}, base, saved());
+      pickP.replaceChildren(h("option", { value: "" }, "Automatic (" + auto() + ")"), ...Object.entries(PRESETS).map(([k, p]) => h("option", { value: k }, p.label))); pickP.value = saved().preset || "";
+      more.replaceChildren(...SLIDERS.filter(([k]) => k !== "hour" || base.hour !== undefined).map(([k, label, min, max, step]) => {
+        const out = h("span", { class: "faint" }, k === "hour" ? clock(cur[k]) : ""), el = h("input", { type: "range", min, max, step, value: cur[k], "data-light": k, "aria-label": label });
+        el.addEventListener("input", () => { if (k === "hour") out.textContent = clock(Number(el.value)); set(k, Number(el.value)); }); el.addEventListener("change", () => { el.blur(); set(k, Number(el.value), true); });
+        return h("label", { class: "field" }, h("span", {}, label, " ", out), el);
+      }), h("div", { class: "row" }, ...COLORS.map(([k, label]) => { const el = h("input", { type: "color", value: cur[k], "data-light": k, "aria-label": label + " color", style: "min-height:34px;padding:2px;width:56px" }); el.addEventListener("input", () => set(k, el.value)); el.addEventListener("change", () => set(k, el.value, true)); return h("label", { class: "field" }, h("span", {}, label), el); })));
+      $("#light-reset").disabled = Object.keys(saved()).every((k) => k === "preset");
+    }
+    pickP.addEventListener("change", () => save(pickP.value ? { preset: pickP.value } : {}));
+    $("#light-reset").addEventListener("click", () => save(saved().preset ? { preset: saved().preset } : {}));
+    const detail = $("#light-detail"); detail.value = (window.FX && FX.prefs.detail) || "auto";
+    detail.addEventListener("change", () => { FX.set("detail", detail.value); try { sessionStorage.removeItem("map-3d-slow"); } catch (e) { /* private window */ } view.redo3d(); });
+    paintLight = paint; paint();
+  })();
 
   $("#map-image").addEventListener("change", async (e) => {
     const file = e.target.files[0]; if (!file) return;

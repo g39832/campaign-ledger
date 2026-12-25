@@ -4,8 +4,12 @@
 
    To add one: write a function in MODELS and a line in NAMES. One square is 1 unit, y is up and
    figures face +z. People are about 1.05 tall; a Large token is drawn twice as big, a Huge one three
-   times, so every model is made to fill ONE square. "R" is the figure's right hand (x below 0). */
-import * as T from "./vendor/three-188.js";
+   times, so every model is made to fill ONE square. "R" is the figure's right hand (x below 0).
+
+   Joints: the shared bodies (person, beast, mech...) name a bone for every part they make, so anim3d.js
+   can swing an arm or bend a knee. Parts a model adds itself go to the closest sensible bone (guess). A
+   model with no body of its own has just the "root" bone and moves in one piece. */
+import * as T from "./vendor/three-188-2.js?v=209";
 
 const UP = new T.Vector3(0, 1, 0);
 const lerp = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
@@ -13,17 +17,50 @@ const flip = ([x, y, z]) => [-x, y, z];
 
 /** Collects parts into three colored meshes' worth of triangles: solid, glow and glass. */
 class Clay {
-  constructor(small) { this.small = small; this.out = {}; this.box3 = [[9, 9, 9], [-9, -9, -9]]; this.k = 1; }
+  constructor(small) { this.small = small; this.out = {}; this.box3 = [[9, 9, 9], [-9, -9, -9]]; this.k = 1; this.kind = "blob"; this.bones = [{ name: "root", parent: -1, at: [0, 0, 0] }]; this.tag = null; }
+  bone(name, parent, at) { this.bones.push({ name, parent: this.index(parent), at: at.map((v) => v * this.k) }); return this; }
+  index(name) { return Math.max(0, this.bones.findIndex((b) => b.name === name)); }
+  /** everything fn makes belongs to this bone */
+  in(name, fn) { const was = this.tag; this.tag = name; fn(); this.tag = was; return this; }
+  /** something held at h: it goes with the hand it's in */
+  hold(what, h, fn) {
+    if (!this.hands || this.tag) { fn(); return this; }
+    const d = (a) => Math.hypot(a[0] - h[0], a[1] - h[1], a[2] - h[2]), r = d(this.hands.R), l = d(this.hands.L);
+    if (Math.min(r, l) > 0.2) { fn(); return this; }
+    if (r <= l && !this.weapon) this.weapon = what;
+    return this.in(r <= l || this.two ? "handR" : "handL", fn);
+  }
+  /** the bone for a part a model added itself, by where its middle is */
+  guess(c, wide) {
+    if (this.kind === "person") {
+      const near = (h) => Math.hypot(c[0] - h[0], c[1] - h[1], c[2] - h[2]) < 0.17;
+      if (this.hands && near(this.hands.R)) return "handR";
+      if (this.hands && near(this.hands.L)) return this.two ? "handR" : "handL";
+      if (c[1] > 0.89 && Math.abs(c[0]) < 0.22) return "head";
+      if (c[1] < 0.42) return this.legs && wide < 0.26 && Math.abs(c[0]) > 0.04 && Math.abs(c[0]) < 0.24 ? (c[1] < 0.25 ? "shin" : "leg") + (c[0] < 0 ? "R" : "L") : "hips";
+      return c[1] < 0.55 ? "hips" : "chest";
+    }
+    if (this.kind === "mech") {
+      if (this.arms && Math.abs(c[0]) > this.arms - 0.04 && c[1] < 0.86 && c[1] > 0.02) return "fore" + (c[0] < 0 ? "R" : "L");
+      if (c[1] > this.crown && Math.abs(c[0]) < 0.16) return "head";
+      return c[1] < 0.4 ? (Math.abs(c[0]) > 0.05 ? (c[1] < 0.22 ? "shin" : "leg") + (c[0] < 0 ? "R" : "L") : "hips") : "chest";
+    }
+    if (this.kind === "beast") return c[2] > this.neck ? "head" : "body";
+    return "root";
+  }
   put(geo, at, size, q, color, look) {
-    const o = this.out[look || "solid"] = this.out[look || "solid"] || { p: [], n: [], c: [] }, pos = geo.getAttribute("position"), nor = geo.getAttribute("normal"), idx = geo.index;
+    const o = this.out[look || "solid"] = this.out[look || "solid"] || { p: [], n: [], c: [], b: [] }, pos = geo.getAttribute("position"), nor = geo.getAttribute("normal"), idx = geo.index;
     const v = new T.Vector3(), w = new T.Vector3(), c = new T.Color(color), k = this.k;
-    for (let i = 0; i < (idx ? idx.count : pos.count); i++) {
+    const n = idx ? idx.count : pos.count, lo = [9, 9, 9], hi = [-9, -9, -9];
+    for (let i = 0; i < n; i++) {
       const j = idx ? idx.getX(i) : i;
       v.fromBufferAttribute(pos, j).multiply(size).applyQuaternion(q).add(at).multiplyScalar(k);
       w.fromBufferAttribute(nor, j).divide(size).normalize().applyQuaternion(q);
       o.p.push(v.x, v.y, v.z); o.n.push(w.x, w.y, w.z); o.c.push(c.r, c.g, c.b);
-      [v.x, v.y, v.z].forEach((a, n) => { this.box3[0][n] = Math.min(this.box3[0][n], a); this.box3[1][n] = Math.max(this.box3[1][n], a); });
+      [v.x, v.y, v.z].forEach((a, n) => { lo[n] = Math.min(lo[n], a / k); hi[n] = Math.max(hi[n], a / k); this.box3[0][n] = Math.min(this.box3[0][n], a); this.box3[1][n] = Math.max(this.box3[1][n], a); });
     }
+    const b = this.index(this.tag || this.guess(lo.map((a, i) => (a + hi[i]) / 2), hi[0] - lo[0]));
+    for (let i = 0; i < n; i++) o.b.push(b);
     geo.dispose();
   }
   turn(rot) { return new T.Quaternion().setFromEuler(new T.Euler(...(rot || [0, 0, 0]))); }
@@ -62,62 +99,76 @@ const SKIN = "#c99a78", STEEL = "#a9afb5", DARK = "#2b2d31", WOOD = "#6d4c2c", L
 function person(f, o = {}) {
   const b = o.b || 1, skin = o.skin || SKIN, shirt = o.shirt || "#6b5a45", pants = o.pants || "#453c33", boots = o.boots || "#2e2620", sleeve = o.sleeve || shirt, glove = o.glove || skin;
   const R = o.R || [-0.23 * b, 0.5, 0.08], L = o.L || [0.23 * b, 0.5, 0.06], bend = o.hunch || 0; // hunch leans the chest and head forward
+  const reach = Math.hypot(R[0] - L[0], R[1] - L[1], R[2] - L[2]), side = (s) => (s < 0 ? "R" : "L");
+  f.kind = "person"; f.hands = { R, L }; f.two = reach < 0.24; f.legs = !o.robe;
+  f.bone("hips", "root", [0, 0.47, 0]).bone("chest", "hips", [0, 0.58, bend * 0.3]).bone("head", "chest", [0, 0.87, bend * 1.1]).bone("cape", "chest", [0, 0.84, bend - 0.09]);
+  if (f.two) f.bone("armR", "chest", [0, 0.76, bend]).bone("handR", "armR", R); // both hands on one thing: the arms move together
   if (o.robe) { f.limb([0, 0.01, 0], [0, 0.5, 0], 0.235 * b, 0.12 * b, o.robe, { flat: 0.86 }); }
   else for (const [s, fwd] of [[-1, -0.05], [1, 0.07]]) {
     const hip = [s * 0.065 * b, 0.47, 0], knee = [s * 0.095 * b, 0.26, fwd * 0.7 + 0.03], foot = [s * 0.11 * b, 0.05, fwd];
-    f.limb(hip, knee, 0.072 * b, 0.055 * b, pants).ball(knee, 0.11 * b, o.knee || pants).limb(knee, foot, 0.052 * b, 0.042 * b, o.shin || boots).box([foot[0], 0.035, fwd + 0.035], [0.09 * b, 0.07, 0.17], boots, { taper: 0.8 });
+    f.bone("leg" + side(s), "hips", hip).bone("shin" + side(s), "leg" + side(s), knee);
+    f.in("leg" + side(s), () => f.limb(hip, knee, 0.072 * b, 0.055 * b, pants).ball(knee, 0.11 * b, o.knee || pants));
+    f.in("shin" + side(s), () => f.limb(knee, foot, 0.052 * b, 0.042 * b, o.shin || boots).box([foot[0], 0.035, fwd + 0.035], [0.09 * b, 0.07, 0.17], boots, { taper: 0.8 }));
   }
-  f.limb([0, 0.44, 0], [0, 0.63, bend * 0.4], 0.105 * b, 0.12 * b, shirt, { flat: 0.74 }).limb([0, 0.62, bend * 0.4], [0, 0.82, bend], 0.12 * b, 0.155 * b, o.chest || shirt, { flat: 0.68 }).ball([0, 0.81, bend], [0.31 * b, 0.12, 0.2 * b], o.chest || shirt);
-  if (o.belt !== false) f.limb([0, 0.455, 0], [0, 0.5, 0], 0.115 * b, 0.115 * b, o.belt || LEATHER, { flat: 0.78 });
+  f.in("hips", () => f.limb([0, 0.44, 0], [0, 0.63, bend * 0.4], 0.105 * b, 0.12 * b, shirt, { flat: 0.74 }));
+  f.tag = "chest"; f.limb([0, 0.62, bend * 0.4], [0, 0.82, bend], 0.12 * b, 0.155 * b, o.chest || shirt, { flat: 0.68 }).ball([0, 0.81, bend], [0.31 * b, 0.12, 0.2 * b], o.chest || shirt);
+  if (o.belt !== false) f.in("hips", () => f.limb([0, 0.455, 0], [0, 0.5, 0], 0.115 * b, 0.115 * b, o.belt || LEATHER, { flat: 0.78 }));
   for (const [s, hand, el] of [[-1, R, o.RE], [1, L, o.LE]]) {
     const sh = [s * 0.165 * b, 0.79, bend], mid = lerp(sh, hand, 0.5), elbow = el || [mid[0] + s * 0.05, mid[1] - 0.05, mid[2] - 0.05];
-    f.ball(sh, 0.115 * b, sleeve).limb(sh, elbow, 0.052 * b, 0.043 * b, sleeve).ball(elbow, 0.088 * b, sleeve).limb(elbow, hand, 0.043 * b, 0.034 * b, o.fore || sleeve).ball(hand, 0.08 * b, glove);
-    if (o.pads) f.ball([sh[0] + s * 0.015, sh[1] + 0.025, sh[2]], [0.16 * b, 0.12, 0.17 * b], o.pads);
+    const S = side(s), arm = f.two ? "armR" : "arm" + S, fore = f.two ? "armR" : "fore" + S;
+    if (!f.two) f.bone(arm, "chest", sh).bone(fore, arm, elbow).bone("hand" + S, fore, hand);
+    f.in(arm, () => { f.ball(sh, 0.115 * b, sleeve).limb(sh, elbow, 0.052 * b, 0.043 * b, sleeve).ball(elbow, 0.088 * b, sleeve); if (o.pads) f.ball([sh[0] + s * 0.015, sh[1] + 0.025, sh[2]], [0.16 * b, 0.12, 0.17 * b], o.pads); });
+    f.in(fore, () => f.limb(elbow, hand, 0.043 * b, 0.034 * b, o.fore || sleeve).ball(hand, 0.08 * b, glove));
   }
   const hd = [0, 0.97, 0.015 + bend * 1.35], hs = o.head || 1;
-  f.limb([0, 0.82, bend], [0, 0.91, hd[2] - 0.01], 0.05, 0.046, skin);
+  f.limb([0, 0.82, bend], [0, 0.91, hd[2] - 0.01], 0.05, 0.046, skin); f.tag = "head";
   if (o.face !== false) {
     f.ball(hd, [0.165 * hs, 0.2 * hs, 0.185 * hs], skin);
     if (!o.mask) { f.ball([0, hd[1] - 0.01, hd[2] + 0.095 * hs], [0.03, 0.045, 0.04], skin); f.both((s) => f.ball([s * 0.036 * hs, hd[1] + 0.012, hd[2] + 0.082 * hs], 0.024, o.eye || "#221a16", { look: o.eye ? "glow" : null })); }
   }
   if (o.hair) f.ball([0, hd[1] + 0.035, hd[2] - 0.022], [0.185 * hs, 0.18 * hs, 0.185 * hs], o.hair);
   if (o.beard) f.ball([0, hd[1] - 0.075, hd[2] + 0.05], [0.12, 0.12, 0.1], o.beard);
-  if (o.cloak) { const c = o.cloak, z = bend - 0.09; f.skin([[-0.15 * b, 0.84, z], [0.15 * b, 0.84, z], [0.2 * b, 0.45, z - 0.07], [0.25 * b, 0.07, z - 0.12], [0, 0.05, z - 0.17], [-0.25 * b, 0.07, z - 0.12], [-0.2 * b, 0.45, z - 0.07]], c); f.ball([0, 0.835, bend - 0.02], [0.3 * b, 0.09, 0.2], c); }
+  f.tag = null;
+  if (o.cloak) { const c = o.cloak, z = bend - 0.09; f.in("cape", () => f.skin([[-0.15 * b, 0.84, z], [0.15 * b, 0.84, z], [0.2 * b, 0.45, z - 0.07], [0.25 * b, 0.07, z - 0.12], [0, 0.05, z - 0.17], [-0.25 * b, 0.07, z - 0.12], [-0.2 * b, 0.45, z - 0.07]], c)); f.in("chest", () => f.ball([0, 0.835, bend - 0.02], [0.3 * b, 0.09, 0.2], c)); }
   return { R, L, head: hd };
 }
-const hood = (f, h, c, dark) => { f.ball([0, h[1] + 0.025, h[2] - 0.025], [0.24, 0.265, 0.235], c).spike([0, h[1] + 0.08, h[2] - 0.05], [0, h[1] + 0.13, h[2] - 0.2], 0.08, c); if (dark) f.ball([0, h[1] - 0.005, h[2] + 0.055], [0.15, 0.185, 0.1], dark); };
-const helmet = (f, h, c, visor, look) => { f.ball([0, h[1] + 0.012, h[2]], [0.225, 0.245, 0.24], c); if (visor) f.box([0, h[1] + 0.015, h[2] + 0.105], [0.155, 0.058, 0.05], visor, { look }); f.box([0, h[1] - 0.075, h[2] + 0.075], [0.11, 0.06, 0.08], c); };
-const brimHelm = (f, h, c) => { f.ball([0, h[1] + 0.05, h[2] - 0.005], [0.21, 0.17, 0.225], c).limb([0, h[1] + 0.03, h[2]], [0, h[1] + 0.05, h[2]], 0.125, 0.115, c).box([0, h[1] + 0.01, h[2] + 0.108], [0.025, 0.09, 0.02], c); };
+const hood = (f, h, c, dark) => { f.in("head", () => { f.ball([0, h[1] + 0.025, h[2] - 0.025], [0.24, 0.265, 0.235], c).spike([0, h[1] + 0.08, h[2] - 0.05], [0, h[1] + 0.13, h[2] - 0.2], 0.08, c); if (dark) f.ball([0, h[1] - 0.005, h[2] + 0.055], [0.15, 0.185, 0.1], dark); }); };
+const helmet = (f, h, c, visor, look) => { f.in("head", () => { f.ball([0, h[1] + 0.012, h[2]], [0.225, 0.245, 0.24], c); if (visor) f.box([0, h[1] + 0.015, h[2] + 0.105], [0.155, 0.058, 0.05], visor, { look }); f.box([0, h[1] - 0.075, h[2] + 0.075], [0.11, 0.06, 0.08], c); }); };
+const brimHelm = (f, h, c) => { f.in("head", () => { f.ball([0, h[1] + 0.05, h[2] - 0.005], [0.21, 0.17, 0.225], c).limb([0, h[1] + 0.03, h[2]], [0, h[1] + 0.05, h[2]], 0.125, 0.115, c).box([0, h[1] + 0.01, h[2] + 0.108], [0.025, 0.09, 0.02], c); }); };
 const norm = (d) => { const l = Math.hypot(...d); return d.map((v) => v / l); };
 const off = (a, d, k) => a.map((v, i) => v + d[i] * k);
 
 /* ---- what they hold: from the hand h, pointing along d -------------------------------------------- */
-function sword(f, h, d, len = 0.45, c = "#c3c9ce", w = 0.03, o = {}) { d = norm(d); f.limb(off(h, d, -0.07), off(h, d, 0.05), 0.016, 0.016, LEATHER).ball(off(h, d, -0.08), 0.04, o.hilt || "#8c7440"); const g = off(h, d, 0.06); f.box(g, [w * 5, 0.025, 0.035], o.hilt || "#8c7440"); f.limb(g, off(h, d, len * 0.86), w, w * 0.85, c, { flat: 0.32, sides: 6, look: o.look }).spike(off(h, d, len * 0.86), off(h, d, len), w * 0.85, c, { flat: 0.32, sides: 6, look: o.look }); }
-function spear(f, h, d, len = 0.95, tip = STEEL) { d = norm(d); f.limb(off(h, d, -len * 0.5), off(h, d, len * 0.45), 0.014, 0.014, WOOD).spike(off(h, d, len * 0.43), off(h, d, len * 0.62), 0.036, tip, { flat: 0.4, sides: 6 }); }
-function mace(f, h, d, c = "#7d8186") { d = norm(d); const e = off(h, d, 0.3); f.limb(off(h, d, -0.07), e, 0.017, 0.02, WOOD).ball(e, 0.11, c); for (const p of [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0]]) f.spike(off(e, p, 0.035), off(e, p, 0.085), 0.02, c); }
-function axe(f, h, d, k = 1, c = STEEL) { d = norm(d); const e = off(h, d, 0.36 * k); f.limb(off(h, d, -0.16 * k), off(h, d, 0.42 * k), 0.018 * k, 0.018 * k, WOOD); f.both((s) => f.skin([off(e, [s * 0.015, 0.02, 0], k), off(e, [s * 0.14, 0.1, 0], k), off(e, [s * 0.17, 0, 0], k), off(e, [s * 0.14, -0.1, 0], k), off(e, [s * 0.015, -0.03, 0], k)], c)); f.ball(e, 0.06 * k, "#6a6d70"); }
-function club(f, h, d, len = 0.42, c = WOOD) { d = norm(d); f.limb(off(h, d, -0.08), off(h, d, len), 0.022, 0.065, c).ball(off(h, d, len), 0.135, c); }
-function staff(f, h, c = WOOD, top = "#8fc7d8") { f.limb([h[0], 0.02, h[2]], [h[0], 1.05, h[2]], 0.017, 0.02, c).ball([h[0], 1.1, h[2]], 0.085, top, { look: "glow" }); for (const a of [0, 2.1, 4.2]) f.limb([h[0], 1.02, h[2]], [h[0] + Math.cos(a) * 0.055, 1.1, h[2] + Math.sin(a) * 0.055], 0.012, 0.008, c); }
-function shield(f, h, r = 0.17, c = "#7a4b32", boss = STEEL) { const z = h[2] + 0.055; f.limb([h[0], h[1], z - 0.015], [h[0], h[1], z + 0.012], r, r * 0.95, c).ring([h[0], h[1], z + 0.01], r * 0.96, 0.014, boss, { rot: [0, 0, 0] }).ball([h[0], h[1], z + 0.02], [0.08, 0.08, 0.05], boss); }
+function sword(f, h, d, len = 0.45, c = "#c3c9ce", w = 0.03, o = {}) { f.hold(len < 0.35 ? "dagger" : len > 0.58 ? "greatsword" : "sword", h, () => { d = norm(d); f.limb(off(h, d, -0.07), off(h, d, 0.05), 0.016, 0.016, LEATHER).ball(off(h, d, -0.08), 0.04, o.hilt || "#8c7440"); const g = off(h, d, 0.06); f.box(g, [w * 5, 0.025, 0.035], o.hilt || "#8c7440"); f.limb(g, off(h, d, len * 0.86), w, w * 0.85, c, { flat: 0.32, sides: 6, look: o.look }).spike(off(h, d, len * 0.86), off(h, d, len), w * 0.85, c, { flat: 0.32, sides: 6, look: o.look }); }); }
+function spear(f, h, d, len = 0.95, tip = STEEL) { f.hold("spear", h, () => { d = norm(d); f.limb(off(h, d, -len * 0.5), off(h, d, len * 0.45), 0.014, 0.014, WOOD).spike(off(h, d, len * 0.43), off(h, d, len * 0.62), 0.036, tip, { flat: 0.4, sides: 6 }); }); }
+function mace(f, h, d, c = "#7d8186") { f.hold("mace", h, () => { d = norm(d); const e = off(h, d, 0.3); f.limb(off(h, d, -0.07), e, 0.017, 0.02, WOOD).ball(e, 0.11, c); for (const p of [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0]]) f.spike(off(e, p, 0.035), off(e, p, 0.085), 0.02, c); }); }
+function axe(f, h, d, k = 1, c = STEEL) { f.hold("axe", h, () => { d = norm(d); const e = off(h, d, 0.36 * k); f.limb(off(h, d, -0.16 * k), off(h, d, 0.42 * k), 0.018 * k, 0.018 * k, WOOD); f.both((s) => f.skin([off(e, [s * 0.015, 0.02, 0], k), off(e, [s * 0.14, 0.1, 0], k), off(e, [s * 0.17, 0, 0], k), off(e, [s * 0.14, -0.1, 0], k), off(e, [s * 0.015, -0.03, 0], k)], c)); f.ball(e, 0.06 * k, "#6a6d70"); }); }
+function club(f, h, d, len = 0.42, c = WOOD) { f.hold("club", h, () => { d = norm(d); f.limb(off(h, d, -0.08), off(h, d, len), 0.022, 0.065, c).ball(off(h, d, len), 0.135, c); }); }
+function staff(f, h, c = WOOD, top = "#8fc7d8") { f.hold("staff", h, () => { f.limb([h[0], 0.02, h[2]], [h[0], 1.05, h[2]], 0.017, 0.02, c).ball([h[0], 1.1, h[2]], 0.085, top, { look: "glow" }); for (const a of [0, 2.1, 4.2]) f.limb([h[0], 1.02, h[2]], [h[0] + Math.cos(a) * 0.055, 1.1, h[2] + Math.sin(a) * 0.055], 0.012, 0.008, c); }); }
+function shield(f, h, r = 0.17, c = "#7a4b32", boss = STEEL) { f.hold("shield", h, () => { const z = h[2] + 0.055; f.limb([h[0], h[1], z - 0.015], [h[0], h[1], z + 0.012], r, r * 0.95, c).ring([h[0], h[1], z + 0.01], r * 0.96, 0.014, boss, { rot: [0, 0, 0] }).ball([h[0], h[1], z + 0.02], [0.08, 0.08, 0.05], boss); }); }
 /** a long gun at the shoulder, both hands on it (GUN has the hands) */
 const GUN = { R: [-0.1, 0.68, 0.17], L: [-0.03, 0.69, 0.32] };
-function rifle(f, c = "#33373d", o = {}) { const y = 0.725, x = -0.07, n = o.len || 0.3; f.beam([x, y - 0.02, 0.05], [x, y, 0.17], 0.035, 0.07, o.stock || c).beam([x, y, 0.15], [x, y, 0.34], 0.052, 0.085, c).limb([x, y + 0.008, 0.33], [x, y + 0.008, 0.2 + n], 0.018, 0.016, "#22252a").beam([x, y - 0.045, 0.23], [x, y - 0.13, 0.215], 0.03, 0.05, "#22252a"); if (o.scope) f.limb([x, y + 0.075, 0.17], [x, y + 0.075, 0.33], 0.022, 0.026, "#1c1e22"); if (o.glow) f.ball([x, y + 0.008, 0.2 + n], 0.034, o.glow, { look: "glow" }).box([x, y + 0.045, 0.24], [0.02, 0.012, 0.1], o.glow, { look: "glow" }); if (o.blade) f.spike([x, y - 0.02, 0.17 + n], [x, y - 0.02, 0.32 + n], 0.018, STEEL, { flat: 0.4 }); }
-function crossbow(f) { f.beam([-0.07, 0.72, 0.06], [-0.07, 0.72, 0.4], 0.04, 0.05, WOOD); f.both((s) => f.limb([-0.07, 0.725, 0.38], [-0.07 + s * 0.18, 0.725, 0.31], 0.016, 0.01, "#7d8186").limb([-0.07 + s * 0.18, 0.725, 0.31], [-0.07, 0.73, 0.2], 0.004, 0.004, "#d8d0b8")); f.limb([-0.07, 0.75, 0.2], [-0.07, 0.75, 0.44], 0.008, 0.008, "#d8d0b8"); }
-const baton = (f, h, d, c) => { d = norm(d); f.limb(off(h, d, -0.06), off(h, d, 0.22), 0.018, 0.022, DARK).limb(off(h, d, 0.22), off(h, d, 0.3), 0.026, 0.026, c, { look: "glow" }); };
-const claws = (f, h, d, len, c = "#e4dcc4", w = 0.05) => { d = norm(d); for (const x of [-w, 0, w]) f.spike([h[0] + x * 0.7, h[1], h[2] + 0.015], [h[0] + x + d[0] * len, h[1] + d[1] * len, h[2] + d[2] * len], 0.016, c); };
+function rifle(f, c = "#33373d", o = {}) { f.gun = true; const was = f.tag; f.tag = f.two ? "armR" : "chest"; const y = 0.725, x = -0.07, n = o.len || 0.3; f.beam([x, y - 0.02, 0.05], [x, y, 0.17], 0.035, 0.07, o.stock || c).beam([x, y, 0.15], [x, y, 0.34], 0.052, 0.085, c).limb([x, y + 0.008, 0.33], [x, y + 0.008, 0.2 + n], 0.018, 0.016, "#22252a").beam([x, y - 0.045, 0.23], [x, y - 0.13, 0.215], 0.03, 0.05, "#22252a"); if (o.scope) f.limb([x, y + 0.075, 0.17], [x, y + 0.075, 0.33], 0.022, 0.026, "#1c1e22"); if (o.glow) f.ball([x, y + 0.008, 0.2 + n], 0.034, o.glow, { look: "glow" }).box([x, y + 0.045, 0.24], [0.02, 0.012, 0.1], o.glow, { look: "glow" }); if (o.blade) f.spike([x, y - 0.02, 0.17 + n], [x, y - 0.02, 0.32 + n], 0.018, STEEL, { flat: 0.4 }); f.tag = was; }
+function crossbow(f) { f.gun = true; const was = f.tag; f.tag = f.two ? "armR" : "chest"; f.beam([-0.07, 0.72, 0.06], [-0.07, 0.72, 0.4], 0.04, 0.05, WOOD); f.both((s) => f.limb([-0.07, 0.725, 0.38], [-0.07 + s * 0.18, 0.725, 0.31], 0.016, 0.01, "#7d8186").limb([-0.07 + s * 0.18, 0.725, 0.31], [-0.07, 0.73, 0.2], 0.004, 0.004, "#d8d0b8")); f.limb([-0.07, 0.75, 0.2], [-0.07, 0.75, 0.44], 0.008, 0.008, "#d8d0b8"); f.tag = was; }
+const baton = (f, h, d, c) => { f.hold("mace", h, () => { d = norm(d); f.limb(off(h, d, -0.06), off(h, d, 0.22), 0.018, 0.022, DARK).limb(off(h, d, 0.22), off(h, d, 0.3), 0.026, 0.026, c, { look: "glow" }); }); };
+const claws = (f, h, d, len, c = "#e4dcc4", w = 0.05) => { f.hold("claws", h, () => { d = norm(d); for (const x of [-w, 0, w]) f.spike([h[0] + x * 0.7, h[1], h[2] + 0.015], [h[0] + x + d[0] * len, h[1] + d[1] * len, h[2] + d[2] * len], 0.016, c); }); };
 const fangs = (f, y, z, w, len, c = "#efe8d2") => f.both((s) => f.spike([s * w, y, z], [s * w, y + len, z + 0.01], 0.012, c));
 
 /* ---- four legs --------------------------------------------------------------------------------- */
 /** Someone on four legs, nose toward +z. h: height of the back, w: how thick, tail: points. */
 function beast(f, o = {}) {
   const c = o.c || "#6d6459", h = o.h || 0.46, w = o.w || 0.13, belly = o.belly || c, back = -0.27, front = 0.17, leg = o.leg || w * 0.42;
+  f.kind = "beast"; f.neck = front + 0.09; f.bone("body", "root", [0, h, 0]).bone("head", "body", [0, h + 0.03, front]).bone("tail", "body", [0, h, back - 0.05]);
+  for (const s of [-1, 1]) f.bone("front" + (s < 0 ? "R" : "L"), "body", [s * w * 0.7, h - 0.03, front]).bone("back" + (s < 0 ? "R" : "L"), "body", [s * w * 0.7, h - 0.02, back]);
+  f.tag = "body";
   f.limb([0, h, back], [0, h + 0.015, front], w * 0.86, w * 1.08, c).ball([0, h, back], [w * 1.8, w * 1.85, w * 1.7], c).ball([0, h + 0.01, front], [w * 2.2, w * 2.4, w * 2], c).ball([0, h - w * 0.45, -0.03], [w * 1.5, w * 1.3, 0.4], belly);
   f.both((s) => {
+    const S = s < 0 ? "R" : "L"; f.tag = "front" + S;
     f.path([[s * w * 0.7, h - 0.03, front], [s * w * 0.85, h * 0.5, front - 0.025], [s * w * 0.85, 0.05, front + 0.01]], leg * 1.35, leg * 0.75, c).ball([s * w * 0.85, 0.03, front + 0.04], [leg * 2.2, 0.06, leg * 3], o.paw || c);
-    f.path([[s * w * 0.7, h - 0.02, back], [s * w * 0.9, h * 0.55, back + 0.05], [s * w * 0.9, h * 0.3, back - 0.05], [s * w * 0.9, 0.05, back - 0.02]], leg * 1.7, leg * 0.7, c).ball([s * w * 0.9, 0.03, back + 0.01], [leg * 2.2, 0.06, leg * 3], o.paw || c);
-    if (o.claws) { claws(f, [s * w * 0.85, 0.03, front + 0.07], [0, -0.2, 1], 0.06, o.claws, 0.028); claws(f, [s * w * 0.9, 0.03, back + 0.04], [0, -0.2, 1], 0.05, o.claws, 0.025); }
+    f.tag = "back" + S; f.path([[s * w * 0.7, h - 0.02, back], [s * w * 0.9, h * 0.55, back + 0.05], [s * w * 0.9, h * 0.3, back - 0.05], [s * w * 0.9, 0.05, back - 0.02]], leg * 1.7, leg * 0.7, c).ball([s * w * 0.9, 0.03, back + 0.01], [leg * 2.2, 0.06, leg * 3], o.paw || c);
+    if (o.claws) { f.tag = "front" + S; claws(f, [s * w * 0.85, 0.03, front + 0.07], [0, -0.2, 1], 0.06, o.claws, 0.028); f.tag = "back" + S; claws(f, [s * w * 0.9, 0.03, back + 0.04], [0, -0.2, 1], 0.05, o.claws, 0.025); }
   });
-  const hd = o.head || [0, h + 0.15, 0.36], hs = o.hs || 0.17;
+  const hd = o.head || [0, h + 0.15, 0.36], hs = o.hs || 0.17; f.tag = "head";
   if (hd) {
     f.limb([0, h + 0.03, front], hd, w * 0.85, hs * 0.42, o.mane || c).ball(hd, [hs, hs * 0.95, hs * 1.1], c);
     const sn = o.snout === undefined ? 0.13 : o.snout, sw = o.sw || 0.38;
@@ -125,44 +176,52 @@ function beast(f, o = {}) {
     f.both((s) => { f.ball([s * hs * 0.3, hd[1] + hs * 0.16, hd[2] + hs * 0.42], hs * 0.15, o.eye || "#1c1712", { look: o.eye ? "glow" : null }); if (o.ears === "round") f.ball([s * hs * 0.4, hd[1] + hs * 0.45, hd[2] - 0.01], [hs * 0.32, hs * 0.34, hs * 0.16], c); else if (o.ears !== false) f.spike([s * hs * 0.3, hd[1] + hs * 0.3, hd[2] - 0.01], [s * hs * 0.42, hd[1] + hs * 0.95, hd[2] - 0.03], hs * 0.19, c, { flat: 0.6 }); });
     if (o.fangs) fangs(f, hd[1] - hs * 0.32, hd[2] + hs * 0.3 + sn * 0.85, hs * 0.16, -0.05);
   }
-  if (o.tail !== null) f.path(o.tail || [[0, h + 0.02, back - 0.07], [0, h - 0.05, back - 0.17], [0, h - 0.16, back - 0.22]], w * 0.32, w * 0.16, o.tailC || c);
+  f.tag = "tail"; if (o.tail !== null) f.path(o.tail || [[0, h + 0.02, back - 0.07], [0, h - 0.05, back - 0.17], [0, h - 0.16, back - 0.22]], w * 0.32, w * 0.16, o.tailC || c);
+  f.tag = null;
 }
-const feathers = (f, root, c, c2, k = 1, up = 0.34) => f.both((s) => { const p = (x, y, z) => [root[0] + s * x * k, root[1] + y * k, root[2] + z * k]; f.path([p(0.03, 0, 0), p(0.2, up * 0.7, -0.05), p(0.46, up, -0.1)], 0.028 * k, 0.012 * k, c); for (let i = 0; i < 6; i++) { const q = i / 5, a = p(0.08 + q * 0.38, up * (0.35 + 0.65 * q), -0.03 - q * 0.07), b = p(0.13 + q * 0.42, -0.2 + q * 0.28, -0.13 - q * 0.05); f.skin([off(a, [s * -0.045 * k, 0, 0], 1), off(a, [s * 0.045 * k, 0.01, 0], 1), off(b, [s * 0.03 * k, 0, 0], 1), off(b, [s * -0.03 * k, -0.02, 0], 1)], i % 2 ? c : c2); } });
-const leather = (f, root, c, bone, k = 1) => f.both((s) => { const p = (x, y, z) => [root[0] + s * x * k, root[1] + y * k, root[2] + z * k], w = p(0.22, 0.32, -0.02), tips = [p(0.56, 0.2, -0.06), p(0.48, -0.02, -0.14), p(0.33, -0.1, -0.2)], r = p(0.04, -0.02, -0.14); f.limb(p(0.02, 0, 0), w, 0.024 * k, 0.018 * k, bone); for (const t of tips) f.limb(w, t, 0.014 * k, 0.004, bone); f.skin([w, ...tips, r, p(0.02, 0, 0)], c); });
+const wing = (f, root, s, fn) => { const n = "wing" + (s < 0 ? "R" : "L"); f.bone(n, f.kind === "person" || f.kind === "mech" ? "chest" : f.kind === "beast" ? "body" : "root", [root[0] + s * 0.03, root[1], root[2]]); f.in(n, fn); };
+const feathers = (f, root, c, c2, k = 1, up = 0.34) => f.both((s) => wing(f, root, s, () => { const p = (x, y, z) => [root[0] + s * x * k, root[1] + y * k, root[2] + z * k]; f.path([p(0.03, 0, 0), p(0.2, up * 0.7, -0.05), p(0.46, up, -0.1)], 0.028 * k, 0.012 * k, c); for (let i = 0; i < 6; i++) { const q = i / 5, a = p(0.08 + q * 0.38, up * (0.35 + 0.65 * q), -0.03 - q * 0.07), b = p(0.13 + q * 0.42, -0.2 + q * 0.28, -0.13 - q * 0.05); f.skin([off(a, [s * -0.045 * k, 0, 0], 1), off(a, [s * 0.045 * k, 0.01, 0], 1), off(b, [s * 0.03 * k, 0, 0], 1), off(b, [s * -0.03 * k, -0.02, 0], 1)], i % 2 ? c : c2); } }));
+const leather = (f, root, c, bone, k = 1) => f.both((s) => wing(f, root, s, () => { const p = (x, y, z) => [root[0] + s * x * k, root[1] + y * k, root[2] + z * k], w = p(0.22, 0.32, -0.02), tips = [p(0.56, 0.2, -0.06), p(0.48, -0.02, -0.14), p(0.33, -0.1, -0.2)], r = p(0.04, -0.02, -0.14); f.limb(p(0.02, 0, 0), w, 0.024 * k, 0.018 * k, bone); for (const t of tips) f.limb(w, t, 0.014 * k, 0.004, bone); f.skin([w, ...tips, r, p(0.02, 0, 0)], c); }));
 
 /* ---- machines ------------------------------------------------------------------------------------- */
 /** A walking machine: heavy legs, a hull and a head plate with one lit slit. */
 function mech(f, o = {}) {
   const c = o.c || "#5c6269", d = o.d || "#3a3f47", w = o.w || 0.38, eye = o.eye || "#ff4a3a", top = o.top || 0.84;
+  f.kind = "mech"; f.arms = o.arms === false ? 0 : w / 2 + 0.06; f.crown = top + 0.03; f.bone("hips", "root", [0, 0.46, 0]).bone("chest", "hips", [0, 0.52, 0]).bone("head", "chest", [0, top + 0.02, 0.02]);
+  for (const s of [-1, 1]) { const S = s < 0 ? "R" : "L", x = s * (o.stance || 0.13); f.bone("leg" + S, "hips", [x, 0.42, 0]).bone("shin" + S, "leg" + S, [x * 1.1, 0.24, 0.05]); if (f.arms) f.bone("arm" + S, "chest", [s * (w / 2 + 0.06), top - 0.08, 0]).bone("fore" + S, "arm" + S, [s * (w / 2 + 0.12), top - 0.29, 0.02]); }
   f.both((s) => {
-    const x = s * (o.stance || 0.13);
-    f.ball([x, 0.42, 0], 0.13, d).limb([x, 0.42, 0], [x * 1.1, 0.24, 0.05], 0.055, 0.05, d).ball([x * 1.1, 0.24, 0.05], 0.12, c).box([x * 1.12, 0.14, 0.02], [0.13, 0.2, 0.14], c, { taper: 0.75 }).box([x * 1.15, 0.03, 0.05], [0.16, 0.06, 0.25], d, { taper: 0.85 });
-    if (o.arms !== false) { const sh = [s * (w / 2 + 0.06), top - 0.08, 0], el = [s * (w / 2 + 0.12), top - 0.29, 0.02], ha = [s * (w / 2 + 0.1), top - 0.46, 0.13]; f.ball(sh, [0.17, 0.18, 0.2], o.pad || c).limb(sh, el, 0.05, 0.045, d).ball(el, 0.1, d); if (o.fists !== false) f.limb(el, ha, 0.055, 0.075, c).box(ha, [0.14, 0.13, 0.15], d); }
+    const x = s * (o.stance || 0.13), S = s < 0 ? "R" : "L";
+    f.in("leg" + S, () => f.ball([x, 0.42, 0], 0.13, d).limb([x, 0.42, 0], [x * 1.1, 0.24, 0.05], 0.055, 0.05, d)); f.tag = "shin" + S; f.ball([x * 1.1, 0.24, 0.05], 0.12, c).box([x * 1.12, 0.14, 0.02], [0.13, 0.2, 0.14], c, { taper: 0.75 }).box([x * 1.15, 0.03, 0.05], [0.16, 0.06, 0.25], d, { taper: 0.85 });
+    if (o.arms !== false) { const sh = [s * (w / 2 + 0.06), top - 0.08, 0], el = [s * (w / 2 + 0.12), top - 0.29, 0.02], ha = [s * (w / 2 + 0.1), top - 0.46, 0.13]; f.tag = "arm" + S; f.ball(sh, [0.17, 0.18, 0.2], o.pad || c).limb(sh, el, 0.05, 0.045, d).ball(el, 0.1, d); f.tag = "fore" + S; if (o.fists !== false) f.limb(el, ha, 0.055, 0.075, c).box(ha, [0.14, 0.13, 0.15], d); }
   });
-  f.box([0, 0.46, 0], [w * 0.62, 0.12, 0.2], d).box([0, (0.5 + top) / 2, 0], [w, top - 0.5, 0.27], c).box([0, top - 0.02, -0.01], [w * 0.94, 0.09, 0.25], c, { taper: 0.75 });
+  f.tag = null; f.in("hips", () => f.box([0, 0.46, 0], [w * 0.62, 0.12, 0.2], d)); f.tag = "chest"; f.box([0, (0.5 + top) / 2, 0], [w, top - 0.5, 0.27], c).box([0, top - 0.02, -0.01], [w * 0.94, 0.09, 0.25], c, { taper: 0.75 });
   f.box([0, (0.5 + top) / 2 + 0.03, 0.14], [w * 0.7, 0.13, 0.03], o.plate || d);
-  if (o.head !== false) f.box([0, top + 0.09, 0.03], [0.19, 0.15, 0.18], o.headC || c, { taper: 0.86 }).box([0, top + 0.1, 0.115], [0.13, 0.034, 0.02], eye, { look: "glow" });
+  f.tag = "head"; if (o.head !== false) f.box([0, top + 0.09, 0.03], [0.19, 0.15, 0.18], o.headC || c, { taper: 0.86 }).box([0, top + 0.1, 0.115], [0.13, 0.034, 0.02], eye, { look: "glow" });
+  f.tag = null;
 }
 /** A drone hanging in the air on rotors at the given places. */
 function drone(f, o = {}) {
-  const c = o.c || "#59636f", y = o.y || 0.66, s = o.s || 1;
+  const c = o.c || "#59636f", y = o.y || 0.66, s = o.s || 1; f.kind = "drone";
   if (o.round) f.ball([0, y, 0], 0.32 * s, c); else f.ball([0, y, 0], [0.36 * s, 0.2 * s, 0.32 * s], c).box([0, y, 0], [0.3 * s, 0.09 * s, 0.26 * s], o.d || "#383e47");
   f.limb([0, y, 0.1 * s], [0, y, 0.185 * s], 0.072 * s, 0.06 * s, "#17191d").ball([0, y, 0.18 * s], 0.08 * s, o.eye || "#ff4a3a", { look: "glow" });
   for (const [x, z] of o.rotors || [[-0.29, -0.2], [0.29, -0.2], [-0.29, 0.2], [0.29, 0.2]]) { const p = [x * s, y + 0.1 * s, z * s]; f.limb([x * 0.35 * s, y, z * 0.35 * s], p, 0.02 * s, 0.016 * s, "#8a929b").limb(p, off(p, [0, 0.045 * s, 0], 1), 0.022 * s, 0.022 * s, "#33373d").ring(off(p, [0, 0.04 * s, 0], 1), 0.125 * s, 0.012 * s, "#8a929b").limb(off(p, [0, 0.043 * s, 0], 1), off(p, [0, 0.048 * s, 0], 1), 0.115 * s, 0.115 * s, "#c9d2da", { look: "glass" }); }
 }
 const wheel = (f, at, r, c) => { f.ring(at, r, r * 0.22, c, { rot: [0, 0, 0] }); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; f.box([at[0] + Math.cos(a) * r * 1.25, at[1] + Math.sin(a) * r * 1.25, at[2]], [r * 0.34, r * 0.34, r * 0.4], c, { rot: [0, 0, a] }); } };
-const goggles = (f, h, lens = "#58c4e0") => { f.both((s) => f.limb([s * 0.047, h[1] + 0.012, h[2] + 0.075], [s * 0.047, h[1] + 0.012, h[2] + 0.115], 0.044, 0.044, "#a5742c").ball([s * 0.047, h[1] + 0.012, h[2] + 0.112], [0.066, 0.066, 0.03], lens, { look: "glow" })); f.limb([0, h[1] - 0.008, h[2]], [0, h[1] + 0.03, h[2]], 0.098, 0.098, "#4a3020"); };
+const goggles = (f, h, lens = "#58c4e0") => { f.in("head", () => { f.both((s) => f.limb([s * 0.047, h[1] + 0.012, h[2] + 0.075], [s * 0.047, h[1] + 0.012, h[2] + 0.115], 0.044, 0.044, "#a5742c").ball([s * 0.047, h[1] + 0.012, h[2] + 0.112], [0.066, 0.066, 0.03], lens, { look: "glow" })); f.limb([0, h[1] - 0.008, h[2]], [0, h[1] + 0.03, h[2]], 0.098, 0.098, "#4a3020"); }); };
 const armor = (o) => Object.assign({ pads: o.shirt, knee: o.shirt, shin: o.shirt, glove: DARK, boots: DARK, mask: true }, o);
 const trooper = (f, c, trim, visor, o = {}) => { const p = person(f, armor(Object.assign({ shirt: c, pants: "#2f333a", sleeve: "#2f333a", fore: c }, GUN, o))); helmet(f, p.head, c, visor, "glow"); f.box([0, 0.72, 0.105], [0.17, 0.12, 0.04], trim).box([0, 0.7, -0.14], [0.2, 0.22, 0.1], "#2b2f36"); return p; };
 
 /* ---- the models -------------------------------------------------------------------------------------- */
 const goblinoid = (f, o) => { const p = person(f, Object.assign({ head: 1.25, eye: "#f0c846", hunch: 0.04 }, o)), h = p.head; f.both((s) => f.spike([s * 0.09, h[1] + 0.01, h[2] - 0.01], [s * (o.ear || 0.24), h[1] + 0.07, h[2] - 0.05], 0.042, o.skin, { flat: 0.5 })); f.spike([0, h[1] - 0.005, h[2] + 0.09], [0, h[1] - 0.04, h[2] + 0.17], 0.03, o.skin); return p; };
 const bones = (f, c, eye) => { // a skeleton's own body
-  for (const [s, z] of [[-1, -0.04], [1, 0.07]]) f.ball([s * 0.06, 0.46, 0], 0.07, c).limb([s * 0.065, 0.46, 0], [s * 0.085, 0.26, z * 0.7 + 0.03], 0.02, 0.018, c).ball([s * 0.085, 0.26, z * 0.7 + 0.03], 0.055, c).limb([s * 0.085, 0.26, z * 0.7 + 0.03], [s * 0.1, 0.04, z], 0.018, 0.016, c).box([s * 0.1, 0.02, z + 0.04], [0.06, 0.04, 0.14], c);
-  f.box([0, 0.47, 0], [0.17, 0.06, 0.09], c, { taper: 1.15 }).limb([0, 0.47, -0.02], [0, 0.88, -0.015], 0.022, 0.02, c);
+  f.kind = "person"; f.legs = true; f.hands = { R: [-0.22, 0.6, 0.18], L: [0.23, 0.52, 0.08] };
+  f.bone("hips", "root", [0, 0.47, 0]).bone("chest", "hips", [0, 0.56, -0.02]).bone("head", "chest", [0, 0.88, 0]);
+  for (const [s, z] of [[-1, -0.04], [1, 0.07]]) { const S = s < 0 ? "R" : "L"; f.bone("leg" + S, "hips", [s * 0.065, 0.46, 0]).bone("shin" + S, "leg" + S, [s * 0.085, 0.26, z * 0.7 + 0.03]).bone("arm" + S, "chest", [s * 0.15, 0.81, 0]).bone("fore" + S, "arm" + S, [s * 0.22, 0.64, -0.03]).bone("hand" + S, "fore" + S, f.hands[S]); }
+  for (const [s, z] of [[-1, -0.04], [1, 0.07]]) f.in("leg" + (s < 0 ? "R" : "L"), () => f.ball([s * 0.06, 0.46, 0], 0.07, c).limb([s * 0.065, 0.46, 0], [s * 0.085, 0.26, z * 0.7 + 0.03], 0.02, 0.018, c)).in("shin" + (s < 0 ? "R" : "L"), () => f.ball([s * 0.085, 0.26, z * 0.7 + 0.03], 0.055, c).limb([s * 0.085, 0.26, z * 0.7 + 0.03], [s * 0.1, 0.04, z], 0.018, 0.016, c).box([s * 0.1, 0.02, z + 0.04], [0.06, 0.04, 0.14], c));
+  f.box([0, 0.47, 0], [0.17, 0.06, 0.09], c, { taper: 1.15 }); f.in("chest", () => f.limb([0, 0.47, -0.02], [0, 0.88, -0.015], 0.022, 0.02, c));
   for (let i = 0; i < 4; i++) f.put(new T.TorusGeometry(0.105 + (i > 0 ? 0.01 : -0.02) - (i === 3 ? 0.02 : 0), 0.013, 5, 14), new T.Vector3(0, 0.79 - i * 0.055, 0.005), new T.Vector3(1, 0.68, 1), f.turn([Math.PI / 2, 0, 0]), c);
   const R = [-0.22, 0.6, 0.18], L = [0.23, 0.52, 0.08];
-  f.both((s) => { const sh = [s * 0.15, 0.81, 0], el = [s * 0.22, 0.64, -0.03], ha = s < 0 ? R : L; f.limb([0, 0.83, 0.02], sh, 0.014, 0.014, c).ball(sh, 0.06, c).limb(sh, el, 0.018, 0.016, c).ball(el, 0.045, c).limb(el, ha, 0.016, 0.014, c).ball(ha, 0.055, c); });
+  f.both((s) => { const sh = [s * 0.15, 0.81, 0], el = [s * 0.22, 0.64, -0.03], ha = s < 0 ? R : L, S = s < 0 ? "R" : "L"; f.in("chest", () => f.limb([0, 0.83, 0.02], sh, 0.014, 0.014, c)).in("arm" + S, () => f.ball(sh, 0.06, c).limb(sh, el, 0.018, 0.016, c).ball(el, 0.045, c)).in("fore" + S, () => f.limb(el, ha, 0.016, 0.014, c).ball(ha, 0.055, c)); });
   f.ball([0, 0.985, 0.01], [0.17, 0.18, 0.19], c).box([0, 0.895, 0.045], [0.095, 0.055, 0.09], c).box([0, 0.915, 0.092], [0.075, 0.012, 0.01], "#3a342b");
   f.both((s) => { f.ball([s * 0.04, 0.985, 0.085], [0.052, 0.056, 0.05], "#1b1713"); if (eye) f.ball([s * 0.04, 0.985, 0.108], 0.02, eye, { look: "glow" }); }); f.ball([0, 0.945, 0.1], [0.02, 0.03, 0.02], "#1b1713");
   return { R, L, head: [0, 0.985, 0.01] };
@@ -348,7 +407,10 @@ export function modelFor(t, robot) {
 /** The finished shape: a geometry for each kind of surface, and how much room it takes. */
 export function sculpt(name, small) {
   const f = new Clay(small), geos = {}; MODELS[name](f);
-  for (const [look, o] of Object.entries(f.out)) { const g = geos[look] = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(o.p, 3)); g.setAttribute("normal", new T.Float32BufferAttribute(o.n, 3)); g.setAttribute("color", new T.Float32BufferAttribute(o.c, 3)); }
+  for (const [look, o] of Object.entries(f.out)) {
+    const g = geos[look] = new T.BufferGeometry(), idx = new Uint16Array(o.b.length * 4), wt = new Float32Array(o.b.length * 4);
+    o.b.forEach((b, i) => { idx[i * 4] = b; wt[i * 4] = 1; }); g.setAttribute("skinIndex", new T.Uint16BufferAttribute(idx, 4)); g.setAttribute("skinWeight", new T.Float32BufferAttribute(wt, 4));
+    g.setAttribute("position", new T.Float32BufferAttribute(o.p, 3)); g.setAttribute("normal", new T.Float32BufferAttribute(o.n, 3)); g.setAttribute("color", new T.Float32BufferAttribute(o.c, 3)); }
   const [lo, hi] = f.box3;
-  return { geos, lo, hi, top: hi[1] };
+  return { geos, lo, hi, top: hi[1], rig: { kind: f.kind, bones: f.bones, two: !!f.two, gun: !!f.gun, weapon: f.weapon || null } };
 }

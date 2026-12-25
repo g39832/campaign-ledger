@@ -38,7 +38,7 @@ JSON_COLUMNS = {
     "roll_tables": ["rows"],
     "homebrew": ["data"],
     "level_ups": ["before", "after"],
-    "maps": ["terrain", "shapes"],
+    "maps": ["terrain", "shapes", "lighting"],
     "rolls": ["result"],
 }
 PICTURE = re.compile(r"\]\(([0-9a-f]{32}\.(?:png|jpg|webp|gif))\)")  # a picture in the middle of a text

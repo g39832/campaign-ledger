@@ -1,3 +1,4 @@
-export { WebGLRenderer, Scene, PerspectiveCamera, HemisphereLight, DirectionalLight, PointLight, Mesh, InstancedMesh, Group, BufferGeometry, Float32BufferAttribute,
-  BoxGeometry, CylinderGeometry, ConeGeometry, IcosahedronGeometry, PlaneGeometry, TorusGeometry, MeshLambertMaterial, MeshBasicMaterial, CanvasTexture, Color, Matrix4,
-  Quaternion, Euler, Vector3, Vector2, Plane, Raycaster, SRGBColorSpace, DoubleSide, PCFShadowMap } from "./package/build/three.module.js";
+export { WebGLRenderer, Scene, PerspectiveCamera, HemisphereLight, DirectionalLight, PointLight, Mesh, InstancedMesh, SkinnedMesh, Skeleton, Bone, Points, Group, BufferGeometry,
+  Float32BufferAttribute, Uint16BufferAttribute, BufferAttribute, DynamicDrawUsage, BoxGeometry, CylinderGeometry, ConeGeometry, IcosahedronGeometry, PlaneGeometry, TorusGeometry, RingGeometry,
+  MeshLambertMaterial, MeshStandardMaterial, MeshBasicMaterial, ShaderMaterial, AdditiveBlending, CanvasTexture, DataTexture, PMREMGenerator, Fog, Color, Matrix4, Quaternion, Euler, Vector3, Vector2, Plane, Raycaster,
+  SRGBColorSpace, ACESFilmicToneMapping, NoToneMapping, DoubleSide, BackSide, PCFShadowMap } from "./package/build/three.module.js";

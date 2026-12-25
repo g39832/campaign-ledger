@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 
 from flask import current_app, g
 
-SCHEMA_VERSION = 28
+SCHEMA_VERSION = 29
 
 MIGRATIONS = {
     1: """
@@ -472,6 +472,8 @@ MIGRATIONS = {
     27: lambda conn: importlib.import_module(".schema_world", __package__).migrate(conn),
     # v28 (2026-12-25): Ironclad Harlan has a claw instead of a shield, also on the one already made.
     28: lambda conn: importlib.import_module(".prison_monsters", __package__).shield_to_claw(conn),
+    # v29 (2026-12-25): each map's own light on the 3D table (app/fields.py Lighting).
+    29: lambda conn: _add_lighting(conn),
 }
 
 
@@ -555,6 +557,11 @@ def migrate(path, backup_dir=None):
                 raise
     finally:
         conn.close()
+
+
+def _add_lighting(conn):
+    if "lighting" not in [r[1] for r in conn.execute("PRAGMA table_info(maps)")]:  # (safe to run twice)
+        conn.execute("ALTER TABLE maps ADD COLUMN lighting TEXT NOT NULL DEFAULT '{}'")
 
 
 def _split_sql(script):

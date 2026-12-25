@@ -36,7 +36,10 @@ TERRAIN = ("floor", "wall", "water", "difficult", "pit", "door", "foliage",
            "void", "hull", "viewport", "helm", "gunseat", "engine", "cargo", "berth", "breach",
            # the Unbounded's camp and Steven's stronghold (app/unbounded_layout.py): walkable ones first, then the solid ones
            "trench", "crater", "dais",
-           "banner", "weaponrack", "target", "tent", "fence", "barricade", "gallows")
+           "banner", "weaponrack", "target", "tent", "fence", "barricade", "gallows",
+           # ground at different heights (drawn in terrain3d.js), and things to put on it: walkable ones first
+           "platform", "ramp",
+           "railing", "pillar", "brazier", "barrel")
 # The silo's walls, the open launch shaft, the missiles and the heavy things in its rooms.
 SILO_SOLID = {"concretewall", "beacon", "shaft", "missile", "fueltank", "pipes", "reactor", "console", "bunk", "rack", "crate"}
 # Steel walls, sealed doors and big machines: nobody walks into or through them.
@@ -44,7 +47,8 @@ SILO_SOLID = {"concretewall", "beacon", "shaft", "missile", "fueltank", "pipes",
 SPACE_SOLID = {"void", "hull", "viewport", "helm", "gunseat", "engine", "cargo", "berth", "breach"}
 # The Unbounded's camp and Steven's stronghold: banners, racks, targets, tents, fences, barricades, gallows.
 CAMP_SOLID = {"banner", "weaponrack", "target", "tent", "fence", "barricade", "gallows"}
-SCIFI_SOLID = {"bulkhead", "sealed", "panel", "redlight", "camera", "turret", "terminal", "machinery", "cryo"} | SILO_SOLID | SPACE_SOLID | CAMP_SOLID
+BUILT_SOLID = {"railing", "pillar", "brazier", "barrel"}
+SCIFI_SOLID = {"bulkhead", "sealed", "panel", "redlight", "camera", "turret", "terminal", "machinery", "cryo"} | SILO_SOLID | SPACE_SOLID | CAMP_SOLID | BUILT_SOLID
 # Squares a token can't stand in when the app places tokens for you.
 BLOCKING = {"wall", "pit", "water", "lava", "tree", "table", "rock"} | SCIFI_SOLID
 # Solid squares nobody can walk into or through (a player's move is refused).
@@ -166,6 +170,34 @@ def map_dict(row):
     except ValueError:
         d["dungeon"] = None
     return d
+
+
+# What a 3D map's light looks like when the DM hasn't picked one: by its theme, or else by what it's made of.
+# The moods themselves are in app/static/js/lighting3d.js.
+THEME_MOOD = {"futureprison": "prison", "prison": "prison", "chase": "prison", "lab": "facility", "silo": "facility", "space": "space",
+              "training": "day", "stronghold": "day", "jungle": "day", "swamp": "day", "desert": "day", "ice": "day", "volcano": "fire",
+              "dungeon": "dungeon", "cave": "dungeon", "sewer": "dungeon"}
+_MADE_OF = {"day": {"grass", "tree", "foliage", "sand", "tent", "trench", "crater"}, "prison": {"bulkhead", "metal", "redlight", "grate"},
+            "facility": {"concrete", "concretewall", "silodoor", "catwalk"}, "space": {"deck", "hull", "void", "viewport"}}
+
+
+def mood_of(m):
+    """Worked out from the whole map, so a player who has only seen part of it gets the same light."""
+    mood = THEME_MOOD.get((m.get("dungeon") or {}).get("theme"))
+    if mood:
+        return mood
+    kinds = list((m.get("terrain") or {}).values())
+    if len(kinds) < 24:
+        return "tabletop"
+    share = lambda names: sum(k in names for k in kinds) / len(kinds)  # noqa: E731
+    for mood in ("space", "facility", "prison"):
+        if share(_MADE_OF[mood]) > 0.25:
+            return mood
+    if share({"lava"}) > 0.12:
+        return "fire"
+    if share(_MADE_OF["day"]) > 0.25:
+        return "day"
+    return "dungeon" if share({"wall"}) > 0.12 else "tabletop"
 
 
 def _map_row(conn, map_id):
@@ -333,6 +365,7 @@ def dm_state(map_id):
         from .movement import turn_info
         move = turn_info(conn, enc["current_id"])  # how far whoever's turn it is can still go
     from .chests import chests_for
+    m["mood"] = mood_of(m)
     m["chests"] = chests_for(conn, map_id, "dm")
     from .silo import public as silo_public
     m["silo"] = silo_public(conn, m)
@@ -423,7 +456,8 @@ def player_view(conn, map_id, player):
         terrain = {k: v for k, v in terrain.items() if fog_get(m, *map(int, k.split(",")))}
     public = {k: m[k] for k in ("id", "name", "cols", "rows", "cell_px", "offset_x", "offset_y", "scale_value",
                                 "scale_unit", "show_grid", "grid_color", "grid_opacity", "snap", "bg_color",
-                                "fog_enabled", "players_can_move", "image_w", "image_h", "rev")}
+                                "fog_enabled", "players_can_move", "image_w", "image_h", "rev", "lighting")}
+    public["mood"] = mood_of(m)
     public["terrain"] = terrain
     public["revealed"] = m["revealed"] if fog else ""
     public["visible"] = bitmap(m, vis) if vis is not None else ""  # lit now; the rest of "revealed" is drawn dimmed

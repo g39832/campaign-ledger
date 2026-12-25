@@ -64,7 +64,7 @@ with sync_playwright() as p:
     check(now["x"] in (was["x"] - 2, was["x"] - 1, was["x"] - 3), f"dragging a miniature by its body moves it ({was['x']} to {now['x']})")
     for name in ("Goblin", "Security Drone", "Giant Spider", "Bio-Ooze", "Young Red", "Execution Unit"):
         t = piece(name); call("POST", f"/api/combatants/{t['combatant_id']}/hp", {"op": "damage", "amount": 9999}) if t.get("combatant_id") else None
-    pg.wait_for_timeout(2500); down = pg.evaluate("__v.tokens.filter((t) => (__v.three.pieces.get(t.id).figKey || '').split(',')[1] === 'true').map((t) => t.display)")
+    pg.wait_for_timeout(4000); down = pg.evaluate("__v.tokens.filter((t) => ((p) => p.fig && p.down && p.actor.lying(performance.now()) && !p.base.visible)(__v.three.pieces.get(t.id))).map((t) => t.display)")
     check(len(down) == 6, f"beaten enemies fall over ({down})"); pg.evaluate("__v.three.cam.dist *= 0.8; __v.three.cam.tilt = 0.85; __v.three.invalidate()"); pg.wait_for_timeout(300); pg.screenshot(path=f"{SHOTS_DIR}/figures_down.png"); ctx.close()
 
     call("POST", "/api/campaigns/1/live-map", {"map_id": mid})

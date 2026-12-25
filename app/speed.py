@@ -45,7 +45,7 @@ def after(resp):
     p = request.path
     if p.startswith("/static/"):
         resp.headers["Cache-Control"] = "public, max-age=31536000, immutable" if request.args.get("v") \
-            else "public, max-age=2592000" if p.startswith("/static/fonts/") else "public, max-age=3600"
+            else "public, max-age=2592000" if p.startswith("/static/fonts/") else "no-cache" if p.endswith(".js") else "public, max-age=3600"  # (scripts loaded by other scripts carry no ?v=: always check)
     elif p.startswith("/api/uploads/") and resp.status_code == 200:
         resp.headers["Cache-Control"] = "private, max-age=86400"
     if (resp.status_code != 200 or resp.is_streamed and not resp.direct_passthrough or resp.mimetype == "text/event-stream"
