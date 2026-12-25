@@ -240,9 +240,18 @@
       spin.addEventListener("click", () => this.three && this.three.turn(Math.PI / 4));
       btn.addEventListener("click", () => this.set3d(!this.three, true));
       zoom.prepend(btn, spin);
+      // 3D is how maps open, unless this device chose 2D or has no graphics chip to draw it with
       let on = null;
       try { on = localStorage.getItem("map-3d"); } catch (e) { /* private window */ }
-      if (on === "1") this.set3d(true);
+      if (on === "1" || (on !== "0" && this.quick3d())) this.set3d(true);
+    }
+    quick3d() {
+      try {
+        const gl = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true });
+        if (!gl) return false;
+        const ext = gl.getExtension("WEBGL_lose_context"); if (ext) ext.loseContext();
+        return true;
+      } catch (e) { return false; }
     }
     async set3d(on, asked) {
       const btn = this.stage.querySelector("#map-3d"), spin = this.stage.querySelector("#map-turn");

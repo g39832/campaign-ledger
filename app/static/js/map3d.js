@@ -227,6 +227,12 @@ export class Map3D {
     const table = new T.Mesh(new T.BoxGeometry(sw + 1.6, 0.5, sd + 1.6), new T.MeshLambertMaterial({ color: "#3b2716" }));
     table.position.set(x0 + sw / 2, -0.27, z0 + sd / 2); table.userData.own = true;
     this.world.add(floor, table);
+    if (!Object.keys(m.terrain || {}).length) { // a blank map: a raised wooden edge, so it still looks like a table
+      for (const [x, z, a, b] of [[m.cols / 2, -0.2, m.cols + 0.8, 0.4], [m.cols / 2, m.rows + 0.2, m.cols + 0.8, 0.4], [-0.2, m.rows / 2, 0.4, m.rows], [m.cols + 0.2, m.rows / 2, 0.4, m.rows]]) {
+        const edge = new T.Mesh(new T.BoxGeometry(a, 0.5, b), new T.MeshLambertMaterial({ color: "#5a3d24" }));
+        edge.position.set(x, 0.1, z); edge.castShadow = edge.receiveShadow = true; edge.userData.own = true; this.world.add(edge);
+      }
+    }
 
     const kinds = new Map(Object.entries(m.terrain || {}).map(([key, kind]) => [key, kind])), at = (x, y) => kinds.get(x + "," + y), wallAt = (x, y) => WALLS.has(at(x, y));
     this.lamps = []; this.parts = {};

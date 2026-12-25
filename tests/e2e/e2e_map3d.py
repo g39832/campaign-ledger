@@ -42,10 +42,8 @@ with sync_playwright() as p:
         pg.on("pageerror", lambda e: problems.append(str(e))); pg.on("console", lambda m: problems.append(m.text) if m.type == "error" else None)
         return ctx, pg
     ctx, pg = page(viewport={"width": 1300, "height": 860})
-    pg.goto(f"{DM_URL}/map/{mid}"); pg.wait_for_timeout(700)
-    check(pg.locator("canvas.map-3d").count() == 0, "it starts on the flat map")
-    pg.click("#map-3d"); pg.wait_for_function("__v.three && __v.three.walls"); pg.wait_for_timeout(500)
-    check(pg.locator("canvas.map-3d").count() == 1 and pg.inner_text("#map-3d") == "2D", "one press shows it in 3D")
+    pg.goto(f"{DM_URL}/map/{mid}"); pg.wait_for_function("__v.three && __v.three.walls"); pg.wait_for_timeout(500)
+    check(pg.locator("canvas.map-3d").count() == 1 and pg.inner_text("#map-3d") == "2D", "it opens in 3D")
     pg.screenshot(path=f"{SHOTS_DIR}/map3d_dm.png")
     at = lambda x, y, h=0: pg.evaluate(SPOT, [x, y, h])  # noqa: E731
 
@@ -61,17 +59,21 @@ with sync_playwright() as p:
     check(pg.evaluate("[__v.three.cam.x, __v.three.cam.z]") != spot, "right-drag slides it")
     check(pg.evaluate("(() => { const c = __v.three.cam; c.tilt = 9; __v.three.place(); const lo = c.tilt; c.tilt = -9; __v.three.place(); const ok = lo < 1.3 && c.tilt > 0; c.tilt = 0.72; __v.three.place(); return ok; })()"), "the camera can't go down to eye level or under the table")
     # after turning, the tools still find their squares
-    pg.click("[data-tool=paint]"); pg.click("#terrain-palette button >> nth=2"); pg.mouse.click(*at(2.5, 2.5)); pg.wait_for_timeout(500)
-    check(state()["map"]["terrain"].get("2,2") != "stone", "painting the ground hits the square under the pointer")
+    pg.click("[data-tool=paint]"); pg.click("#terrain-palette button >> nth=2"); before = state()["map"]["terrain"]; pg.mouse.click(*at(2.5, 2.5)); changed = []
+    for _ in range(25):  # a busy computer can take a moment to save
+        pg.wait_for_timeout(200); now = state()["map"]["terrain"]; changed = [k for k in now if now[k] != before.get(k)]
+        if changed: break
+    check(changed == ["2,2"], f"painting the ground hits the square under the pointer ({changed})")
     pg.click("[data-tool=area]"); pg.mouse.click(*at(11.5, 7.5))
     try: pg.wait_for_function("__v.map.shapes.length === 1 && __v.three.under.mesh.visible", timeout=5000)
     except Exception: print("  no area after 5s")
     sh = state()["map"]["shapes"]; check(len(sh) == 1 and abs(sh[0]["x"] - 11.5) <= 1 and pg.evaluate("__v.three.under.mesh.visible"), f"a spell area lands there and shows ({[(q['x'], q['y']) for q in sh]})")
     pg.click("[data-tool=ping]"); pg.mouse.click(*at(10.5, 9.5)); pg.wait_for_timeout(350); check(pg.evaluate("__v.three.over.mesh.visible"), "a ping ripples on the table")
     pg.click("[data-tool=select]"); pg.evaluate("__v.fit()"); pg.wait_for_timeout(300); pg.screenshot(path=f"{SHOTS_DIR}/map3d_tools.png")
-    pg.reload(); pg.wait_for_function("__v.three && __v.three.walls"); check(True, "this device remembers it")
     pg.click("#map-3d"); pg.wait_for_timeout(500)
-    check(pg.locator("canvas.map-3d").count() == 0 and pg.evaluate("__v.ctx.getImageData(__v.canvas.width/2, __v.canvas.height/2, 1, 1).data[3]") > 0, "and back to the flat map")
+    check(pg.locator("canvas.map-3d").count() == 0 and pg.evaluate("__v.ctx.getImageData(__v.canvas.width/2, __v.canvas.height/2, 1, 1).data[3]") > 0, "one press goes back to the flat map")
+    pg.reload(); pg.wait_for_function("window.__v && __v.map"); pg.wait_for_timeout(1500); check(pg.locator("canvas.map-3d").count() == 0, "this device remembers it chose 2D")
+    pg.click("#map-3d"); pg.wait_for_function("__v.three && __v.three.walls"); check(True, "and one press brings 3D back")
     ctx.close()
 
     ctx, pg = page(viewport={"width": 1000, "height": 700})
@@ -91,7 +93,7 @@ with sync_playwright() as p:
     pg.goto(LAN_URL + "/join"); pg.fill("input[name=code]", code); pg.fill("input[name=name]", "T"); pg.wait_for_selector("#char-field:not([hidden])"); pg.select_option("select[name=character_id]", value=str(hero["id"]))
     pg.click("button[type=submit]"); pg.wait_for_url(re.compile("/play")); pg.wait_for_function("window.__v && __v.map"); pg.wait_for_timeout(800)
     pg.evaluate("document.querySelectorAll('.boss-moment,.handout-pop').forEach(e => e.remove())")
-    pg.tap("#map-3d"); pg.wait_for_function("__v.three && __v.three.walls"); pg.wait_for_timeout(500); pg.screenshot(path=f"{SHOTS_DIR}/map3d_phone.png")
+    pg.wait_for_function("__v.three && __v.three.walls"); pg.wait_for_timeout(500); pg.screenshot(path=f"{SHOTS_DIR}/map3d_phone.png")
     check(pg.evaluate("__v.three.small && !__v.three.renderer.shadowMap.enabled"), "phones get the lighter picture")
     check(pg.evaluate("!__v.tokens.some(t => t.display === 'Lurker') && !Object.keys(__v.map.terrain).some(k => +k.split(',')[0] > 8) && __v.three.pieces.size === 1"), "what's in the fog never reached the player's phone")
     was = piece(hero["name"]); own = pg.evaluate("(() => { const t = __v.tokens.find(t => t.own); return t && [t.x, t.y, t.movable]; })()"); print("  own piece:", own)
