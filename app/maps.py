@@ -12,6 +12,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import uuid
 
 from flask import Blueprint, current_app, jsonify, request, send_file
@@ -202,13 +203,29 @@ def token_cells(t):
 
 # ---- reading -------------------------------------------------------------------------
 
+BODY = re.compile(r"aberration|beast|celestial|construct|dragon|elemental|fey|fiend|giant|humanoid|monstrosity|ooze|plant|undead")
+
+
+def _unnumbered(name):
+    return re.sub(r"\s*\d+$", "", str(name or ""))
+
+
+def body_word(creature_type):
+    """One word for an enemy's shape on the 3D map ("dragon"), for names the map has no model for.
+    A shapechanger's stays blank, and so does a token's the DM has relabelled: they may be in disguise."""
+    text = str(creature_type or "").lower()
+    found = None if "shapechanger" in text else BODY.search(text)
+    return found.group(0) if found else ""
+
+
 def tokens_for(conn, map_id, encounter_current=None):
     rows = conn.execute(
         """SELECT t.*, ch.name AS ch_name, ch.current_hp AS ch_hp, ch.max_hp AS ch_max, ch.status AS ch_status,
                   ch.portrait AS ch_portrait, ch.kind AS ch_kind, ch.conditions AS ch_conditions,
                   cb.name AS cb_name, cb.current_hp AS cb_hp, cb.max_hp AS cb_max, cb.status AS cb_status,
                   cb.character_id AS cb_char, cb.hidden AS cb_hidden, cb.conditions AS cb_conditions, cb.encounter_id AS cb_enc,
-                  cr.portrait AS cr_portrait
+                  cr.portrait AS cr_portrait,
+                  CASE WHEN json_valid(cb.statblock) THEN json_extract(cb.statblock, '$.creature_type') END AS cb_type
            FROM map_tokens t
            LEFT JOIN combatants cb ON cb.id = t.combatant_id
            LEFT JOIN creatures cr ON cr.id = cb.creature_id
@@ -228,6 +245,7 @@ def tokens_for(conn, map_id, encounter_current=None):
             t.update(name=t["label"], hp=None, max_hp=None, status=None, portrait=None, conditions=[])
         t["display"] = t["label"] or t["name"] or "?"
         t["combatant_hidden"] = bool(r["cb_hidden"])
+        t["body"] = body_word(r["cb_type"]) if t["kind"] == "enemy" and _unnumbered(t["label"]) in ("", _unnumbered(r["cb_name"])) else ""
         t["is_current"] = bool(encounter_current and r["combatant_id"] == encounter_current)
         out.append(t)
     return out
@@ -378,7 +396,7 @@ def player_view(conn, map_id, player):
             continue  # out of everyone's sight: not on the players' map (the DM still sees it)
         own = bool(player.get("character_id") and t["character_id"] == player["character_id"])
         is_party = t["kind"] in ("pc", "npc") and t["character_id"]
-        out = {k: t[k] for k in ("id", "kind", "x", "y", "size", "color", "display", "is_current", "portrait", "combatant_id")}
+        out = {k: t[k] for k in ("id", "kind", "x", "y", "size", "color", "display", "is_current", "portrait", "combatant_id", "body")}
         out["status"] = t["status"] if t["status"] in ("dead", "defeated", "unconscious", "fled") else None
         out["movable"] = own and (bool(m["players_can_move"]) or _disengaged(conn, t["character_id"]))
         if out["movable"]:

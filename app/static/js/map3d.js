@@ -5,7 +5,8 @@
    so turning the camera can't show it.
 
    The floor is the 2D map's own picture laid flat. Walls rise from the marked squares, and MODELS
-   builds the doors, furniture, trees and machines out of simple shapes. One square is 1 unit; y is up. */
+   builds the doors, furniture, trees and machines out of simple shapes. One square is 1 unit; y is up.
+   Enemies are miniatures sculpted in figures3d.js; heroes stand as their pictures. */
 import * as T from "./vendor/three-188.js";
 
 const TERRAIN = window.MapView.TERRAIN;
@@ -66,8 +67,8 @@ const LAMPS = { redlight: "#ff3a22", beacon: "#ff9a1f", lava: "#ff6a1c", reactor
 const rndFor = (x, y) => { let s = (x * 73856093) ^ (y * 19349663) ^ 0x5bd1e995; return () => { s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x6d2b79f5 | 0; return ((s ^ (s >>> 13)) >>> 0) / 4294967296; }; };
 
 export class Map3D {
-  constructor(view) {
-    this.view = view;
+  constructor(view, figures) {
+    this.view = view; this.figures = figures; this.sculpts = new Map(); this.clays = {};
     this.small = matchMedia("(pointer: coarse)").matches || (navigator.hardwareConcurrency || 8) <= 4; // phones and tablets: a lighter picture
     this.gl = document.createElement("canvas");
     this.gl.className = "map-canvas map-3d";
@@ -162,8 +163,8 @@ export class Map3D {
   }
   tokenAt(px, py) {
     this.aimRay(px, py);
-    const cards = [...this.pieces.values()].map((p) => p.card);
-    for (const hit of this.ray.intersectObjects(cards)) if (Math.hypot(hit.uv.x - 0.5, hit.uv.y - 0.5) < 0.24) return this.view.tokens.find((t) => t.id === hit.object.userData.id) || null;
+    const cards = [...this.pieces.values()].map((p) => (p.fig ? p.fig.hit : p.card));
+    for (const hit of this.ray.intersectObjects(cards)) if (hit.object.userData.figure || Math.hypot(hit.uv.x - 0.5, hit.uv.y - 0.5) < 0.24) return this.view.tokens.find((t) => t.id === hit.object.userData.id) || null;
     return undefined; // not on a piece: the square it's standing on decides
   }
   /** Dragging empty table: a mouse turns it (or slides it with the Pan tool or right button); a finger slides it. */
@@ -327,7 +328,55 @@ export class Map3D {
   }
 
   // ---- pieces -----------------------------------------------------------------------------
-  dropPiece(id) { const p = this.pieces.get(id); this.scene.remove(p.group); p.tex.dispose(); p.card.material.dispose(); p.card.geometry.dispose(); p.base.material.dispose(); p.base.geometry.dispose(); p.ring.material.dispose(); p.ring.geometry.dispose(); this.pieces.delete(id); }
+  /** Paint for the miniatures: normal, knocked out (dull, lights off) or hidden from the players (see-through). */
+  clay(look, down, hidden) {
+    const key = look + (down ? "-down" : "") + (hidden ? "-hidden" : "");
+    if (!this.clays[key]) {
+      const o = { vertexColors: true, color: down ? (look === "glow" ? "#2c2a28" : "#c4beb6") : "#ffffff" };
+      if (look === "glass" || hidden) Object.assign(o, { transparent: true, opacity: look === "glass" ? 0.42 : 0.5, depthWrite: look !== "glass" });
+      this.clays[key] = look === "glow" ? new T.MeshBasicMaterial(o) : new T.MeshLambertMaterial(o);
+    }
+    return this.clays[key];
+  }
+  /** Give a piece its miniature, or take it away again. */
+  setFigure(p, t, name) {
+    const down = isDown(t), key = name && [name, down, !!(t.hidden || t.combatant_hidden)].join();
+    if (key === p.figKey) return;
+    p.figKey = key;
+    if (p.fig) { p.group.remove(p.fig.turn); p.fig.hit.geometry.dispose(); p.fig.hit.material.dispose(); p.fig = null; }
+    if (!name) return;
+    if (!this.sculpts.has(name)) this.sculpts.set(name, this.figures.sculpt(name, this.small));
+    const { geos, lo, hi, top } = this.sculpts.get(name), s = t.size, turn = new T.Group(), body = new T.Group();
+    for (const [look, geo] of Object.entries(geos)) {
+      const mesh = new T.Mesh(geo, this.clay(look, down, t.hidden || t.combatant_hidden));
+      mesh.castShadow = look === "solid"; mesh.receiveShadow = look === "solid"; if (look === "glass") mesh.renderOrder = 4;
+      body.add(mesh);
+    }
+    const hit = new T.Mesh(new T.BoxGeometry(Math.max(0.5, hi[0] - lo[0]), hi[1] - Math.min(lo[1], 0), Math.max(0.5, hi[2] - lo[2])), new T.MeshBasicMaterial());
+    hit.position.set((lo[0] + hi[0]) / 2, (hi[1] + Math.min(lo[1], 0)) / 2, (lo[2] + hi[2]) / 2); hit.visible = false; hit.userData = { id: t.id, figure: true };
+    body.add(hit); body.scale.setScalar(s);
+    let height = top * s + 0.09;
+    if (!down) body.position.y = 0.09; // on its base
+    else { // beaten: it falls the way its body would
+      const thick = Math.min(0.16, -lo[2]) * s;
+      if (["ooze", "cube", "ratSwarm", "flames"].includes(name)) { body.scale.y = s * 0.22; height = top * s * 0.22; }
+      else if (lo[1] > 0.2) { body.rotation.z = 0.45; body.position.y = -(lo[1] - 0.12) * s; height = (top - lo[1] + 0.12) * s; } // it drops out of the air
+      else if (top > (hi[2] - lo[2]) * 0.95) { body.rotation.x = -Math.PI / 2; body.position.set(0, thick, top * s / 2); height = 0.4 * s; } // onto its back
+      else { body.rotation.z = Math.PI / 2; body.position.set(top * s / 2, Math.min(0.2, -lo[0]) * s, 0); height = 0.4 * s; } // onto its side
+    }
+    turn.add(body); p.group.add(turn); p.fig = { turn, hit, height };
+  }
+  /** Enemies face the closest hero they could be fighting; with none on the map they face the near edge. */
+  facing(t, x, y, now) {
+    let best = null, far = 1e9;
+    for (const h of this.view.tokens) {
+      if (h.kind !== "pc" || isDown(h)) continue;
+      const [hx, hy] = this.where(h, now), dx = hx + h.size / 2 - x - t.size / 2, dy = hy + h.size / 2 - y - t.size / 2, d = Math.hypot(dx, dy);
+      if (d > 0.1 && d < far) { far = d; best = Math.atan2(dx, dy); }
+    }
+    return best === null ? 0 : best;
+  }
+  dropPiece(id) { const p = this.pieces.get(id); this.scene.remove(p.group); if (p.fig) { p.fig.hit.geometry.dispose(); p.fig.hit.material.dispose(); } p.tex.dispose(); p.card.material.dispose(); p.card.geometry.dispose(); p.base.material.dispose(); p.base.geometry.dispose(); p.ring.material.dispose(); p.ring.geometry.dispose(); this.pieces.delete(id); }
   piece(t) {
     let p = this.pieces.get(t.id);
     if (p && p.size !== t.size) { this.dropPiece(t.id); p = null; }
@@ -353,6 +402,7 @@ export class Map3D {
       p.tex.needsUpdate = true;
       p.base.material.color.set(t.color || window.MapView.KIND_COLOR[t.kind] || "#888").multiplyScalar(0.7);
     }
+    this.setFigure(p, t, this.figures.modelFor(t, chase));
     return p;
   }
   where(t, now) {
@@ -367,12 +417,13 @@ export class Map3D {
     for (const t of this.view.tokens) {
       const p = this.piece(t), [x, y, lift] = this.where(t, now), s = t.size, flat = FLAT_TOKENS.has(t.kind) || isDown(t);
       p.group.position.set(x + s / 2, lift * 0.3 + (this.view.map.terrain[Math.floor(x + s / 2) + "," + Math.floor(y + s / 2)] === "dais" ? 0.1 : 0), y + s / 2);
-      p.base.visible = !flat;
+      p.base.visible = !flat; p.card.visible = !p.fig;
+      if (p.fig && (p.face === undefined || !flat)) p.fig.turn.rotation.y = p.face = this.facing(t, x, y, now); else if (p.fig) p.fig.turn.rotation.y = p.face;
       const on = this.view.selectedId === t.id, aimed = this.view.aim && this.view.aim.hits && this.view.aim.hits.has(t.id);
       p.ring.visible = !!(t.is_current || on || aimed); p.ring.material.color.set(aimed ? "#ffd36b" : on ? "#f3d58a" : "#e0714f");
       if (flat) { p.card.position.y = 0.03; p.card.rotation.set(-Math.PI / 2, 0, 0); }
       else { p.card.position.y = 0.06 + 0.5 * s; p.card.rotation.set(-(Math.PI / 2 - this.cam.tilt) * 0.62, this.cam.turn, 0, "YXZ"); }
-      moved += t.id + ":" + x.toFixed(2) + "," + y.toFixed(2) + "," + flat + ";";
+      moved += t.id + ":" + x.toFixed(2) + "," + y.toFixed(2) + "," + flat + (p.fig ? "," + p.figKey + "," + p.face.toFixed(2) : "") + ";";
     }
     return moved;
   }
@@ -432,8 +483,17 @@ export class Map3D {
     for (const t of v.tokens) {
       const [x, y] = this.where(t, now), s = t.size, cx = x + s / 2, cz = y + s / 2, foot = spot(cx, 0, cz + 0), side = spot(cx + Math.cos(this.cam.turn), 0, cz - Math.sin(this.cam.turn));
       if (!foot || !side) continue;
-      const cell = Math.hypot(side[0] - foot[0], side[1] - foot[1]), flat = FLAT_TOKENS.has(t.kind) || isDown(t), head = spot(cx, flat ? 0.1 : 1.08 * s, cz);
+      const cell = Math.hypot(side[0] - foot[0], side[1] - foot[1]), flat = FLAT_TOKENS.has(t.kind) || isDown(t), fig = (this.pieces.get(t.id) || {}).fig, head = spot(cx, fig ? fig.height + 0.04 : flat ? 0.1 : 1.08 * s, cz);
       if (t.hp != null && t.max_hp && head) { const w = cell * 0.76 * s, h = Math.max(3, cell * 0.09), k = Math.max(0, Math.min(1, t.hp / t.max_hp)); c.fillStyle = "rgba(0,0,0,.7)"; c.fillRect(head[0] - w / 2 - 1, head[1] - h - 1, w + 2, h + 2); c.fillStyle = k > 0.5 ? "#7da05a" : k > 0.25 ? "#c9a03c" : "#d0603f"; c.fillRect(head[0] - w / 2, head[1] - h, w * k, h); }
+      if (fig && head) { // what the picture shows for heroes: hurt, and any conditions
+        const r = Math.max(4, cell * 0.12), up = head[1] - r * (t.hp != null ? 2.4 : 1.2), conds = (t.conditions || []).map((q) => String(q).replace(/\s+[+\u2212-]\d+\s*AC$/, "")), n = Math.min(4, conds.length);
+        if (t.hp == null && t.health === "bloodied") { c.fillStyle = "#b2402e"; c.strokeStyle = "rgba(0,0,0,.7)"; c.lineWidth = 1.5; c.beginPath(); c.arc(head[0], up, r * 0.75, 0, Math.PI * 2); c.fill(); c.stroke(); }
+        for (let i = 0; i < n; i++) {
+          const bx = head[0] + (i - (n - 1) / 2) * r * 2.2;
+          c.fillStyle = window.MapView.COND_COLOR[conds[i]] || "#c7a25e"; c.strokeStyle = "rgba(0,0,0,.7)"; c.lineWidth = 1.5; c.beginPath(); c.arc(bx, up, r, 0, Math.PI * 2); c.fill(); c.stroke();
+          c.fillStyle = "#fff"; c.font = `700 ${r * 1.3}px 'Alegreya Sans', sans-serif`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(i === 3 && conds.length > 4 ? "+" : conds[i][0].toUpperCase(), bx, up + r * 0.05);
+        }
+      }
       if (v.opts.showLabels !== false && cell > 30) tag(String(t.display), foot[0], foot[1] + cell * 0.24, Math.max(11, Math.min(17, cell * 0.24)));
     }
     if (v.ruler && m) { const [a, b] = v.ruler, n = Math.max(Math.abs(Math.floor(b[0]) - Math.floor(a[0])), Math.abs(Math.floor(b[1]) - Math.floor(a[1]))), at = spot(b[0], 0, b[1]); if (at) tag(n * m.scale_value + " " + m.scale_unit, at[0] + 34, at[1] - 34, 16, "rgba(20,16,12,.9)"); }

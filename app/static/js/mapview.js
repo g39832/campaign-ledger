@@ -260,8 +260,9 @@
       if (on && !this.three) {
         this.loading3d = true; btn.disabled = true;
         try {
-          const own = document.querySelector('script[src*="mapview.js"]').src, { Map3D } = await import(own.replace("mapview.js", "map3d.js"));
-          const three = new Map3D(this);
+          const own = document.querySelector('script[src*="mapview.js"]').src;
+          const [{ Map3D }, figures] = await Promise.all(["map3d.js", "figures3d.js"].map((file) => import(own.replace("mapview.js", file))));
+          const three = new Map3D(this, figures);
           three.onLost = () => { this.set3d(false); say("The 3D view stopped on this device, so here's the flat map.", "error"); };
           this.three = three;
           if (asked) say(matchMedia("(pointer: coarse)").matches ? "One finger slides the table. Two fingers zoom, turn and tilt it." : "Drag the table to turn it, right-drag to slide it, scroll to zoom.");
@@ -2415,7 +2416,7 @@
   window.MapView = MapView;
   window.MapView.TERRAIN = TERRAIN;
   window.MapView.shapeCells = shapeCells;
-  window.MapView.KIND_COLOR = KIND_COLOR;
+  window.MapView.KIND_COLOR = KIND_COLOR; window.MapView.COND_COLOR = COND_COLOR;
   window.MapView.shapeCells = shapeCells;
   window.MapView.tokensInShape = tokensInShape;
 })();
