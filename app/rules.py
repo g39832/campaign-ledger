@@ -73,6 +73,9 @@ DEFAULT_CAMPAIGN_SETTINGS = {
         "phone_tabs": True,   # the player screen: the map fills it, panels (Turn, Me, Bag, Notes, Party) slide over it (play.js tabs)
         "roam_open": True,    # the DM's Free roam button on the battle map: off = outside a fight nobody moves until the DM opens it
     },
+    "rules": {
+        "ruleset": "2014",  # 2014 or 2024: which rules the encounter difficulty and the rules reference follow
+    },
     "loot": {
         "magic_items": True,  # magic items from the DM's list (app/magic_items.json) can turn up in better chests by themselves
         "auto_act": False,    # in a fight, enemies take their own turn as soon as it comes round (else the DM taps Let it act)

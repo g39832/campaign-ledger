@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Random tables{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Random tables</h1><div class="sub">Your own tables, and ready-made ones for names, taverns, rumors and more. They're on the GM screen too.</div></div>
+  <div class="actions"><button type="button" class="btn btn-primary" id="new">{{ icon("plus", "sm") }} New table</button></div></div>
+<section class="section"><h2 class="rule-head">Ready-made</h2><div class="gm-gens">{% for k, label in generators %}<button type="button" class="btn btn-sm" data-gen="{{ k }}">{{ label }}</button>{% endfor %}</div></section>
+<div id="made" class="tb-made" aria-live="polite" hidden></div>
+<section class="section"><h2 class="rule-head">Yours</h2><div id="tables"></div></section>
+<script type="application/json" id="boot">{{ tables | tojson }}</script>
+{% endblock %}
+{% block scripts %}<script>
+(() => {
+  const { h, icon, $, $$, act, api, toast, armed } = L, cid = {{ campaign.id }};
+  let tables = L.boot("boot"), open = Number(new URLSearchParams(location.search).get("open")) || null;
+  const say = (title, text) => { const b = $("#made"); b.hidden = false; b.replaceChildren(h("span", { class: "faint" }, title), ...text.split("\n").map((t) => h("div", null, t))); };
+  $$("[data-gen]").forEach((b) => b.addEventListener("click", async () => { try { const d = await api("POST", "/api/campaigns/" + cid + "/generate/" + b.dataset.gen, {}); say(b.textContent, d.text); } catch (e) { toast(e.message, "error"); } }));
+  function editor(t) {
+    const name = h("input", { type: "text", value: t.name, maxlength: 200 }), desc = h("input", { type: "text", value: t.description, maxlength: 2000 });
+    const rows = h("textarea", { rows: 10, placeholder: "One result per line" }); rows.value = t.rows.map((r) => (r.weight > 1 ? r.weight + "x " : "") + r.text).join("\n");
+    const save = () => act("PUT", "/api/tables/" + t.id, { name: name.value, description: desc.value, rows: rows.value.split("\n").map((l) => { const m = /^\s*(\d{1,3})x\s+(.+)$/i.exec(l); return m ? { text: m[2], weight: Math.max(1, Number(m[1])) } : { text: l.trim(), weight: 1 }; }).filter((r) => r.text) }, (d) => { tables = d.tables; open = null; draw(); toast("Table saved.", "ok"); });
+    return h("div", { class: "tb-edit" }, h("label", { class: "field" }, h("span", null, "Name"), name), h("label", { class: "field" }, h("span", null, "What it's for"), desc), h("label", { class: "field" }, h("span", null, "Results"), rows),
+      h("p", { class: "faint" }, "“3x Wolves” makes a line three times as likely. {2d6} rolls dice, and {Another table} rolls on that table."), h("div", { class: "row" }, h("button", { type: "button", class: "btn btn-primary", onclick: save }, "Save"), h("button", { type: "button", class: "btn btn-quiet", onclick: () => { open = null; draw(); } }, "Cancel")));
+  }
+  function draw() {
+    $("#tables").replaceChildren(...(tables.length ? tables.map((t) => { const del = h("button", { type: "button", class: "btn btn-sm btn-quiet btn-danger", "aria-label": "Delete " + t.name }, icon("trash-2", "sm")); armed(del, () => act("DELETE", "/api/tables/" + t.id, {}, (d) => { tables = d.tables; draw(); }), "Delete?");
+      return h("div", { class: "tb-row" }, h("div", { class: "row", style: "align-items:center" }, h("div", { class: "grow" }, h("b", null, t.name), " ", h("span", { class: "faint" }, t.rows.length + " line" + (t.rows.length === 1 ? "" : "s") + (t.description ? " · " + t.description : ""))),
+        h("button", { type: "button", class: "btn btn-sm btn-primary", onclick: async () => { try { const d = await api("POST", "/api/tables/" + t.id + "/roll", {}); say(d.table, d.text); } catch (e) { toast(e.message, "error"); } } }, icon("dice-5", "sm"), " Roll"),
+        h("button", { type: "button", class: "btn btn-sm btn-quiet", onclick: () => { open = open === t.id ? null : t.id; draw(); } }, icon("pencil", "sm"), " Edit"), del), open === t.id ? editor(t) : null); }) : [h("div", { class: "empty" }, h("h3", null, "No tables yet"), "Make one for encounters on the road, or what's in their pockets.")]));
+  }
+  $("#new").addEventListener("click", () => act("POST", "/api/campaigns/" + cid + "/tables", { name: "New table", rows: [] }, (d) => { tables = d.tables; open = d.table.id; draw(); const i = $(".tb-edit input"); i.focus(); i.select(); }));
+  draw();
+})();
+</script>{% endblock %}

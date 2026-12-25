@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ campaign_name }} · Campaign Ledger</title>
-<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=201">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=202">
 </head>
 <body class="page-play{% if phone_tabs %} drawers{% endif %}" data-role="player" data-tab="turn">
 {% include "_sprite.svg" %}
@@ -13,6 +13,7 @@
     <span class="muted" style="overflow-wrap:anywhere">{{ campaign_name }} · playing as <b>{{ ident.name }}</b></span>
     <div class="topbar-right">
       <span class="save-status" id="save-status" data-state="saved"><span class="dot"></span><span class="save-text">Connected</span><button type="button" class="link-btn save-retry" hidden>Retry now</button></span>
+      <a class="btn btn-sm world-link" href="/play/world" title="People, places and quests you know about">{{ icon("compass", "sm") }}<span>World</span></a>
       <button type="button" class="btn btn-sm dice-btn" data-dice-open aria-expanded="false" title="Dice tray (D)">{{ icon("dice-5", "sm") }} Dice<span class="dice-mode-flag" hidden></span><span class="dice-badge" hidden></span></button>
       <button type="button" class="icon-btn" id="sound-toggle-p" aria-label="Sounds on or off" title="Sounds"></button>
       <button type="button" class="icon-btn" id="theme-toggle-p" aria-label="Light / dark">{{ icon("sun", "when-dark") }}{{ icon("moon", "when-light") }}</button>
@@ -97,10 +98,10 @@
 </main>
 <div id="toasts" class="toasts" aria-live="polite"></div>
 {% set role = "player" %}{% include "_dice_dock.html" %}
-<script src="{{ url_for('static', filename='js/core.js') }}?v=201"></script>
-<script src="{{ url_for('static', filename='js/effects.js') }}?v=201"></script>
-<script src="{{ url_for('static', filename='js/dice.js') }}?v=201"></script>
-<script src="{{ url_for('static', filename='js/mapview.js') }}?v=201"></script>
-<script src="{{ url_for('static', filename='js/play.js') }}?v=201"></script>
+<script src="{{ url_for('static', filename='js/core.js') }}?v=202"></script>
+<script src="{{ url_for('static', filename='js/effects.js') }}?v=202"></script>
+<script src="{{ url_for('static', filename='js/dice.js') }}?v=202"></script>
+<script src="{{ url_for('static', filename='js/mapview.js') }}?v=202"></script>
+<script src="{{ url_for('static', filename='js/play.js') }}?v=202"></script>
 </body>
 </html>

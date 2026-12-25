@@ -980,6 +980,11 @@
     });
   }
 
+  // Resolves once everything typed so far has been saved (or has stopped trying).
+  function settled() {
+    return new Promise((resolve) => { const t = Date.now(); (function look() { if ((!Save.items.length && !Save.running) || Date.now() - t > 5000) resolve(); else setTimeout(look, 40); })(); });
+  }
+
   // Two-step destructive buttons: first click arms, second confirms.
   function armed(btn, run, label) {
     let t;
@@ -1421,5 +1426,5 @@
     }));
   }
 
-  window.L = { techniques, RARITY, CHEST_ICON, chaseFx, lootList, h, icon, twoTapBtn, whenUp, pressing: () => press.down, grow, wrapUp, isHealing, attackLines, attackNotes, checkVerdict, monsterEditor, restoreOpen, ATTACK_HELP, SPELL_HELP, spellHelps, spellKind, spellWhat, spellLands, spellView, levelWord, duration, bookSpell, monsterSpells, copiedSpells, castPanel, castResult, castSpell, diceColors, live: Live, bossBar, dmBoss, phase2Scene, attackRows, attackRowParts: { rowFromLine, lineFromRow }, takeBack, parry, offerParry, turnStrip, reactionBox, reactionDone, offerReactions, dmReact, auraButton, KIND_WORD, KIND_ICON, wrapText, $, $$, signed, boot, uid, debounce, fmtTime, fmtDate, initials, toast, api, HttpError, Save, Binder, act, armed };
+  window.L = { techniques, RARITY, CHEST_ICON, chaseFx, lootList, h, icon, twoTapBtn, whenUp, pressing: () => press.down, grow, wrapUp, isHealing, attackLines, attackNotes, checkVerdict, monsterEditor, restoreOpen, ATTACK_HELP, SPELL_HELP, spellHelps, spellKind, spellWhat, spellLands, spellView, levelWord, duration, bookSpell, monsterSpells, copiedSpells, castPanel, castResult, castSpell, diceColors, live: Live, bossBar, dmBoss, phase2Scene, attackRows, attackRowParts: { rowFromLine, lineFromRow }, takeBack, parry, offerParry, turnStrip, reactionBox, reactionDone, offerReactions, dmReact, auraButton, KIND_WORD, KIND_ICON, wrapText, $, $$, signed, boot, uid, debounce, fmtTime, fmtDate, initials, toast, api, HttpError, Save, Binder, act, armed, settled };
 })();

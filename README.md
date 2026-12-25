@@ -71,6 +71,23 @@ Options:
 
 ---
 
+## The world, session prep and planning
+
+* **World** holds people, places, factions, quests, mysteries, items, lore, events and sessions. Your journal entries are the same records, so everything you wrote before is already there. The **Journal** page still works as it did.
+* **Linking:** type `[[` or `@` in any text to link a name. Each page lists its links and everywhere it's mentioned. Renaming a record updates the mentions of it.
+* **Text:** `# heading`, `- list`, `1. list`, `> quote`, `**bold**`, `*italic*`, and pictures with **Add a picture here**. A record's main picture can have pins that open other records, such as towns on a region map.
+* **Sharing:** a record is yours alone until you tick **Shared with the players**. They then see its title, picture, the facts meant for players and the text you write for them, never your notes, secrets or hidden lines. **World → What players see** shows exactly that. Players open it with **World** on their screen.
+* **Timeline** puts events, played sessions, decisions and discoveries in order.
+* **GM screen:** the running fight, the party, the next session's scenes and secrets, quick notes, generators and a rules lookup on one page.
+* **Search:** `Ctrl+K` anywhere finds characters, records, monsters, fights, maps and rules.
+* **Plan a fight** (on Combat): pick heroes and monsters and see how hard it is. If a monster has no challenge rating it says so instead of guessing. On a fight's own page, **How hard is it, and XP** hands out the XP.
+* **Level up** (next to the level on a sheet) adds the HP, ability points and new features, and keeps a history you can undo. If you've changed those parts of the sheet since, it won't undo, so nothing you wrote is lost.
+* **Equipment:** tick **Worn** and press **From gear** under Armor Class to work out AC. It only suggests; nothing changes until you accept. Weight is shown against what they can carry.
+* **Homebrew** and **Random tables** are under **More**. Homebrew gear and spells show up in the sheet's lists, conditions in combat, and feats in level-ups.
+* **Ruleset** (Settings): 2014 or 2024. It decides the rules lookup and the difficulty numbers only. Existing campaigns stay on 2014.
+
+The rules summaries and gear list are based on the System Reference Documents 5.1 and 5.2.1 by Wizards of the Coast LLC (CC BY 4.0).
+
 ## Fixing HP, and rests
 
 **Fixing HP when something's wrong.** The character sheet, the combat panel and the player screen all have a **Fix HP** row (−5, −1, +1, +5), and you can type exact numbers anywhere HP is shown: current and max on the sheet, or "Set exact HP, max HP or temp HP" in combat. During a fight, a correction is written to the combat log and **Undo HP** reverses it. Undo warns you instead of overwriting anything that changed since.
@@ -342,6 +359,10 @@ app/
   rest.py           short/long rests, hit dice, HP changes from the sheet
   maps.py           battle maps, tokens, terrain, fog, the player-safe map view
   pages.py          page routes
+  world.py          the world database: kinds and fields, links, mentions, timeline, the players' view
+  search.py  tables.py  homebrew.py  reference.py  gear.py   search, random tables, homebrew, rules, gear
+  encounter_builder.py  progression.py    planning fights and XP; leveling up and undo
+  schema_world.py   the tables and columns those need (database version 27)
   templates/        HTML pages
   static/css/app.css, static/js/*.js, static/fonts (Alegreya, OFL), templates/_sprite.svg (Lucide icons, ISC)
   static/js/dice.js     3D dice renderer, tray and history
@@ -353,12 +374,15 @@ When the database layout changes in a future version, the app updates it by itse
 
 Packages: Flask (web app), waitress (server), Pillow (blacks out fogged areas of map images before they're sent to players), pytest (tests). `start.bat` installs them by itself whenever `requirements.txt` changes.
 
+See [docs/world-upgrade.md](docs/world-upgrade.md) for how the world features are built.
+
 ## Known limitations
 
 * Players join with a code instead of accounts and passwords. That's fine for friends at your table, but don't put the app on the open internet without a tunnel or Tailscale.
 * The app checks for updates every 1.5–3 seconds rather than pushing them live, so a player's move or roll shows up for others within a couple of seconds.
 * Players can roll from their sheet and track HP, spell slots, death saves and hit dice. Everything else on the sheet is edited by the DM.
-* Prev turn moves the turn back but doesn't undo effect countdowns (the log says so).
 * Prev turn moves the turn marker back but doesn't wind effect durations back up. The log says so when you use it.
-* There's no built-in spell or monster database. You type in your own stat blocks and spells, so you can use any official or homebrew content.
-* Undo covers HP changes in combat. Other edits are just edited again by hand.
+* The built-in spells, monsters and gear cover free (SRD) content only. Anything from other books you type in yourself.
+* Leveling up doesn't fill in official class features: you write them, or keep them in a homebrew class.
+* Traps, markers and props can be copied on the map. To add another creature, add it from Combat so it gets its own HP.
+* Undo covers combat and level-ups. Other edits are just edited again by hand.

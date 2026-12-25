@@ -1,0 +1,51 @@
+{% from "_macros.html" import icon %}<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The world · {{ campaign_name }}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=202"><link rel="stylesheet" href="{{ url_for('static', filename='css/world.css') }}?v=202">
+</head>
+<body class="page-play-world">
+{% include "_sprite.svg" %}
+<header class="topbar"><div class="topbar-inner"><span class="wordmark">Campaign <span>Ledger</span></span><span class="muted">{{ campaign_name }}</span>
+  <div class="topbar-right">{% if is_dm %}<span class="tag">This is what players see</span>{% else %}<a class="btn btn-sm" href="/play">{{ icon("chevron-left", "sm") }} Back to the game</a>{% endif %}</div></div></header>
+<main class="main">
+  <div class="page-head"><div><h1>What you know</h1><div class="sub">People, places and quests the party has come across.</div></div></div>
+  <div class="w-filter"><input type="search" id="q" placeholder="Search" aria-label="Search"><select id="kind" aria-label="Kind"><option value="">Everything</option></select></div>
+  <div class="pw"><div class="w-grid" id="list"></div><article id="one" class="panel panel-pad" hidden></article></div>
+</main>
+<div id="toasts" class="toasts"></div>
+<script type="application/json" id="boot">{{ {"records": records, "kinds": kinds} | tojson }}</script>
+<script>
+  try { const p = matchMedia("(prefers-color-scheme: light)").matches; document.documentElement.dataset.theme = localStorage.getItem("player-theme") || (p ? "light" : "dark"); } catch (e) { /* the dark one */ }
+</script>
+<script src="{{ url_for('static', filename='js/core.js') }}?v=202"></script><script src="{{ url_for('static', filename='js/text.js') }}?v=202"></script>
+<script>
+(() => {
+  const { h, icon, $ } = L, { records, kinds } = L.boot("boot"), byId = new Map(records.map((r) => [r.id, r]));
+  const find = L.finder(records.map((r) => ({ type: "entry", name: r.title, href: "#r" + r.id })));
+  Object.entries(kinds).filter(([k]) => records.some((r) => r.kind === k)).forEach(([k, v]) => $("#kind").append(h("option", { value: k }, v.many)));
+  const img = (r, cls) => r.image ? h("img", { class: cls, src: "/api/uploads/" + r.image + "?w=160", alt: "" }) : h("span", { class: cls + " no-pic" }, icon(kinds[r.kind].icon));
+  function list() {
+    const q = $("#q").value.trim().toLowerCase(), k = $("#kind").value;
+    const shown = records.filter((r) => (!k || r.kind === k) && (!q || JSON.stringify([r.title, r.text, r.facts]).toLowerCase().includes(q)));
+    $("#list").replaceChildren(...(shown.length ? shown.map((r) => h("a", { class: "w-card", href: "#r" + r.id }, img(r, "w-pic"), h("span", { class: "w-card-main" }, h("b", null, r.title), h("span", { class: "faint" }, [kinds[r.kind].one, r.status].filter(Boolean).join(" · "))))) :
+      [h("div", { class: "empty" }, h("h3", null, records.length ? "Nothing matches" : "Nothing here yet"), records.length ? "Try another word." : "Your DM will add things as you find them out.")]));
+  }
+  function one() {
+    const r = byId.get(Number((location.hash.match(/^#r(\d+)$/) || [])[1])), box = $("#one");
+    box.hidden = !r; document.querySelector(".pw").classList.toggle("has-one", !!r);
+    if (!r) return;
+    box.replaceChildren(h("div", { class: "row", style: "align-items:flex-start" }, h("div", { class: "grow" }, h("div", { class: "kind" }, kinds[r.kind].one + (r.status ? " · " + r.status : "")), h("h2", { class: "pw-title" }, r.title)), h("a", { class: "icon-btn", href: "#", "aria-label": "Close" }, icon("x", "sm"))),
+      r.image ? h("div", { class: "w-map" }, h("img", { src: "/api/uploads/" + r.image, alt: r.title }), r.pins.map((p) => { const to = byId.get(p.entry); return h("a", { class: "w-pin", href: "#r" + p.entry, style: "left:" + p.x * 100 + "%;top:" + p.y * 100 + "%" }, icon("map-pin", "sm"), h("span", null, p.label || (to ? to.title : ""))); })) : null,
+      r.facts.filter((f) => f.type !== "list" && f.type !== "text").length ? h("dl", { class: "w-facts" }, r.facts.filter((f) => f.type !== "list" && f.type !== "text").map((f) => h("div", { class: "w-fact" }, h("dt", null, f.label), h("dd", null, L.rich(String(f.value), find))))) : null,
+      L.rich(r.text, find),
+      r.facts.filter((f) => f.type === "text").map((f) => [h("h3", { class: "rule-head" }, f.label), L.rich(f.value, find)]),
+      r.facts.filter((f) => f.type === "list").map((f) => [h("h3", { class: "rule-head" }, f.label), h("ul", { class: "pw-lines" }, f.value.map((x) => h("li", { class: x.done ? "is-done" : "" }, icon(x.done ? "check" : "square", "sm"), h("span", null, L.rich(x.text, find)))))]));
+    if (innerWidth < 900) box.scrollIntoView();
+  }
+  $("#q").addEventListener("input", list); $("#kind").addEventListener("change", list); addEventListener("hashchange", one);
+  list(); one();
+})();
+</script>
+</body></html>

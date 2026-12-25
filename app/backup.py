@@ -14,6 +14,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import uuid
 from datetime import datetime
 
@@ -33,12 +34,17 @@ JSON_COLUMNS = {
     "morality_events": ["tags"],
     "creatures": ["abilities"],
     "combatants": ["conditions", "statblock"],
-    "journal_entries": ["tags"],
+    "journal_entries": ["tags", "details"],
+    "roll_tables": ["rows"],
+    "homebrew": ["data"],
+    "level_ups": ["before", "after"],
     "maps": ["terrain", "shapes"],
     "rolls": ["result"],
 }
+PICTURE = re.compile(r"\]\(([0-9a-f]{32}\.(?:png|jpg|webp|gif))\)")  # a picture in the middle of a text
 CHILD_KEYS = ("characters", "morality_events", "creatures", "encounters", "journal", "combatants", "hp_changes",
-              "log", "links", "maps", "tokens", "rolls", "handouts", "chests")
+              "log", "links", "maps", "tokens", "rolls", "handouts", "chests",
+              "roll_tables", "homebrew", "level_ups")
 
 
 def _rows(conn, sql, params=()):
@@ -75,7 +81,10 @@ def build_export(campaign_ids=None):
         c["encounters"] = encounters
         journal = _rows(conn, "SELECT * FROM journal_entries WHERE campaign_id = ? ORDER BY id", (cid,))
         for j in journal:
-            j["links"] = _rows(conn, "SELECT target_type, target_id FROM journal_links WHERE entry_id = ?", (j["id"],))
+            j["links"] = _rows(conn, "SELECT target_type, target_id, label FROM journal_links WHERE entry_id = ?", (j["id"],))
+            if j["image"]:
+                portraits.add(j["image"])
+            portraits.update(PICTURE.findall(j["body"] + j["player_text"] + j["details"]))
         c["journal"] = journal
         maps_ = _rows(conn, "SELECT * FROM maps WHERE campaign_id = ? ORDER BY id", (cid,))
         for m in maps_:
@@ -87,6 +96,9 @@ def build_export(campaign_ids=None):
         c["rolls"] = _rows(conn, "SELECT * FROM rolls WHERE campaign_id = ? ORDER BY id", (cid,))
         c["handouts"] = _rows(conn, "SELECT * FROM handouts WHERE campaign_id = ? ORDER BY id", (cid,))
         portraits.update(hd["image"] for hd in c["handouts"] if hd.get("image"))
+        c["roll_tables"] = _rows(conn, "SELECT * FROM roll_tables WHERE campaign_id = ? ORDER BY id", (cid,))
+        c["homebrew"] = _rows(conn, "SELECT * FROM homebrew WHERE campaign_id = ? ORDER BY id", (cid,))
+        c["level_ups"] = _rows(conn, "SELECT l.* FROM level_ups l JOIN characters c ON c.id = l.character_id WHERE c.campaign_id = ? ORDER BY l.id", (cid,))
         out.append(c)
     library = _rows(conn, "SELECT * FROM creatures WHERE campaign_id IS NULL ORDER BY id")
     portraits.update(cr["portrait"] for cr in library if cr.get("portrait"))
@@ -238,6 +250,8 @@ def validate_backup(payload):
             _check_rows(conn, "chests", m.get("chests", []) or [], errors, where, required_fk=("map_id",))
         _check_rows(conn, "rolls", c.get("rolls", []), errors, where)
         _check_rows(conn, "handouts", c.get("handouts", []), errors, where)
+        for t in ("roll_tables", "homebrew", "level_ups"):  # (backups from before these have none)
+            _check_rows(conn, t, c.get(t, []), errors, where)
         for e in c.get("encounters", []) or []:
             _check_rows(conn, "combatants", e.get("combatants", []), errors, where)
             _check_rows(conn, "hp_changes", e.get("hp_changes", []), errors, where, required_fk=("encounter_id",))
@@ -249,7 +263,7 @@ def validate_backup(payload):
         if missing:
             errors.append(f"{where}: {len(missing)} morality events point at characters that aren't in the backup")
         dangling = sum(1 for j in c.get("journal", []) for l in j.get("links", [])
-                       if l.get("target_type") not in ("character", "encounter", "morality"))
+                       if l.get("target_type") not in ("character", "encounter", "morality", "entry", "creature", "map"))
         if dangling:
             warnings.append(f"{where}: {dangling} journal links of unknown type will be dropped")
         local = conn.execute("SELECT id, name, archived FROM campaigns WHERE uid = ?", (c.get("uid"),)).fetchone()
@@ -403,14 +417,29 @@ def import_campaign(conn, c, mode, lib_map):
     for hd in c.get("handouts", []):  # who it was for: the same characters, renumbered
         to = json.loads(hd["to_characters"]) if hd.get("to_characters") else None
         _insert_row(conn, "handouts", hd, {"campaign_id": cid, "to_characters": json.dumps([char_map[x] for x in to if x in char_map]) if to is not None else None}, fresh)
-    targets = {"character": char_map, "encounter": enc_map, "morality": ev_map}
+    for t in ("roll_tables", "homebrew"):
+        for r in c.get(t, []):
+            _insert_row(conn, t, r, {"campaign_id": cid}, fresh)
+    for r in c.get("level_ups", []):
+        if r.get("character_id") in char_map:
+            _insert_row(conn, "level_ups", r, {"character_id": char_map[r["character_id"]]}, fresh)
+    # journal entries point at each other (links, places inside places, pins), so they all go in first
+    entry_map = {j["id"]: _insert_row(conn, "journal_entries", j, {"campaign_id": cid, "parent_id": None}, fresh) for j in c.get("journal", [])}
+    targets = {"character": char_map, "encounter": enc_map, "morality": ev_map, "entry": entry_map, "creature": cr_map, "map": map_map}
     for j in c.get("journal", []):
-        jid = _insert_row(conn, "journal_entries", j, {"campaign_id": cid}, fresh)
+        jid = entry_map[j["id"]]
+        if j.get("parent_id") in entry_map:
+            conn.execute("UPDATE journal_entries SET parent_id = ? WHERE id = ?", (entry_map[j["parent_id"]], jid))
+        details = json.loads(j.get("details") or "{}")
+        if isinstance(details, dict) and details.get("pins"):
+            for p in details["pins"]:
+                p["entry"] = entry_map.get(p.get("entry"))
+            conn.execute("UPDATE journal_entries SET details = ? WHERE id = ?", (json.dumps(details), jid))
         for l in j.get("links", []):
             m = targets.get(l.get("target_type"))
             if m and l.get("target_id") in m:
-                conn.execute("INSERT OR IGNORE INTO journal_links (entry_id, target_type, target_id) VALUES (?,?,?)",
-                             (jid, l["target_type"], m[l["target_id"]]))
+                conn.execute("INSERT OR IGNORE INTO journal_links (entry_id, target_type, target_id, label) VALUES (?,?,?,?)",
+                             (jid, l["target_type"], m[l["target_id"]], l.get("label") or ""))
     return cid
 
 

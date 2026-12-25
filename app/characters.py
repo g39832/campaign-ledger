@@ -144,6 +144,9 @@ def uploads(name):
             from .handouts import player_may_see_image
             ok = player_may_see_image(get_db(), ident["campaign_id"], ident["character_id"], name)
         if not ok:
+            from . import world
+            ok = world.player_may_see_image(get_db(), ident["campaign_id"], name)
+        if not ok:
             raise F.NotFound("Not found")
     w = request.args.get("w", type=int)
     if w:  # a small copy for tokens and lists (a 300 KB portrait drawn 40 px wide is wasted on a phone)

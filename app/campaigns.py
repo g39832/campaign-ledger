@@ -105,6 +105,8 @@ def _validate_settings(s):
             raise F.ApiError(f"morality.{key} must be a whole number from 1 to 1000")
     if m.get("law_threshold", 1) > scale or m.get("good_threshold", 1) > scale:
         raise F.ApiError("Alignment thresholds must be within the scale")
+    if (s.get("rules") or {}).get("ruleset", "2014") not in ("2014", "2024"):
+        raise F.ApiError("The ruleset must be 2014 or 2024")
     c = s.get("combat", {})
     b = c.get("ally_death_save_bonus", 2)
     if not isinstance(b, int) or isinstance(b, bool) or not 0 <= b <= 10:

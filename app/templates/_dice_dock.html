@@ -38,7 +38,7 @@
     </select>
   </div>
   <label class="check dd-overmap" hidden><input type="checkbox" id="dice-overmap"> Roll across the battle map</label>
-  <h3 class="rule-head" style="margin:12px 0 4px">History</h3>
+  <h3 class="rule-head" style="margin:12px 0 4px">History{% if role != "player" %} <span class="tail"><button type="button" class="btn btn-sm" id="dice-history-clear" title="Delete every roll in this campaign's history (for everyone)">Clear history</button></span>{% endif %}</h3>
   <ul id="dice-history" class="dice-history"></ul>
 </aside>
 <div id="dice-drama" class="dice-drama" hidden><canvas id="dice-drama-canvas" aria-hidden="true"></canvas><p>click to skip</p></div>

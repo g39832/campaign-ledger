@@ -47,9 +47,11 @@ def create_app(config=None):
     app.teardown_appcontext(db.close_db)
 
     from . import (auth, backup, campaigns, characters, combat, creatures, encounter_presets, journal, maps, morality,
-                   online, pages, play, rest, rolls, spells, aura, handouts, dungeon_maps, chests, ai, rewind, echo, wildshape, yamato, test_room, chase)
+                   online, pages, play, rest, rolls, spells, aura, handouts, dungeon_maps, chests, ai, rewind, echo, wildshape, yamato, test_room, chase,
+                   world, encounter_builder, progression, gear, homebrew, tables, search)
     for module in (auth, campaigns, characters, morality, combat, encounter_presets, creatures, journal, backup, rolls,
-                   maps, play, rest, spells, aura, handouts, dungeon_maps, chests, ai, rewind, echo, wildshape, yamato, test_room, chase, online, pages):
+                   maps, play, rest, spells, aura, handouts, dungeon_maps, chests, ai, rewind, echo, wildshape, yamato, test_room, chase, online, pages,
+                   world, encounter_builder, progression, gear, homebrew, tables, search):
         app.register_blueprint(module.bp)
     # Every request passes the DM/player permission check first.
     app.before_request(auth.guard)

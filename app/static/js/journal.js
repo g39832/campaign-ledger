@@ -7,13 +7,15 @@
   const KINDS = {
     session: "Session", npc: "NPC", location: "Location", quest: "Quest", faction: "Faction", discovery: "Discovery",
     decision: "Player decision", mystery: "Mystery", hook: "Plot hook", loot: "Loot & rewards", note: "Note",
+    event: "World event", item: "Item", lore: "Lore",
   };
   const STATUSES = {
     quest: ["active", "on hold", "completed", "failed"], mystery: ["unresolved", "solved"], hook: ["open", "used", "dropped"],
     npc: ["alive", "dead", "missing", "unknown"], faction: ["ally", "neutral", "hostile", "unknown"],
     loot: ["unclaimed", "claimed", "sold"], location: ["unexplored", "visited", "cleared"],
   };
-  const LINK_LABEL = { character: "Character", encounter: "Encounter", morality: "Morality event" };
+  const LINK_LABEL = { character: "Character", encounter: "Encounter", morality: "Morality event", entry: "Record", creature: "Creature", map: "Map" };
+  const LINK_HREF = { character: "/characters/", encounter: "/combat/", entry: "/world/", creature: "/creatures?open=", map: "/map/" };
   let kind = "", q = "", current = null, binder = null;
 
   const params = new URLSearchParams(location.search);
@@ -146,7 +148,7 @@
       });
       links.replaceChildren(...current.map((l) => h("span", { class: "tag" },
         h("span", { class: "faint" }, LINK_LABEL[l.type] + ":"),
-        h("a", { href: l.type === "character" ? "/characters/" + l.id : l.type === "encounter" ? "/combat/" + l.id : "#", style: "text-decoration:none" }, l.label || "#" + l.id),
+        h("a", { href: LINK_HREF[l.type] ? LINK_HREF[l.type] + l.id : "#", style: "text-decoration:none" }, l.label || "#" + l.id),
         h("button", { type: "button", "aria-label": "Remove link", onclick: () => saveLinks(current.filter((x) => !(x.type === l.type && x.id === l.id))) }, icon("x", "sm")))), add);
     }
     function saveLinks(next) {
@@ -162,6 +164,7 @@
 
     box.replaceChildren(
       h("div", { class: "row", style: "align-items:center;gap:8px;margin-bottom:4px" }, h("span", { class: "kind" }, KINDS[e.kind]), h("span", { class: "grow" }),
+        h("a", { class: "btn btn-sm btn-quiet", href: "/world/" + e.id }, "Open its page"),
         h("label", { class: "check", style: "font-size:.92rem" }, pinned, "Pin to top")),
       title,
       h("div", { class: "j-meta" },

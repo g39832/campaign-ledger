@@ -4,6 +4,7 @@
   let list = boot("boot");
   let current = null;
   try { current = Number(localStorage.getItem("creature-sel")) || null; } catch (e) { /* ignore */ }
+  current = Number(new URLSearchParams(location.search).get("open")) || current; // a link to one creature
   if (!list.some((c) => c.id === current)) current = list[0] ? list[0].id : null;
   const ABS = ["str", "dex", "con", "int", "wis", "cha"];
   const NAMES = { str: "Strength", dex: "Dexterity", con: "Constitution", int: "Intelligence", wis: "Wisdom", cha: "Charisma" };
@@ -59,14 +60,15 @@
       h("span", { class: "faint" }, "A boss copy for a party of"), size, h("span", { class: "faint" }, "heroes at level"), level, go);
     return h("div", { class: "make-boss-row" },
       h("button", { type: "button", class: "btn btn-sm btn-quiet", onclick: (e) => { box.hidden = !box.hidden; e.currentTarget.hidden = true; } },
-        icon("wand-sparkles", "sm"), " Make it a boss…"), box);
+        icon("wand-sparkles", "sm"), " Make it a boss…"),
+      h("button", { type: "button", class: "btn btn-sm btn-quiet", title: "A copy to change; this one stays as it is", onclick: () => act("POST", "/api/creatures/" + c.id + "/duplicate", {}, (d) => { list.push(d.creature); open(d.creature.id); }) }, icon("copy", "sm"), " Duplicate"), box);
   }
   function renderEditor(c) {
     const box = $("#editor");
     if (!c) { box.replaceChildren(h("div", { class: "empty" }, h("h3", null, "No creature selected"), "Pick one from the list or create a new stat block.")); return; }
     const model = {};
     ["name", "creature_type", "cr", "max_hp", "ac", "initiative_mod", "speed", "abilities", "attacks", "spells", "traits", "resistances", "immunities",
-      "vulnerabilities", "condition_immunities", "senses", "languages", "notes", "boss", "legendary", "legendary_per_round", "has_phase2", "phase2", "legendary_resistance", "tagline", "loot"].forEach((k) => { model[k] = c[k]; });
+      "vulnerabilities", "condition_immunities", "senses", "languages", "saves", "skills", "reactions", "lair", "notes", "boss", "legendary", "legendary_per_round", "has_phase2", "phase2", "legendary_resistance", "tagline", "loot"].forEach((k) => { model[k] = c[k]; });
     const b = new Binder({ url: "/api/creatures/" + c.id, model, onSaved: (rec) => {
       const i = list.findIndex((x) => x.id === rec.id); if (i >= 0) list[i] = rec; renderList();
     } });
@@ -140,6 +142,7 @@
       h("div", { class: "sb-abils" }, abil),
       h("hr"),
       h("div", { class: "sb-texts" },
+        prop("Saving throws", "saves", { placeholder: "Dex +4, Con +2" }), prop("Skills", "skills", { placeholder: "Stealth +6" }),
         prop("Damage resistances", "resistances"), prop("Damage immunities", "immunities"),
         prop("Vulnerabilities", "vulnerabilities"), prop("Condition immunities", "condition_immunities"),
         prop("Senses", "senses", { placeholder: "darkvision 60 ft., passive Perception 9" }), prop("Languages", "languages"),
@@ -148,6 +151,8 @@
           L.attackRows({ text: model.attacks || "", kind: "attacks", onChange: (t) => b.set("attacks", t) })),
         h("div", { class: "full field" }, h("span", null, "Spells"),
           L.attackRows({ text: model.spells || "", kind: "spells", onChange: (t) => b.set("spells", t) })),
+        h("div", { class: "full" }, prop("Reactions", "reactions", { rows: 2, class: "prose" })),
+        h("div", { class: "full" }, prop("Lair actions", "lair", { rows: 2, class: "prose" })),
         model.boss ? h("div", { class: "full boss-extras" },
           h("h4", { class: "lbl" }, icon("crown", "sm"), " Boss extras"),
           prop("Title (on its entrance)", "tagline", { placeholder: "The Iron Warden", maxlength: 200 }),

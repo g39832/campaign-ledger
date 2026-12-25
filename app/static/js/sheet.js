@@ -377,11 +377,15 @@
       String(r.notes || "").trim().slice(0, 70)].filter(Boolean).join(" · ");
   }
 
+  function carryLimit() { return ((model.abilities || {}).str ?? 10) * 15; }
   function eqWeight() {
     const w = (model.equipment || []).reduce((s, r) => s + (Number(r.weight) || 0) * (Number(r.qty) || 1), 0);
-    $("#eq-weight").textContent = w ? Math.round(w * 10) / 10 + " lb" : "";
+    $("#eq-weight").textContent = w ? Math.round(w * 10) / 10 + " of " + carryLimit() + " lb" : "";
+    $("#eq-weight").classList.toggle("is-over", w > carryLimit());
+    $("#eq-weight").title = w > carryLimit() ? "More than they can carry (15 × Strength)" : "Carried, out of 15 × Strength";
   }
   const renderEquipment = listEditor($("#equipment"), "equipment", [
+    { key: "worn", label: "Worn", type: "check", width: "44px" },
     { key: "qty", label: "Qty", type: "number", width: "64px" },
     { key: "name", label: "Item", placeholder: "Rope, hempen (50 ft)" },
     { key: "weight", label: "Lb", type: "number", width: "64px" },
@@ -689,7 +693,9 @@
   }
 
   // ---- the spell list: common spells ready to add ---------------------------------------
-  const BOOK = (window.SPELL_BOOK && window.SPELL_BOOK.spells) || [];
+  const BREW_SPELLS = boot("boot-brew").filter((x) => x.kind === "spell").map(({ name, data: d }) => ({ name, level: Number(d.level) || 0, effect: d.effect || "", dice: d.dice || "", damage_type: d.damage_type || "", hit: d.hit || "",
+    concentration: !!d.concentration, notes: [d.school, d.time, d.range, d.components, d.duration, d.ritual ? "ritual" : "", "Homebrew"].filter(Boolean).join(" · ") + (d.text ? ". " + d.text : "") }));
+  const BOOK = BREW_SPELLS.concat((window.SPELL_BOOK && window.SPELL_BOOK.spells) || []);
   const KIND_LABEL = { damage: "Damage", heal: "Healing", buff: "Buff", debuff: "Debuff" };
   function bookSummary(s) {
     const bits = [KIND_LABEL[s.effect], L.levelWord(s)];
@@ -777,6 +783,7 @@
     const el = b.inputs.get(f);
     if (el && el._write) el._write(model[f]);
     if (["abilities", "save_bonus", "skill_bonus", "skill_set", "currency"].includes(f)) renderNested();
+    if (f === "abilities") eqWeight();
     if (f === "save_profs" || f === "skill_profs") renderProfs();
     if (f === "death_successes" || f === "death_failures") renderPips();
     if (f === "conditions") renderConds();
@@ -804,7 +811,7 @@
       const d = await api("GET", "/api/links/character/" + char.id);
       const ul = $("#backlinks");
       ul.replaceChildren(...(d.entries.length ? d.entries.map((e) => h("li", null, h("span", { class: "kind" }, e.kind), " ",
-        h("a", { href: "/journal?entry=" + e.id }, e.title))) : [h("li", { class: "faint" }, "No journal entries link to this character yet.")]));
+        h("a", { href: "/world/" + e.id }, e.title))) : [h("li", { class: "faint" }, "No journal entries link to this character yet.")]));
     } catch (e) { /* non-critical */ }
   }
 
@@ -859,4 +866,5 @@
   renderNested(); renderProfs(); renderPips(); renderConds(); renderSlots(); renderRest(); derive();
   $("[data-f='hit_dice']").addEventListener("input", renderRest);
   $("[data-f='hit_dice_used']").addEventListener("input", renderRest);
+  window.SheetExtras({ char, model, b, renderEquipment, renderAttacks, renderField, derive, derived });
 })();

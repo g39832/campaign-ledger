@@ -836,6 +836,13 @@ def api_add(eid):
                 (new_uid(), eid, ch["id"], ch["kind"], ch["name"], derived(chd)["initiative"], ch["initiative_roll"],
                  _next_sort(ctx), ch["max_hp"], ch["current_hp"], ch["ac"], now_iso()))
             added.append(ch["name"])
+            # their token on a map showing this fight now stands for them in it (2026-12-13: Lux, added
+            # from the Combat screen, kept pointing at an old fight: "This token's combatant was removed")
+            new_cb = ctx.conn.execute("SELECT last_insert_rowid()").fetchone()[0]
+            for (map_id,) in ctx.conn.execute("SELECT id FROM maps WHERE encounter_id = ?", (eid,)).fetchall():
+                if ctx.conn.execute("UPDATE map_tokens SET combatant_id = ?, updated_at = ? WHERE map_id = ? AND character_id = ?",
+                                    (new_cb, now_iso(), map_id, ch["id"])).rowcount:
+                    ctx.conn.execute("UPDATE maps SET rev = rev + 1, updated_at = ? WHERE id = ?", (now_iso(), map_id))
 
         if data.get("creature_id"):
             cr = ctx.conn.execute("SELECT * FROM creatures WHERE id = ?", (int(data["creature_id"]),)).fetchone()

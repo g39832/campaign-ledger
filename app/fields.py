@@ -317,6 +317,10 @@ CREATURE = {
     "phase2": Text(),
     "legendary_resistance": Int(0, 10),
     "tagline": Text(200),  # a boss's title, on its entrance ("The Iron Warden")
+    "saves": Text(1000),
+    "skills": Text(1000),
+    "reactions": Text(),
+    "lair": Text(),
     "loot": Text(5000),  # sent to everyone as a handout when the boss is defeated
 }
 
@@ -371,7 +375,7 @@ TOKEN = {
 }
 
 JOURNAL_KINDS = ("session", "npc", "location", "quest", "faction", "discovery",
-                 "decision", "mystery", "hook", "loot", "note")
+                 "decision", "mystery", "hook", "loot", "note", "event", "item", "lore")
 
 JOURNAL = {
     "kind": Choice(*JOURNAL_KINDS),
@@ -382,4 +386,9 @@ JOURNAL = {
     "status": Text(40),
     "tags": Json("list"),
     "pinned": Bool(),
+    # the world database (app/world.py)
+    "details": Json("dict"),       # the fields this kind of record has
+    "player_text": Text(50000),    # what players may read once it's shared
+    "shared": Bool(),
+    "parent_id": Int(1, 10**12, nullable=True),  # a place inside a place
 }

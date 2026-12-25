@@ -388,6 +388,8 @@
       this.drama = new Tray($("#dice-drama-canvas"));
       this.bindControls();
       this.loadHistory();
+      const clear = $("#dice-history-clear");
+      if (clear) L.armed(clear, () => this.clearHistory(), "Clear for everyone? Click again");
       const polled = {};
       setInterval(() => { if (L.live.due(polled)) this.poll(); }, 3000); // a fallback check (instant updates do the rest)
       L.live.on(() => this.poll());
@@ -649,10 +651,24 @@
         if (this.history[0]) this.current = this.history[0];
       } catch (e) { /* the save indicator covers outages */ }
     },
+    // the DM cleared the history: empty it here too and start counting from the top again
+    resetHistory() {
+      this.history = []; this.lastId = 0; this.current = null;
+      $("#dice-result").replaceChildren();
+      this.renderHistory();
+    },
+    async clearHistory() {
+      try {
+        await api("POST", "/api/rolls/clear", document.body.dataset.campaign ? { campaign_id: +document.body.dataset.campaign } : {});
+        this.resetHistory();
+        toast("Dice history cleared");
+      } catch (e) { /* the save indicator covers outages */ }
+    },
     async poll() {
       if (document.hidden) return;
       try {
         const d = await api("GET", "/api/rolls?after_id=" + this.lastId + (document.body.dataset.campaign ? "&campaign_id=" + document.body.dataset.campaign : ""));
+        if (d.top_id !== undefined && d.top_id < this.lastId) { this.resetHistory(); return this.loadHistory(); }
         const others = d.rolls.filter((r) => !r.mine && !this.history.some((x) => x.id === r.id));
         this.addHistory(d.rolls);
         if (others.length) {

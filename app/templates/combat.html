@@ -65,6 +65,7 @@
   <div class="detail" id="detail"></div>
 
   <aside class="log" id="log">
+    <details class="fight-hard" id="fight-hard"><summary>How hard is it, and XP</summary><div id="fight-hard-in"><p class="faint">Working it out…</p></div></details>
     <div class="log-head"><h3 class="grow">Combat log</h3><span class="faint" id="log-count" style="font-size:.85rem"></span></div>
     <div class="log-items" id="log-items"></div>
     <form class="log-form" id="log-form">
@@ -77,7 +78,8 @@
 <script type="application/json" id="boot-state">{{ state | tojson }}</script>
 <script type="application/json" id="boot-chars">{{ characters | tojson }}</script>
 <script type="application/json" id="boot-creatures">{{ creatures | tojson }}</script>
+<script type="application/json" id="boot-condition-text">{{ condition_text | tojson }}</script>
 <script type="application/json" id="boot-conditions">{{ CONDITIONS | tojson }}</script>
 {% endblock %}
 {% block scripts %}<script>window.SPELL_BOOK = {{ SPELL_BOOK | tojson }};</script>
-<script src="{{ url_for('static', filename='js/combat.js') }}?v=201"></script>{% endblock %}
+<script src="{{ url_for('static', filename='js/combat.js') }}?v=202"></script>{% endblock %}

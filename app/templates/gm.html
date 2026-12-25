@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, hpbar, initials %}
+{% block title %}GM screen{% endblock %}
+{% block main_class %}gm-main{% endblock %}
+{% block content %}
+<div class="gm-top">
+  <h1>GM screen</h1>
+  <button type="button" class="btn gm-search" data-search-open>{{ icon("search", "sm") }} Search everything <span class="kbd">Ctrl K</span></button>
+  <button type="button" class="btn" data-dice-open>{{ icon("dice-5", "sm") }} Dice</button>
+</div>
+<div class="gm">
+  <div class="gm-col">
+    <section class="panel gm-box" id="gm-fight"></section>
+    <section class="panel gm-box"><h2 class="rule-head">Party</h2><div id="gm-party"></div></section>
+  </div>
+  <div class="gm-col">
+    <section class="panel gm-box">
+      <h2 class="rule-head">Next session{% if next_session %} <a class="tail" href="/world/{{ next_session.id }}">Open</a>{% endif %}</h2>
+      {% if next_session %}
+      <div class="gm-next"><b>{{ next_session.title }}</b>{% if next_session.opening %}<p class="excerpt">{{ next_session.opening }}</p>{% endif %}</div>
+      <div id="gm-session"></div>
+      {% else %}<p class="faint">Nothing planned.</p><button type="button" class="btn btn-sm" id="gm-plan">{{ icon("plus", "sm") }} Plan the next session</button>{% endif %}
+    </section>
+    <section class="panel gm-box"><h2 class="rule-head">Quick note</h2>
+      <div class="mention-box"><textarea id="gm-note" rows="3" placeholder="Something to remember. Type [[ to link a name." aria-label="Quick note"></textarea></div>
+      <div class="row" style="margin-top:6px"><button type="button" class="btn btn-sm btn-primary" id="gm-note-save">Save to {{ "this session" if next_session else "notes" }}</button><span class="faint" id="gm-note-said"></span></div></section>
+    <section class="panel gm-box"><h2 class="rule-head">Open threads</h2>
+      {% if threads %}<ul class="gm-list">{% for t in threads %}<li><span class="kind">{{ t.kind }}</span> <a href="/world/{{ t.id }}">{{ t.title }}</a>{% if t.status %} <span class="faint">{{ t.status }}</span>{% endif %}</li>{% endfor %}</ul>
+      {% else %}<p class="faint">No open quests, mysteries or hooks.</p>{% endif %}</section>
+  </div>
+  <div class="gm-col">
+    <section class="panel gm-box"><h2 class="rule-head">Make something up <a class="tail" href="/tables">Tables</a></h2>
+      <div class="gm-gens">{% for k, label in generators %}<button type="button" class="btn btn-sm" data-gen="{{ k }}">{{ label }}</button>{% endfor %}{% for t in tables %}<button type="button" class="btn btn-sm" data-table="{{ t.id }}">{{ icon("dice-5", "sm") }} {{ t.name }}</button>{% endfor %}</div>
+      <div id="gm-made" aria-live="polite"></div></section>
+    <section class="panel gm-box"><h2 class="rule-head">Rules <span class="count">{{ campaign.settings.rules.ruleset }}</span></h2>
+      <input type="search" id="gm-rq" placeholder="Prone, cover, long rest…" aria-label="Find a rule"><div id="gm-rules" class="gm-rules"></div><p class="faint gm-credit">{{ rules_credit }}</p></section>
+  </div>
+</div>
+<script type="application/json" id="boot">{{ {"cid": campaign.id, "fight": fight, "party": characters, "session": next_session, "rules": rules} | tojson }}</script>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/gm.js') }}?v=202"></script>{% endblock %}

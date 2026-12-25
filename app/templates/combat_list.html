@@ -13,6 +13,7 @@
   <button class="btn btn-primary" type="submit">{{ icon("swords", "sm") }} Create &amp; open</button>
 </form>
 
+<p style="margin:-12px 0 24px"><a class="btn" href="/encounters/plan">{{ icon("list-ordered", "sm") }} Plan a fight</a> <span class="faint">Pick monsters and see how hard it'll be before you run it.</span></p>
 <section class="section">
   <h2 class="rule-head">Quick encounters <span class="count">party + Monster Book enemies + a ready-made map, in one click</span></h2>
   <div class="preset-grid">
@@ -43,6 +44,8 @@
           <td class="r num">{{ e.round or "—" }}</td>
           <td class="faint" data-time="{{ e.ended_at or e.updated_at }}"></td>
           <td class="r" style="white-space:nowrap"><a class="btn btn-sm{% if status == 'active' %} btn-primary{% endif %}" href="{{ url_for('pages.combat', enc_id=e.id) }}">{{ {"active": "Resume", "planning": "Open", "ended": "Review"}[status] }}</a>
+            {% if status == "planning" %}<a class="btn btn-sm btn-quiet" href="/encounters/{{ e.id }}/plan">{{ icon("pencil", "sm") }} Plan</a>{% endif %}
+            <button type="button" class="btn btn-sm btn-quiet enc-copy" data-id="{{ e.id }}" title="The same fight again, monsters at full HP" aria-label="Copy {{ e.name }}">{{ icon("copy", "sm") }}</button>
             {% if status != "active" %}<button type="button" class="btn btn-sm btn-quiet enc-del" data-id="{{ e.id }}" data-name="{{ e.name }}" title="Delete this fight from the history" aria-label="Delete {{ e.name }}">{{ icon("trash-2", "sm") }}</button>{% endif %}</td>
         </tr>
       {% endfor %}
@@ -78,6 +81,7 @@ L.$$("[data-enc-preset]").forEach((b) => b.addEventListener("click", () => {
     });
   });
   if (location.hash === "#new") L.$("#new [name=name]").focus();
+  L.$$(".enc-copy").forEach((b) => b.addEventListener("click", () => L.act("POST", "/api/encounters/" + b.dataset.id + "/duplicate", {}, (d) => { L.toast("Copied as “" + d.encounter.name + "”.", "ok"); setTimeout(() => location.reload(), 500); })));
   // deleting from the history: click once to arm, again to delete (no pop-up dialogs)
   L.$$(".enc-del").forEach((b) => b.addEventListener("click", () => {
     if (!b.classList.contains("is-armed")) { b.classList.add("is-armed"); b.textContent = "Delete?"; L.toast("Click again to delete “" + b.dataset.name + "” and its log for good.", null); return; }

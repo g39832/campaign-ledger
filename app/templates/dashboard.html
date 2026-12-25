@@ -103,6 +103,15 @@
 
   <aside>
     <section class="section">
+      <h2 class="rule-head">Next session{% if next_session %} <span class="tail"><a class="btn btn-sm btn-quiet" href="/world/{{ next_session.id }}">Open the plan</a></span>{% endif %}</h2>
+      {% if next_session %}
+        <div style="font-weight:700">{{ next_session.title }}{% if next_session.date %} <span class="faint" style="font-weight:400" data-date="{{ next_session.date }}">· {{ next_session.date }}</span>{% endif %}</div>
+        {% set left = next_session.todo | rejectattr("done") | list %}
+        {% if left %}<ul class="dash-todo">{% for t in left[:5] %}<li>{{ t.text }}</li>{% endfor %}</ul>{% if left | length > 5 %}<span class="faint">and {{ left | length - 5 }} more to prepare</span>{% endif %}
+        {% else %}<p class="faint" style="margin:4px 0 0">{{ "Everything's prepared." if next_session.todo else "No preparation list yet." }}</p>{% endif %}
+      {% else %}<p class="faint">Nothing planned. <button type="button" class="link-btn" id="plan-session">Plan the next one</button></p>{% endif %}
+    </section>
+    <section class="section">
       <h2 class="rule-head">Last session</h2>
       {% if last_session %}
         <div style="font-weight:700">{{ last_session.title }}{% if last_session.session_date %} <span class="faint" style="font-weight:400" data-date="{{ last_session.session_date }}">· {{ last_session.session_date }}</span>{% endif %}</div>
@@ -154,6 +163,8 @@ L.$("#new-session").addEventListener("click", () => {
   L.act("POST", "/api/campaigns/{{ campaign.id }}/journal", { kind: "session", session_date: new Date().toISOString().slice(0, 10) },
     (d) => { location.href = "/journal?entry=" + d.entry.id; });
 });
+const ps = L.$("#plan-session");
+if (ps) ps.addEventListener("click", () => L.act("POST", "/api/campaigns/{{ campaign.id }}/journal", { kind: "session", status: "planned" }, (d) => { location.href = "/world/" + d.entry.id + "?edit=1"; }));
 L.$$("[data-date]").forEach((el) => { el.textContent = "· " + L.fmtDate(el.dataset.date); });
 const pr = L.$("#party-rest");
 if (pr) L.armed(pr, () => L.act("POST", "/api/campaigns/{{ campaign.id }}/long-rest", {}, (d) => {

@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Timeline{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><nav class="w-crumbs"><a href="/world">World</a></nav><h1>Timeline</h1><div class="sub">World events, played sessions, decisions and discoveries, in order. Move one with its arrows.</div></div>
+  <div class="actions"><button type="button" class="btn btn-primary" id="new-event">{{ icon("plus", "sm") }} New event</button></div>
+</div>
+<div class="w-filter"><input type="search" id="tl-q" placeholder="Filter the timeline" aria-label="Filter the timeline"><select id="tl-kind" aria-label="Kind"><option value="">Everything</option><option value="event">World events</option><option value="session">Sessions</option><option value="decision">Decisions</option><option value="discovery">Discoveries</option></select></div>
+<ol class="tl" id="tl"></ol>
+<script type="application/json" id="boot">{{ events | tojson }}</script>
+{% endblock %}
+{% block scripts %}<script>
+(() => {
+  const { h, icon, $, act, fmtDate } = L, cid = {{ campaign.id }};
+  let rows = L.boot("boot");
+  const move = (i, by) => { const ids = rows.map((r) => r.id); ids.splice(i + by, 0, ids.splice(i, 1)[0]); act("POST", "/api/campaigns/" + cid + "/timeline/order", { ids }, (d) => { rows = d.timeline; draw(); }); };
+  function draw() {
+    const q = $("#tl-q").value.trim().toLowerCase(), k = $("#tl-kind").value, all = !q && !k;
+    const shown = rows.map((r, i) => [r, i]).filter(([r]) => (!k || r.kind === k) && (!q || (r.title + r.text + r.date + r.type).toLowerCase().includes(q)));
+    $("#tl").replaceChildren(...(shown.length ? shown.map(([r, i]) => h("li", { "data-kind": r.kind }, h("div", { class: "tl-when" }, r.date || (r.kind === "session" && r.played_on ? "Played " + fmtDate(r.played_on) : "")),
+      h("div", { class: "tl-what" }, h("div", { class: "kind" }, r.kind === "session" && r.session_number != null ? "Session " + r.session_number : r.type), h("a", { class: "tl-title", href: "/world/" + r.id }, r.title), r.text ? h("p", null, r.text) : null,
+        r.links.length ? h("div", { class: "faint" }, r.links.map((l, n) => [n ? ", " : "", h("a", { href: l.href }, l.name)])) : null),
+      all ? h("div", { class: "tl-move" }, h("button", { type: "button", class: "icon-btn sm", disabled: !i, "aria-label": "Earlier: " + r.title, title: "Earlier", onclick: () => move(i, -1) }, icon("chevron-up", "sm")),
+        h("button", { type: "button", class: "icon-btn sm", disabled: i === rows.length - 1, "aria-label": "Later: " + r.title, title: "Later", onclick: () => move(i, 1) }, icon("chevron-down", "sm"))) : null)) :
+      [h("li", { class: "empty" }, h("h3", null, rows.length ? "Nothing matches" : "No history yet"), rows.length ? "Try fewer words." : "Add the first event, or play a session.")]));
+  }
+  $("#tl-q").addEventListener("input", draw); $("#tl-kind").addEventListener("change", draw);
+  $("#new-event").addEventListener("click", () => act("POST", "/api/campaigns/" + cid + "/journal", { kind: "event", title: "New event" }, (d) => { location.href = "/world/" + d.entry.id + "?edit=1"; }));
+  draw();
+})();
+</script>{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}{{ plan.name if plan else "Plan a fight" }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><nav class="w-crumbs"><a href="/combat">Combat</a></nav><h1>{{ "Change the plan" if plan else "Plan a fight" }}</h1><div class="sub">Pick the heroes and monsters. How hard it is updates as you go ({{ campaign.settings.rules.ruleset }} rules).</div></div></div>
+<div class="plan">
+  <div class="plan-left">
+    <div class="w-filter"><input type="search" id="m-q" placeholder="Find a monster" aria-label="Find a monster"><select id="m-cr" aria-label="Challenge rating"><option value="">Any challenge</option><option value="0-0.5">CR 0 – 1/2</option><option value="1-2">CR 1 – 2</option><option value="3-5">CR 3 – 5</option><option value="6-30">CR 6 and up</option></select></div>
+    <ul class="plan-lib" id="lib"></ul>
+  </div>
+  <form class="plan-right panel panel-pad" id="plan">
+    <label class="field"><span>Name</span><input type="text" name="name" maxlength="200" required value="{{ plan.name if plan else '' }}" placeholder="Ambush at the mill"></label>
+    <label class="field"><span>Where (optional)</span><input type="text" name="location" maxlength="200" value="{{ plan.location if plan else '' }}"></label>
+    <h2 class="rule-head">Heroes</h2><div id="heroes" class="plan-heroes"></div>
+    <h2 class="rule-head">Monsters</h2><div id="mons"></div>
+    <div id="hard" class="plan-hard" aria-live="polite"></div>
+    <label class="field"><span>Notes for you</span><textarea name="notes" rows="3" placeholder="Tactics, terrain, what happens if they run">{{ plan.notes if plan else '' }}</textarea></label>
+    <div class="row"><button class="btn btn-primary" type="submit">{{ "Save changes" if plan else "Save the plan" }}</button><button class="btn" type="button" id="save-open">{{ icon("swords", "sm") }} Save and open it</button></div>
+  </form>
+</div>
+<script type="application/json" id="boot">{{ {"cid": campaign.id, "plan": plan, "creatures": creatures, "characters": characters} | tojson }}</script>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/plan.js') }}?v=202"></script>{% endblock %}

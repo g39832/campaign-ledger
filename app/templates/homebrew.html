@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Homebrew{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Homebrew</h1><div class="sub">Your own rules content for {{ campaign.name }}. It shows up next to the built-in lists: gear, spells, conditions and level-ups. Monsters are in <a href="/creatures">Creatures</a>.</div></div>
+  <div class="actions"><select id="new" aria-label="New homebrew"><option value="">New…</option>{% for k, v in hb_kinds.items() %}<option value="{{ k }}">{{ v.one }}</option>{% endfor %}</select></div></div>
+<div class="w-filter"><input type="search" id="q" placeholder="Filter" aria-label="Filter"></div>
+<div id="hb"></div>
+<script type="application/json" id="boot">{{ {"cid": campaign.id, "items": items, "kinds": hb_kinds} | tojson }}</script>
+{% endblock %}
+{% block scripts %}<script>
+(() => {
+  const { h, icon, $, act, toast, armed } = L, { cid, kinds } = L.boot("boot");
+  let items = L.boot("boot").items, open = Number(new URLSearchParams(location.search).get("open")) || null;
+  function editor(x) {
+    const data = Object.assign({}, x.data), name = h("input", { type: "text", value: x.name, maxlength: 200 });
+    const rs = h("select", null, [["", "Any ruleset"], ["2014", "2014 rules"], ["2024", "2024 rules"]].map(([v, l]) => h("option", { value: v, selected: v === x.ruleset }, l)));
+    const PICK = { effect: [["", "Does something else"], ["damage", "Deals damage"], ["heal", "Heals"], ["buff", "Helps"], ["debuff", "Hinders"]], hit: [["", "Nothing to roll"], ["attack", "Spell attack"], ["str", "Strength save"], ["dex", "Dexterity save"], ["con", "Constitution save"], ["int", "Intelligence save"], ["wis", "Wisdom save"], ["cha", "Charisma save"]] };
+    const field = (f) => { const v = data[f.key], set = (ev) => { data[f.key] = f.type === "bool" ? ev.target.checked : ev.target.value; };
+      if (f.type === "bool") return h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!v, onchange: set }), f.label);
+      const el = PICK[f.type] ? h("select", { onchange: set }, PICK[f.type].map(([o, l]) => h("option", { value: o, selected: o === (v || "") }, l))) : f.type === "text" ? h("textarea", { rows: 4, class: "prose", value: v || "", oninput: set }) : h("input", { type: f.type === "number" ? "number" : "text", step: "any", value: v ?? "", placeholder: f.type === "line" ? f.hint : "", oninput: set });
+      return h("label", { class: "field" + (f.type === "text" ? " full" : "") }, h("span", null, f.label), el, f.type === "text" && f.hint ? h("small", { class: "faint" }, f.hint) : null); };
+    return h("div", { class: "hb-edit" }, h("label", { class: "field" }, h("span", null, "Name"), name), h("label", { class: "field" }, h("span", null, "For"), rs), kinds[x.kind].fields.map(field),
+      h("div", { class: "row full" }, h("button", { type: "button", class: "btn btn-primary", onclick: () => act("PUT", "/api/homebrew/" + x.id, { name: name.value, ruleset: rs.value, data }, (d) => { items = d.homebrew; open = null; draw(); toast("Saved.", "ok"); }) }, "Save"), h("button", { type: "button", class: "btn btn-quiet", onclick: () => { open = null; draw(); } }, "Cancel")));
+  }
+  function make(kind, name, data, ruleset) { act("POST", "/api/campaigns/" + cid + "/homebrew", { kind, name, data: data || {}, ruleset: ruleset || "" }, (d) => { items = d.homebrew; open = d.item.id; draw(); const i = $(".hb-edit input"); i.focus(); i.select(); }); }
+  function draw() {
+    const q = $("#q").value.trim().toLowerCase(), shown = items.filter((x) => x.id === open || !q || (x.name + JSON.stringify(x.data)).toLowerCase().includes(q));
+    $("#hb").replaceChildren(...(shown.length ? Object.keys(kinds).filter((k) => shown.some((x) => x.kind === k)).map((k) => h("section", { class: "section" }, h("h2", { class: "rule-head" }, kinds[k].many), shown.filter((x) => x.kind === k).map((x) => {
+      const del = h("button", { type: "button", class: "btn btn-sm btn-quiet btn-danger", "aria-label": "Delete " + x.name }, icon("trash-2", "sm")); armed(del, () => act("DELETE", "/api/homebrew/" + x.id, {}, (d) => { items = d.homebrew; draw(); }), "Delete?");
+      return h("div", { class: "tb-row" }, h("div", { class: "row", style: "align-items:center" }, h("div", { class: "grow" }, h("b", null, x.name), x.ruleset ? h("span", { class: "tag" }, x.ruleset) : null, h("div", { class: "faint hb-line" }, String(x.data.text || x.data.features || x.data.traits || x.data.damage || "").slice(0, 160))),
+        h("button", { type: "button", class: "btn btn-sm btn-quiet", onclick: () => { open = open === x.id ? null : x.id; draw(); } }, icon("pencil", "sm"), " Edit"), h("button", { type: "button", class: "btn btn-sm btn-quiet", onclick: () => make(x.kind, x.name + " (copy)", x.data, x.ruleset) }, icon("copy", "sm"), " Duplicate"), del), open === x.id ? editor(x) : null); }))) :
+      [h("div", { class: "empty" }, h("h3", null, items.length ? "Nothing matches" : "No homebrew yet"), items.length ? "Try another word." : "Pick what to make from the New… list.")]));
+  }
+  $("#new").addEventListener("change", (e) => { if (e.target.value) make(e.target.value, "New " + kinds[e.target.value].one.toLowerCase()); e.target.value = ""; });
+  $("#q").addEventListener("input", draw); draw();
+})();
+</script>{% endblock %}

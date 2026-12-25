@@ -90,6 +90,14 @@
       </div>
     </section>
 
+    <section class="section" id="ruleset">
+      <h2 class="rule-head">Ruleset</h2>
+      <div class="setting">
+        <div><b>D&amp;D rules</b></div><div class="desc">Which version the rules reference and the encounter difficulty follow. It doesn't change any character, spell or house rule.</div>
+        <div class="ctl"><select data-set="rules.ruleset" style="width:auto"><option value="2014">2014 (5e)</option><option value="2024">2024 (5.5e)</option></select></div>
+      </div>
+    </section>
+
     <section class="section" id="player-rules">
       <h2 class="rule-head">What players can change</h2>
       <p class="faint" style="font-size:.9rem">For friends who joined from their own device (see Players). They only ever change their own character.</p>
@@ -191,5 +199,5 @@
 })();
 </script>
 <script>window.CAMPAIGN_ID = {{ campaign.id if campaign else "null" }};</script>
-<script src="{{ url_for('static', filename='js/settings.js') }}?v=201"></script>
+<script src="{{ url_for('static', filename='js/settings.js') }}?v=202"></script>
 {% endblock %}

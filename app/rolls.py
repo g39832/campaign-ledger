@@ -518,7 +518,23 @@ def api_history():
     sql += " ORDER BY r.id DESC LIMIT ?"
     params.append(limit)
     rows = get_db().execute(sql, params).fetchall()
-    return jsonify({"rolls": [roll_dict(r, viewer) for r in rows]})
+    # the newest roll id there is: when it drops below what a page has seen, the history was cleared
+    top = get_db().execute("SELECT COALESCE(MAX(id), 0) FROM rolls").fetchone()[0]
+    return jsonify({"rolls": [roll_dict(r, viewer) for r in rows], "top_id": top})
+
+
+@bp.post("/rolls/clear")
+def api_clear():
+    """The DM wipes the campaign's dice history (everyone's open pages empty theirs on the next check)."""
+    if current_identity()["role"] != "dm":
+        raise F.ApiError("Only the DM can clear the dice history.", status=403)
+    cid = (request.get_json(silent=True) or {}).get("campaign_id")
+    if cid is None:
+        camp = active_campaign()
+        cid = camp["id"] if camp else None
+    with tx() as conn:
+        n = conn.execute("DELETE FROM rolls WHERE campaign_id = ? OR campaign_id IS NULL", (cid,)).rowcount
+    return jsonify({"cleared": n})
 
 
 @bp.get("/rolls/<int:roll_id>")

@@ -116,6 +116,21 @@ def api_make_boss(cr_id):
                     "from": {"max_hp": row["max_hp"], "ac": row["ac"]}}), 201
 
 
+@bp.post("/creatures/<int:cr_id>/duplicate")
+def api_duplicate(cr_id):
+    """A copy to change for a homebrew fight. The original stays as it was."""
+    with tx() as conn:
+        row = conn.execute("SELECT * FROM creatures WHERE id = ?", (cr_id,)).fetchone()
+        if row is None:
+            raise F.NotFound("Creature not found")
+        v = {k: val for k, val in F.decode_row(row, F.CREATURE).items() if k in F.CREATURE}
+        v["name"] = f"{v['name'][:190]} (copy)"
+        ts = now_iso()
+        new_id = F.insert(conn, "creatures", F.CREATURE, v,
+                          {"uid": new_uid(), "campaign_id": row["campaign_id"], "portrait": row["portrait"], "created_at": ts, "updated_at": ts})
+    return jsonify({"creature": creature_dict(get_db().execute("SELECT * FROM creatures WHERE id = ?", (new_id,)).fetchone())}), 201
+
+
 @bp.patch("/creatures/<int:cr_id>")
 def api_patch(cr_id):
     changes = (request.get_json(silent=True) or {}).get("changes")

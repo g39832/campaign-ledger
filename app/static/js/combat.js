@@ -7,7 +7,7 @@
   let S = boot("boot-state");
   const chars = boot("boot-chars");
   let creatures = boot("boot-creatures");
-  const CONDITIONS = boot("boot-conditions");
+  const CONDITIONS = boot("boot-conditions"), CONDITION_TEXT = boot("boot-condition-text");
   const EID = S.encounter.id;
   const OUT = new Set(["dead", "defeated", "fled"]);
   const STATUS_LABEL = { ok: "Fighting", unconscious: "Unconscious", stable: "Stable", incapacitated: "Incapacitated", defeated: "Defeated", dead: "Dead", fled: "Fled" };
@@ -96,6 +96,21 @@
     $("#count").textContent = S.combatants.length ? S.combatants.filter((c) => !OUT.has(c.status)).length + " standing of " + S.combatants.length : "";
     document.title = e.name + (st === "active" ? " · Round " + e.round : "") + " · Campaign Ledger";
   }
+  // how hard the fight is, and handing out its XP: worked out when the panel is opened
+  $("#fight-hard").addEventListener("toggle", async (ev) => {
+    if (!ev.target.open) return;
+    const box = $("#fight-hard-in");
+    try {
+      const d = await L.api("GET", "/api/encounters/" + EID + "/difficulty"), xp = h("input", { type: "number", min: 1, max: 1000000, value: d.xp_each || "", "aria-label": "XP for each hero" });
+      const heroes = S.combatants.filter((c) => c.linked && c.kind === "pc" && c.character_id);
+      const give = h("button", { type: "button", class: "btn btn-sm" }, "Give XP");
+      armed(give, () => act("POST", "/api/campaigns/" + S.encounter.campaign_id + "/award-xp", { characters: heroes.map((c) => c.character_id), amount: Number(xp.value) }, (r) => {
+        const up = r.characters.filter((c) => c.ready).map((c) => c.name);
+        toast("Each hero got " + Number(xp.value).toLocaleString() + " XP." + (up.length ? " Ready to level up: " + up.join(", ") + "." : ""), "ok", { ms: 8000 });
+      }), "Give it to all " + heroes.length + "?");
+      box.replaceChildren(L.difficulty(d), heroes.length ? h("div", { class: "row", style: "align-items:center;margin-top:8px" }, xp, h("span", { class: "faint" }, "XP each"), give) : "");
+    } catch (e) { box.replaceChildren(h("p", { class: "faint" }, e.message)); }
+  });
   $("#next").addEventListener("click", () => run("POST", "/api/encounters/" + EID + "/next", {}, () => { const c = current(); if (c) select(c.id); }));
   $("#prev").addEventListener("click", () => run("POST", "/api/encounters/" + EID + "/prev", {}, () => { const c = current(); if (c) select(c.id); }));
   // an enemy takes its own turn on the battle map (app/ai.py), then the turn moves on
@@ -344,7 +359,8 @@
         x.expired ? h("button", { type: "button", class: "btn btn-sm", title: "Keep it with no fixed duration", onclick: () => run("PATCH", "/api/combatants/" + cid + "/conditions/" + x.id, { rounds_left: null }) }, "Keep") : null,
         h("button", { type: "button", class: x.expired ? "btn btn-sm btn-primary" : "icon-btn sm", "aria-label": "Remove " + x.name, title: "Remove",
           onclick: () => run("DELETE", "/api/combatants/" + cid + "/conditions/" + x.id) }, x.expired ? "Remove" : icon("x", "sm"))),
-      h("div", { class: "cd" }, condDesc(x, c))));
+      h("div", { class: "cd" }, condDesc(x, c)),
+      CONDITION_TEXT[x.name] && !x.expired ? h("div", { class: "cd cond-rule" }, CONDITION_TEXT[x.name]) : null));
     sections.push(h("div", { class: "detail-sec" },
       h("h3", { class: "rule-head" }, "Conditions & effects"),
       condItems.length ? h("div", { class: "cond-list" }, condItems) : h("p", { class: "faint", style: "margin:0" }, "None."),
@@ -353,7 +369,7 @@
           onclick: () => run("POST", "/api/combatants/" + cid + "/conditions", { name: "Disengaged", rounds: 1, tick: "end", tick_on: cid, auto_expire: true, note: "No opportunity attacks while moving this turn" }) },
           icon("compass", "sm"), " Disengage")),
       h("div", { class: "cond-quick", "aria-label": "Add a standard condition" },
-        CONDITIONS.filter((n) => !c.conditions.some((x) => x.name === n)).map((n) => h("button", { type: "button", onclick: () => addCond(n, false) }, n))),
+        CONDITIONS.filter((n) => !c.conditions.some((x) => x.name === n)).map((n) => h("button", { type: "button", title: CONDITION_TEXT[n] || null, onclick: () => addCond(n, false) }, n))),
       h("details", { style: "margin-top:10px" }, h("summary", { class: "lbl", style: "cursor:pointer" }, "Add with duration or custom effect"),
         h("div", { class: "cond-add" }, condName, rounds, acChange, h("label", { class: "check", style: "font-size:.88rem" }, auto, "Remove automatically"),
           h("div", { class: "full row", style: "align-items:center;gap:6px;font-size:.92rem" }, h("span", { class: "faint" }, "Count down"), tick, tickOn),
@@ -746,11 +762,14 @@
       line("Speed", s.speed),
       hasAbil ? [h("hr", { class: "sb-rule" }), h("div", { class: "sb-abil" }, ["str", "dex", "con", "int", "wis", "cha"].map((a) =>
         h("div", null, h("b", null, { str: "Strength", dex: "Dexterity", con: "Constitution", int: "Intelligence", wis: "Wisdom", cha: "Charisma" }[a]), (ab[a] ?? 10) + " (" + signed(Math.floor(((ab[a] ?? 10) - 10) / 2)) + ")"))), h("hr", { class: "sb-rule" })] : null,
+      line("Saving throws", s.saves), line("Skills", s.skills),
       line("Resistances", s.resistances), line("Immunities", s.immunities), line("Vulnerabilities", s.vulnerabilities),
       line("Condition immunities", s.condition_immunities), line("Senses", s.senses), line("Languages", s.languages),
       s.traits ? h("div", { style: "margin-top:8px" }, h("div", { class: "lbl" }, "Traits"), h("div", { class: "pre" }, s.traits)) : null,
       s.attacks ? h("div", { style: "margin-top:8px" }, h("div", { class: "lbl" }, "Actions"), h("div", { class: "pre" }, s.attacks)) : null,
-      s.spells ? h("div", { style: "margin-top:8px" }, h("div", { class: "lbl" }, "Spells"), h("div", { class: "pre" }, s.spells)) : null),
+      s.spells ? h("div", { style: "margin-top:8px" }, h("div", { class: "lbl" }, "Spells"), h("div", { class: "pre" }, s.spells)) : null,
+      s.reactions ? h("div", { style: "margin-top:8px" }, h("div", { class: "lbl" }, "Reactions"), h("div", { class: "pre" }, s.reactions)) : null,
+      s.lair ? h("div", { style: "margin-top:8px" }, h("div", { class: "lbl" }, "Lair actions"), h("div", { class: "pre" }, s.lair)) : null),
       L.monsterEditor(c, (d) => apply(d)),
       s.notes ? h("div", { style: "margin-top:8px" }, h("div", { class: "lbl" }, "Creature notes"), h("div", { class: "pre note-box" }, s.notes)) : null);
   }

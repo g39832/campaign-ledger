@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 
 from flask import current_app, g
 
-SCHEMA_VERSION = 26
+SCHEMA_VERSION = 27
 
 MIGRATIONS = {
     1: """
@@ -468,6 +468,8 @@ MIGRATIONS = {
     # v26 (2026-12-07): the test battle room (app/test_room.py): what everyone was like before it, to put back after.
     26: lambda conn: None if any(r[1] == "test_room" for r in conn.execute("PRAGMA table_info(encounters)"))
     else conn.execute("ALTER TABLE encounters ADD COLUMN test_room TEXT NOT NULL DEFAULT ''"),
+    # v27 (2026-12-24): the world database, roll tables, homebrew and level history (app/schema_world.py).
+    27: lambda conn: importlib.import_module(".schema_world", __package__).migrate(conn),
 }
 
 

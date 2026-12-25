@@ -17,7 +17,7 @@ import uuid
 from flask import Blueprint, current_app, jsonify, request, send_file
 
 from . import fields as F
-from .db import get_db, new_uid, now_iso, tx
+from .db import claim_op, get_db, new_uid, now_iso, tx
 
 bp = Blueprint("maps", __name__, url_prefix="/api")
 
@@ -816,6 +816,26 @@ def api_add_token(map_id):
                                                        "combatant_id": comb_id, "created_at": ts, "updated_at": ts})
         _bump(conn, map_id)
     return jsonify(dm_state(map_id)), 201
+
+
+@bp.post("/tokens/<int:token_id>/duplicate")
+def api_duplicate_token(token_id):
+    """Another of the same trap, marker or prop, one square over. Creatures in the fight aren't copied
+    here: each one needs its own HP, so more of them are added from Combat."""
+    data = request.get_json(silent=True) or {}
+    with tx() as conn:
+        t = conn.execute("SELECT * FROM map_tokens WHERE id = ?", (token_id,)).fetchone()
+        if t is None:
+            raise F.NotFound("Token not found")
+        if t["character_id"] or t["combatant_id"]:
+            raise F.ApiError("Add another one from Combat, so it gets its own HP")
+        if claim_op(conn, data.get("op_id")):
+            m = map_dict(_map_row(conn, t["map_id"]))
+            row = {k: t[k] for k in t.keys() if k != "id"}
+            row.update(uid=new_uid(), created_at=now_iso(), updated_at=now_iso(), x=t["x"] + 1 if t["x"] + 1 < m["cols"] else max(0, t["x"] - 1))
+            conn.execute(f"INSERT INTO map_tokens ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})", list(row.values()))
+            _bump(conn, t["map_id"])
+    return jsonify(dm_state(t["map_id"])), 201
 
 
 def _has_character_token(conn, map_id, char_id):
