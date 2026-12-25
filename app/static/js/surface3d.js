@@ -2,7 +2,7 @@
    plates, wood, earth, clay), worked out in the shader so there are no picture files. Every one of them also
    reads the light map: one small picture of the whole map with the light of every torch, lamp and lava square
    in it, and in its alpha how closed-in each spot is. That is what makes many lamps cheap. */
-import * as T from "./vendor/three-188-2.js?v=209";
+import * as T from "./vendor/three-188-2.js?v=210";
 
 /** One small picture of noise for every material: red is the noise, green is the same noise one layer up. (Working
  *  it out in each shader looks the same but makes the first map on a device take many seconds to get ready.) */
@@ -39,31 +39,39 @@ float surf(vec3 p, vec3 n){
   return .55*vn(p*4.5)+.3*vn(p*11.)+.15*vn(p*29.);
 #elif SURF==6
   return .5*vn(p*7.)+.5*vn(p*27.);
+#elif SURF==0
+  return .5*vn(p*vGrain)+.5*vn(p*vGrain*2.4);
 #else
   return .5*vn(p*22.)+.5*vn(p*55.);
 #endif
 }`;
 
+/* What figures are made of (MATS in clay3d.js), all in one material: every point says which it is. Each row is
+   how rough, how metallic, how deep its grain, how much its color varies; then how fine the grain is each way. */
+const PARTS = `
+const vec4 PART[10]=vec4[10](vec4(.72,.04,.006,.2),vec4(.6,0.,.0012,.05),vec4(.97,0.,.0014,.09),vec4(.62,0.,.0022,.12),vec4(.36,.62,.0006,.07),vec4(.78,0.,.004,.3),vec4(.6,0.,.003,.18),vec4(.09,0.,0.,0.),vec4(.95,0.,.012,.36),vec4(.52,.5,.003,.14));
+const vec3 GRAIN[10]=vec3[10](vec3(22.),vec3(34.),vec3(95.,80.,95.),vec3(27.),vec3(16.,30.,16.),vec3(34.,5.,34.),vec3(46.,12.,46.),vec3(9.),vec3(40.,17.,40.),vec3(24.));`;
 /** kind: one of KINDS. o: material settings; o.own: the grain belongs to the thing and moves with it; q: the quality. */
 export function make(kind, o, q) {
-  const own = o.own, sway = kind === "leaf"; o = Object.assign({}, o); delete o.own;
+  const own = o.own, sway = kind === "leaf", parts = kind === "clay" && q.fine; o = Object.assign({}, o); delete o.own;
   const flat = kind === "leaf" || kind === "stone" || kind === "earth" ? o.flatShading : false; delete o.flatShading;
   const mat = q.fine ? new T.MeshStandardMaterial(Object.assign({ roughness: ROUGH[kind], metalness: METAL[kind] || 0 }, o)) : new T.MeshLambertMaterial(o);
   if (flat) mat.flatShading = true;
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vW; varying vec3 vP; uniform float uTime;")
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vW; varying vec3 vP; uniform float uTime;" + (parts ? "\nattribute float aMat; varying vec4 vPart; varying vec3 vGrain;" + PARTS : ""))
       .replace("#include <project_vertex>", (sway ? `#ifdef USE_INSTANCING\n { vec3 ip=instanceMatrix[3].xyz; float a=uTime*1.1+ip.x*1.7+ip.z*2.3; transformed.xz+=vec2(sin(a),cos(a*.8))*.035*(position.y+.5); }\n#endif\n` : "") + `#include <project_vertex>
-      vec4 wq=vec4(transformed,1.);\n#ifdef USE_INSTANCING\n wq=instanceMatrix*wq;\n#endif\n wq=modelMatrix*wq; vW=wq.xyz; vP=${own ? "position*1.3" : "vW"};`);
-    let f = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vW; varying vec3 vP; uniform sampler2D uBake; uniform vec4 uRect; uniform float uTime,uLamps,uFlick;\n#define SURF " + KINDS[kind] + "\n" + NOISE + (q.fine ? HEIGHT : ""));
+      vec4 wq=vec4(transformed,1.);\n#ifdef USE_INSTANCING\n wq=instanceMatrix*wq;\n#endif\n wq=modelMatrix*wq; vW=wq.xyz; vP=${own ? "position*1.3" : "vW"};${parts ? " { int k=int(aMat+.5); vPart=PART[k]; vGrain=GRAIN[k]; }" : ""}`);
+    let f = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vW; varying vec3 vP; uniform sampler2D uBake; uniform vec4 uRect; uniform float uTime,uLamps,uFlick;\n#define SURF " + KINDS[kind] + "\n" + (parts ? "varying vec4 vPart; varying vec3 vGrain;\n" : "") + NOISE + (q.fine ? HEIGHT : ""));
     f = f.replace("#include <color_fragment>", `#include <color_fragment>
       vec3 gN=normalize(cross(dFdx(vW),dFdy(vW))); if(dot(gN,cameraPosition-vW)<0.) gN=-gN;
-      ${q.fine ? `float sH=surf(vP,gN); diffuseColor.rgb*=${kind === "floor" ? ".93+.14*sH" : kind === "clay" ? ".9+.2*sH" : ".68+.55*sH"};` : ""}`);
-    if (q.fine) f = f.replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n roughnessFactor=clamp(roughnessFactor+(.5-sH)*.3,.06,1.);")
+      ${q.fine ? `float sH=surf(vP,gN); diffuseColor.rgb*=${kind === "floor" ? ".93+.14*sH" : kind === "clay" ? "1.+vPart.w*(sH-.5)" : ".68+.55*sH"};` : ""}`);
+    if (q.fine) f = f.replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n roughnessFactor=clamp(" + (parts ? "min(roughnessFactor*1.39,vPart.x)+(.5-sH)*vPart.w" : "roughnessFactor+(.5-sH)*.3") + ",.06,1.);")
+      .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>" + (parts ? "\n metalnessFactor=vPart.y;" : ""))
       .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
       { vec3 px=dFdx(vP), py=dFdy(vP), sx=dFdx(-vViewPosition), sy=dFdy(-vViewPosition); float near=clamp(1.-length(fwidth(vP))*${kind === "stone" || kind === "metal" ? "14." : "9."},0.,1.);
         if(near>0.){ float dx=surf(vP+px,gN)-sH, dy=surf(vP+py,gN)-sH; vec3 r1=cross(sy,normal), r2=cross(normal,sx); float det=dot(sx,r1);
-          vec3 g=sign(det)*(dx*r1+dy*r2); normal=normalize(abs(det)*normal-g*${{ stone: ".035", metal: ".02", concrete: ".014", wood: ".016", earth: ".05", floor: ".012", clay: ".006", leaf: ".02" }[kind]}*near); } }`);
+          vec3 g=sign(det)*(dx*r1+dy*r2); normal=normalize(abs(det)*normal-g*${{ stone: ".035", metal: ".02", concrete: ".014", wood: ".016", earth: ".05", floor: ".012", clay: "vPart.z", leaf: ".02" }[kind]}*near); } }`);
     f = f.replace("#include <lights_fragment_end>", `#include <lights_fragment_end>
       { vec2 at=(vW.xz+gN.xz*.35-uRect.xy)*uRect.zw; vec4 bk=texture2D(uBake,at);
         float wav=1.+uFlick*.32*(vn(vec3(floor(vW.x*.25),floor(vW.z*.25),uTime*5.))-.5+.5*sin(uTime*9.+vW.x*.4)*vn(vec3(vW.xz*.2,uTime*2.)));

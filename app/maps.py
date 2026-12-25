@@ -17,7 +17,7 @@ import uuid
 
 from flask import Blueprint, current_app, jsonify, request, send_file
 
-from . import fields as F
+from . import fields as F, looks
 from .db import claim_op, get_db, new_uid, now_iso, tx
 
 bp = Blueprint("maps", __name__, url_prefix="/api")
@@ -253,7 +253,8 @@ def body_word(creature_type):
 def tokens_for(conn, map_id, encounter_current=None):
     rows = conn.execute(
         """SELECT t.*, ch.name AS ch_name, ch.current_hp AS ch_hp, ch.max_hp AS ch_max, ch.status AS ch_status,
-                  ch.portrait AS ch_portrait, ch.kind AS ch_kind, ch.conditions AS ch_conditions,
+                  ch.portrait AS ch_portrait, ch.kind AS ch_kind, ch.conditions AS ch_conditions, ch.race AS ch_race,
+                  ch.class_name AS ch_class_name, ch.appearance AS ch_appearance, ch.attacks AS ch_attacks, ch.equipment AS ch_equipment, ch.id AS ch_id,
                   cb.name AS cb_name, cb.current_hp AS cb_hp, cb.max_hp AS cb_max, cb.status AS cb_status,
                   cb.character_id AS cb_char, cb.hidden AS cb_hidden, cb.conditions AS cb_conditions, cb.encounter_id AS cb_enc,
                   cr.portrait AS cr_portrait,
@@ -275,6 +276,8 @@ def tokens_for(conn, map_id, encounter_current=None):
                      conditions=[c["name"] for c in json.loads(r["cb_conditions"] or "[]")])
         else:
             t.update(name=t["label"], hp=None, max_hp=None, status=None, portrait=None, conditions=[])
+        if r["ch_name"] is not None and t["kind"] in ("pc", "npc"):  # what they look like in 3D
+            t["look"] = looks.facts({k: r["ch_" + k] for k in ("id", "kind", "race", "class_name", "appearance", "attacks", "equipment")})
         t["display"] = t["label"] or t["name"] or "?"
         t["combatant_hidden"] = bool(r["cb_hidden"])
         t["body"] = body_word(r["cb_type"]) if t["kind"] == "enemy" and _unnumbered(t["label"]) in ("", _unnumbered(r["cb_name"])) else ""
@@ -447,7 +450,7 @@ def player_view(conn, map_id, player):
             out["pet"] = True
             out["movable"] = bool(m["players_can_move"]) and bool(turn and turn["my_turn"] and turn["budget"] > 0)
         if is_party:
-            out.update(hp=t["hp"], max_hp=t["max_hp"], conditions=t["conditions"], character_id=t["character_id"])
+            out.update(hp=t["hp"], max_hp=t["max_hp"], conditions=t["conditions"], character_id=t["character_id"], look=t.get("look"))
         elif t["hp"] is not None and t["max_hp"]:
             out["health"] = "down" if t["hp"] <= 0 else ("bloodied" if t["hp"] * 2 <= t["max_hp"] else "")
         tokens.append(out)

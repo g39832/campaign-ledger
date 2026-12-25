@@ -1,5 +1,5 @@
 """E2E: the enemies' 3D miniatures. Every enemy in the Monster Book has a model of its own, a name that
-says nothing falls back to the creature's type, heroes keep their pictures, pieces turn to face the
+says nothing falls back to the creature's type, heroes have figures too (e2e_characters.py), pieces turn to face the
 heroes, fall when beaten, can be clicked and dragged, and a player's screen shows them too.
 Changes data: run it on a copy (run.py)."""
 import json, os, re, sys, urllib.request, uuid
@@ -53,8 +53,8 @@ with sync_playwright() as p:
     check(pg.evaluate("__v.three.figures.modelFor({ kind: 'enemy', display: 'Grix', portrait: 'x.png' })") is None, "an unknown name with its own picture keeps the picture")
     phase = pg.evaluate("[[50, 'ok'], [20, 'ok'], [0, 'defeated']].map(([hp, status]) => __v.three.figures.modelFor({ kind: 'enemy', display: 'Steven Voss', hp, max_hp: 50, status }))")
     check(phase == ["steven", "stevenWings", "steven"], f"Steven grows his wings at half health ({phase})")
-    figs = pg.evaluate("Object.fromEntries(__v.tokens.map((t) => [t.display, (__v.three.pieces.get(t.id).figKey || '').split(',')[0]]))")
-    check(figs[hero["name"]] == "" and figs["Lurker"] == "stranger" and sum(1 for v in figs.values() if v) == len(figs) - 1, f"enemies are miniatures and the hero keeps their picture ({figs})")
+    figs = pg.evaluate("Object.fromEntries(__v.tokens.map((t) => [t.display, (__v.three.pieces.get(t.id).fig || {}).name || '']))")
+    check(figs["Lurker"] == "stranger" and all(figs.values()), f"everyone on the map is a miniature, the hero too ({figs})")
     pg.evaluate("__v.three.cam.dist *= 0.8; __v.three.cam.tilt = 0.85; __v.three.invalidate()"); pg.wait_for_timeout(300); pg.screenshot(path=f"{SHOTS_DIR}/figures_dm.png")
     face = lambda name: pg.evaluate("(n) => { const t = __v.tokens.find((q) => q.display.startsWith(n)), h = __v.tokens.find((q) => q.kind === 'pc'); return [__v.three.pieces.get(t.id).face, Math.atan2(h.x + h.size / 2 - t.x - t.size / 2, h.y + h.size / 2 - t.y - t.size / 2)]; }", name)  # noqa: E731
     a = face("Goblin"); check(abs(a[0] - a[1]) < 0.02, f"they face the hero ({a})")

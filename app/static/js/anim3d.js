@@ -4,7 +4,7 @@
 
    A pose is { bone: [x, y, z] turns in radians, off: [side, up, back], go: 0..1 of the way to the target,
    aim: how far the weapon is tipped forward (0 as it's held, 1.3 level) }. "hit" is when it lands, 0..1. */
-import * as T from "./vendor/three-188-2.js?v=209";
+import * as T from "./vendor/three-188-2.js?v=210";
 
 const REST = {};
 const M = (ms, hit, keys, o) => Object.assign({ ms, hit, keys }, o);
@@ -44,8 +44,8 @@ export const MOVES = {
   claw: M(860, 0.42, [[0, REST], [0.27, { chest: [-0.25, -0.35, 0], head: [-0.1, 0.25, 0], armR: [-2.2, 0, -0.6], foreR: [-0.3, 0, 0], armL: [-1.1, 0, 0.4], off: [0, 0.01, 0.07], go: 0 }],
     [0.42, { chest: [0.4, 0.35, 0], head: [-0.25, -0.2, 0], armR: [-0.9, 0.5, 0.2], foreR: [0.3, 0, 0], armL: [-2.0, 0, 0.5], legL: [-0.5, 0, 0], legR: [0.4, 0, 0], shinL: [0.35, 0, 0], off: [0, -0.04, 0], go: 1 }],
     [0.58, { chest: [0.45, -0.3, 0], head: [-0.25, 0.2, 0], armR: [0.2, 0.3, 0.1], foreR: [0, 0, 0], armL: [-0.8, -0.5, -0.2], foreL: [0.3, 0, 0], legL: [-0.5, 0, 0], legR: [0.4, 0, 0], shinL: [0.35, 0, 0], off: [0, -0.04, 0], go: 0.95 }], [1, REST]]),
-  bite: M(780, 0.42, [[0, REST], [0.27, { chest: [-0.3, 0, 0], head: [-0.45, 0, 0], body: [-0.12, 0, 0], armR: [-0.6, 0, -0.5], armL: [-0.6, 0, 0.5], tail: [0.3, 0, 0], frontR: [-0.25, 0, 0], frontL: [-0.25, 0, 0], tip: -0.18, off: [0, -0.02, 0.1], go: 0 }],
-    [0.42, { chest: [0.5, 0, 0], head: [0.5, 0, 0], body: [0.12, 0, 0], armR: [-0.9, 0, -0.2], armL: [-0.9, 0, 0.2], legL: [-0.45, 0, 0], legR: [0.4, 0, 0], tail: [-0.4, 0, 0], frontR: [-0.75, 0, 0], frontL: [-0.6, 0, 0], backR: [0.45, 0, 0], backL: [0.45, 0, 0], tip: 0.28, off: [0, 0, 0], go: 1 }],
+  bite: M(780, 0.42, [[0, REST], [0.27, { chest: [-0.3, 0, 0], head: [-0.45, 0, 0], jaw: [0.4, 0, 0], body: [-0.12, 0, 0], armR: [-0.6, 0, -0.5], armL: [-0.6, 0, 0.5], tail: [0.3, 0, 0], frontR: [-0.25, 0, 0], frontL: [-0.25, 0, 0], tip: -0.18, off: [0, -0.02, 0.1], go: 0 }],
+    [0.42, { chest: [0.5, 0, 0], head: [0.5, 0, 0], jaw: [0.05, 0, 0], body: [0.12, 0, 0], armR: [-0.9, 0, -0.2], armL: [-0.9, 0, 0.2], legL: [-0.45, 0, 0], legR: [0.4, 0, 0], tail: [-0.4, 0, 0], frontR: [-0.75, 0, 0], frontL: [-0.6, 0, 0], backR: [0.45, 0, 0], backL: [0.45, 0, 0], tip: 0.28, off: [0, 0, 0], go: 1 }],
     [0.55, { chest: [0.4, 0.25, 0], head: [0.3, 0.35, 0.25], body: [0.08, 0, 0], armR: [-0.7, 0, -0.2], armL: [-0.7, 0, 0.2], tail: [-0.2, 0.3, 0], frontR: [-0.4, 0, 0], frontL: [-0.3, 0, 0], backR: [0.3, 0, 0], backL: [0.3, 0, 0], tip: 0.18, off: [0, 0, 0], go: 0.93 }], [1, REST]]),
   // four-legged swipe: rears up, strikes with a paw
   paw: M(900, 0.44, [[0, REST], [0.3, { body: [-0.42, 0, 0], head: [0.2, -0.2, 0], frontR: [-1.0, 0, -0.3], frontL: [-0.3, 0, 0], backR: [0.42, 0, 0], backL: [0.42, 0, 0], tail: [0.4, 0, 0], tip: -0.15, off: [0, 0.01, 0.05], go: 0 }],
@@ -100,6 +100,36 @@ export function moveFor(rig, style, name, melee, n) {
   return n % 2 ? "slashDown" : "slash";
 }
 
+/** How each sort of character stands. look: seconds between glances, wide: how far, shift: how much they change legs,
+    habits: things they do now and then. manner.idle in cast3d.js picks one. */
+const h = (pose, o) => Object.assign({ pose }, o);
+const IDLE = {
+  calm: { habits: [h({ chest: [-0.06, 0, 0], head: [-0.12, 0, 0] }, { s: 2 }), h({ head: [0.1, 0.4, 0.06] })] },
+  maker: { look: 2.1, habits: [h({ armR: [-0.28, 0.1, 0], foreR: [-0.3, 0, 0], head: [0.24, -0.3, 0.08], brow: [0.06, 0, 0] }, { s: 3.4, beat: { handR: [0, 0, 0.18] }, n: 2 }), h({ armL: [-0.35, 0, 0], foreL: [-0.4, 0, 0], head: [0.2, 0.3, 0] }, { s: 2.6, beat: { handL: [0.12, 0, 0] }, n: 4 }), h({ chest: [-0.08, 0.1, 0], head: [-0.1, -0.2, 0.1] })], often: 7 },
+  faithful: { look: 3.6, wide: 0.22, habits: [h({ head: [0.3, 0, 0], armL: [-0.3, -0.35, 0], foreL: [-0.35, 0, 0], lids: [0.9, 0, 0] }, { s: 3.6 }), h({ chest: [-0.07, 0, 0], head: [-0.2, 0, 0] })] },
+  brawler: { look: 1.8, bounce: 1, breath: 1.2, pose: { chest: [0.06, 0, 0], brow: [0.04, 0, 0] }, habits: [h({ head: [0, 0.1, 0.32] }, { s: 1.3, beat: { head: [0, 0, 0.2] }, n: 1 }), h({ armR: [-0.3, 0, 0], armL: [-0.3, 0, 0], foreR: [-0.35, 0, 0], foreL: [-0.35, 0, 0] }, { s: 1.6, beat: { armR: [-0.1, 0.12, 0], armL: [-0.1, -0.12, 0] }, n: 3 })], often: 6 },
+  cheerful: { look: 1.7, wide: 0.5, tempo: 1.5, bounce: 0.5, tail: 1.8, habits: [h({ head: [-0.05, 0.1, 0.24], brow: [-0.1, 0, 0] }, { s: 1.8 }), h({ chest: [-0.05, 0, 0.08], armL: [-0.45, 0, 0.3], foreL: [-0.3, 0, 0] }, { s: 1.6, beat: { armL: [0, 0, 0.18] }, n: 3 })], often: 6 },
+  duelist: { look: 4.2, wide: 0.18, breathe: 0.7, shift: 0.5, habits: [h({ armR: [-0.12, 0, -0.1] }, { s: 2.2, beat: { handR: [0, 0.35, 0] }, n: 1 }), h({ head: [0.06, 0.45, 0], lids: [0.3, 0, 0] }, { s: 2.6 })] },
+  curious: { look: 1.4, wide: 0.6, tempo: 1.3, bounce: 0.35, habits: [h({ head: [0.05, 0.25, 0.32], brow: [-0.1, 0, 0] }, { s: 2 }), h({ chest: [0.16, -0.2, 0], head: [0.05, -0.3, -0.2] }, { s: 2.2 })], often: 5 },
+  regal: { look: 4.6, wide: 0.24, breathe: 0.7, shift: 0.5, pose: { head: [-0.05, 0, 0], chest: [-0.03, 0, 0] }, habits: [h({ armL: [-0.3, 0, 0.2], foreL: [-0.2, 0, 0], head: [-0.06, 0.2, 0] }, { s: 3 })] },
+  brute: { look: 3, breath: 0.8, breathe: 1.7, tempo: 0.8, shift: 1.5, habits: [h({ chest: [-0.1, 0, 0.05], armR: [0.12, 0, -0.16], armL: [0.1, 0, 0.16], head: [-0.08, 0, 0.2] }, { s: 2.4, beat: { chest: [0, 0.1, 0] }, n: 1 }), h({ head: [0.05, 0, -0.34] }, { s: 1.4 }), h({ armR: [-0.14, 0, 0], jaw: [0.12, 0, 0] }, { s: 1.8, beat: { armR: [0.08, 0, 0] }, n: 2 })] },
+  nervous: { look: 0.9, wide: 0.65, breath: 1.7, tempo: 1.9, pose: { chest: [0.07, 0, 0], brow: [-0.07, 0, 0] }, habits: [h({ chest: [0.05, 0.4, 0], head: [0, 0.6, 0], brow: [-0.08, 0, 0] }, { s: 1.1 }), h({ armL: [-0.25, -0.1, 0] }, { s: 1.5, beat: { handL: [0.2, 0, 0] }, n: 5 })], often: 4.5 },
+  guard: { look: 3.4, wide: 0.55, shift: 0.6, breathe: 0.8, habits: [h({ chest: [-0.05, 0, 0], off: [0, 0.006, 0] }, { s: 1.6 }), h({ chest: [0, 0.22, 0], head: [0, 0.45, 0] }, { s: 3 }), h({ armL: [-0.1, 0, 0.05], head: [0.16, 0.2, 0] }, { s: 1.8 })] },
+  mage: { look: 3, wide: 0.28, breathe: 0.9, habits: [h({ armR: [-0.14, 0, 0], head: [-0.16, -0.3, 0] }, { s: 3 }), h({ armL: [-0.35, 0, 0.05], foreL: [-0.15, 0, 0], head: [0.12, 0.25, 0], lids: [0.2, 0, 0] }, { s: 3.2, beat: { handL: [0, 0.35, 0.2] }, n: 2 })] },
+  feral: { look: 1.2, wide: 0.5, breath: 1.5, breathe: 1.6, shift: 1.4, tail: 1.5, pose: { chest: [0.05, 0, 0] }, habits: [h({ head: [0.22, 0.2, 0.2], chest: [0.12, 0, 0], jaw: [0.25, 0, 0] }, { s: 1.8, beat: { head: [0.05, 0, 0.1] }, n: 4 }), h({ armR: [-0.25, 0, -0.1], armL: [-0.1, 0, 0.1] }, { s: 1.4, beat: { handR: [0.25, 0, 0] }, n: 3 })], often: 5 },
+  alert: { look: 1.5, wide: 0.7, shift: 0.7, pose: { chest: [0.05, 0, 0], off: [0, -0.008, 0] }, habits: [h({ chest: [0.05, -0.35, 0], head: [0, -0.6, 0], lids: [0.2, 0, 0] }, { s: 1.6 }), h({ armR: [-0.08, 0, 0], head: [0.2, -0.15, 0] }, { s: 1.4, beat: { handR: [0, 0.3, 0.2] }, n: 2 })], often: 6.5 },
+  proud: { look: 3.8, wide: 0.3, shift: 0.7, pose: { chest: [-0.045, 0, 0], head: [-0.02, 0, 0] }, habits: [h({ chest: [-0.1, 0, 0], head: [-0.12, 0.3, 0] }, { s: 2.6 }), h({ armR: [-0.14, 0, -0.08], head: [0.1, -0.25, 0] }, { s: 2.2 })] },
+  machine: { look: 2.8, wide: 0.6, breathe: 0, shift: 0.15, stiff: true, habits: [h({ chest: [0, 0.3, 0] }, { s: 1.6 })] },
+  scholar: { look: 2.8, wide: 0.2, breathe: 0.8, pose: { head: [0.1, 0.1, 0] }, habits: [h({ head: [0.16, 0.15, 0], armR: [-0.3, 0.3, 0], foreR: [-0.3, 0, 0] }, { s: 2 }), h({ head: [-0.3, -0.2, 0.08], brow: [-0.08, 0, 0] }, { s: 2.8 })] },
+  undead: { look: 5, wide: 0.3, breathe: 0, shift: 1.3, tempo: 0.7, sway: 1, habits: [h({ head: [0.1, 0.4, 0.4], jaw: [0.25, 0, 0] }, { s: 1.2, beat: { head: [0, 0, 0.12] }, n: 3 })] },
+};
+/** How each sort walks. long: stride, low: crouch, sway: roll of the hips, knees: how high the feet come. */
+const WALK = {
+  easy: {}, light: { long: 0.38, bob: 0.7, sway: 0.7, knees: 1.1 }, heavy: { long: 0.35, bob: 1.6, sway: 1.7, lean: 0.07, twist: 1.3, knees: 0.9 }, bouncy: { long: 0.34, bob: 1.9, knees: 1.5, arms: 1.25 }, prowl: { long: 0.4, low: 0.028, bob: 0.4, lean: 0.14, arms: 0.55, sway: 0.7 },
+  glide: { long: 0.32, bob: 0.25, sway: 0.3, twist: 0.5, arms: 0.45, knees: 0.5 }, march: { long: 0.38, bob: 0.9, sway: 0.6, lean: 0.02, twist: 0.7, knees: 1.25 }, lumber: { long: 0.34, bob: 1.8, sway: 2.5, lean: 0.12, twist: 1.7, arms: 1.1, knees: 0.8 },
+  limp: { long: 0.27, limp: true, sway: 1.4, lean: 0.12, arms: 0.5, knees: 0.6 }, scurry: { long: 0.27, low: 0.02, bob: 0.8, lean: 0.16, arms: 0.7, knees: 1.1 }, swagger: { long: 0.36, sway: 2, twist: 1.5, lean: 0, arms: 1.1 },
+};
+
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), smooth = (k) => k * k * (3 - 2 * k);
 const mix = (P, pose, w) => { // add a pose onto P, w of the way
   for (const [key, v] of Object.entries(pose)) {
@@ -110,7 +140,9 @@ const X = new T.Vector3(), E = new T.Euler();
 
 /** One piece's body. rig: from figures3d.sculpt (null for a hero's picture); bones: its T.Bone list. */
 export class Actor {
-  constructor(seed, size) { this.seed = (seed * 2.399) % 6.283; this.size = size; this.acts = []; this.hurts = []; this.stride = 0; this.pace = 0; this.fell = null; this.n = 0; this.rig = null; this.bones = null; this.rise = null; }
+  constructor(seed, size) { this.seed = (seed * 2.399) % 6.283; this.size = size; this.acts = []; this.hurts = []; this.stride = 0; this.pace = 0; this.fell = null; this.n = 0; this.rig = null; this.bones = null; this.rise = null; this.phase = 0; this.fresh = 0; this.speed = 0; this.flow = { x: 0, vx: 0, y: 0, vy: 0, x2: 0, y2: 0, at: 0 }; }
+  /** It covered this much ground in this long. */
+  moved(far, dt) { this.stride += far; this.fresh += far; this.speed += (Math.min(6, far / Math.max(1, dt) * 1000) - this.speed) * Math.min(1, dt / 70); if (this.speed < 0.01) this.speed = 0; }
   wear(rig, bones) { this.rig = rig; this.bones = bones; this.by = {}; if (rig) rig.bones.forEach((b, i) => { this.by[b.name] = bones[i]; }); }
   /** Start a move. dir: [x, z] toward the target; dist: how far to step in. Returns when it lands. */
   play(name, start, dir, dist) { const m = MOVES[name] || MOVES.slash; this.n++; this.acts = this.acts.filter((a) => start - a.start < a.m.ms * 0.6).slice(-2); this.acts.push({ m, name, start, dir: dir || [0, 1], dist: m.still ? 0 : dist || 0 }); return start + m.ms * m.hit; }
@@ -119,11 +151,11 @@ export class Actor {
   lying(now) { return this.fell !== null && now - this.fell > DEATH_MS; }
   stand(now) { if (this.fell !== null) { this.fell = null; this.rise = now; } }
   /** Is it doing something that needs every frame? */
-  busy(now) { return this.acts.some((a) => now < a.start + a.m.ms) || this.hurts.some((h) => now < h.start + h.h.ms) || (this.fell !== null && now < this.fell + DEATH_MS + 60) || this.pace > 0.02 || (this.rise !== null && now < this.rise + 700); }
+  busy(now) { return this.acts.some((a) => now < a.start + a.m.ms) || this.hurts.some((h) => now < h.start + h.h.ms) || (this.fell !== null && now < this.fell + DEATH_MS + 60) || this.pace > 0.02 || Math.abs(this.flow.vx) + Math.abs(this.flow.vy) > 0.12 || (this.rise !== null && now < this.rise + 700); }
 
   /** Work out the pose for this moment. Returns { P, x, y, z (world shift), tip, roll, spin, squash }. */
   pose(now, o) {
-    const P = {}, kind = this.rig ? this.rig.kind : "card", t = now / 1000 + this.seed, out = { P, x: 0, y: 0, z: 0, tip: 0, roll: 0, spin: 0, squash: 0, fall: 0 }, s = this.size;
+    const P = {}, kind = this.rig ? this.rig.kind : "card", t = now / 1000 + this.seed, out = { P, x: 0, y: 0, z: 0, tip: 0, roll: 0, spin: 0, squash: 0, fall: 0, lift: { R: 0, L: 0 }, feet: { R: null, L: null }, plant: 1, step: this.rig && this.rig.robe ? 0.4 : 1 }, s = this.size;
     this.acts = this.acts.filter((a) => now < a.start + a.m.ms); this.hurts = this.hurts.filter((h) => now < h.start + h.h.ms);
     // dying: thrown off balance, the knees go, then it topples and settles
     if (this.fell !== null && now >= this.fell) {
@@ -134,11 +166,14 @@ export class Actor {
       mix(P, { legR: [-0.95, 0, 0], legL: [-0.8, 0, 0], shinR: [1.75, 0, 0], shinL: [1.5, 0, 0], chest: [0.35, 0, 0], head: [0.45, 0, 0], frontR: [0.5, 0, 0], frontL: [0.6, 0, 0], backR: [-0.5, 0, 0], backL: [-0.4, 0, 0], off: [0, -0.17, 0] }, b);
       const v = Math.sin(this.seed * 7); // no two lie the same way
       mix(P, { armR: [-0.4 - v * 0.3, 0.2, -1.1 - v * 0.3], armL: [-0.2 + v * 0.4, 0, 0.9 - v * 0.3], foreR: [-0.3, 0, 0], foreL: [-0.5 + v * 0.3, 0, 0], legR: [0.05, 0, -0.18 - v * 0.08], legL: [-0.12 - v * 0.1, 0, 0.2], shinL: [0.35 + v * 0.2, 0, 0], head: [0.1, 0.7 * (v > 0 ? 1 : -1), 0], aim: 0.5, frontR: [-0.35, 0, 0], frontL: [0.3, 0, 0], backR: [0.4, 0, 0], tail: [0, 0.4, 0], wingR: [0, 0, 0.5], wingL: [0, 0, -0.5] }, over);
-      out.fall = clamp(over + bounce); out.buckle = b; return out;
+      mix(P, { lids: [0.9, 0, 0], jaw: [0.22, 0, 0], brow: [-0.08, 0, 0], cape: [0.3 * jolt, 0, 0] }, clamp(k * 3));
+      out.fall = clamp(over + bounce); out.buckle = b; out.plant = 1 - clamp(over * 1.6); out.step = 0; return out;
     }
     if (this.rise !== null) { const k = clamp((now - this.rise) / 700); out.fall = 1 - smooth(k); if (k >= 1) this.rise = null; }
 
-    if (o.idle) { // breathing, small shifts of weight, looking about, cloth
+    const man = (this.rig && this.rig.manner) || {}, person = kind === "person" && !!(this.rig && this.rig.feet), sore = person && !!o.hurt;
+    if (person) this.live(P, out, now, o, man, sore);
+    else if (o.idle) { // breathing, small shifts of weight, looking about, cloth
       const b = Math.sin(t * 1.7), slow = Math.sin(t * 0.43), look = Math.sin(t * 0.31) * Math.sin(t * 0.17 + 1.3);
       mix(P, { chest: [b * 0.022, slow * 0.035, 0], head: [-b * 0.012, look * 0.4, slow * 0.03], armR: [b * 0.03, 0, -0.012 - b * 0.012], armL: [-b * 0.025, 0, 0.012 + b * 0.012], hips: [0, 0, slow * 0.014], cape: [0.05 + Math.sin(t * 1.1) * 0.05, 0, Math.sin(t * 0.8) * 0.03], tail: [Math.sin(t * 0.9) * 0.08, Math.sin(t * 1.3) * 0.28, 0], body: [b * 0.008, 0, 0], wingR: [0, 0, Math.sin(t * 1.4) * 0.05], wingL: [0, 0, -Math.sin(t * 1.4) * 0.05], off: [slow * 0.004, b * 0.004, 0] }, 1);
       if (kind === "blob") out.squash += b * 0.018;
@@ -146,8 +181,9 @@ export class Actor {
       if (P.wingR && kind === "blob") { P.wingR[2] += Math.sin(t * 7) * 0.4; P.wingL[2] -= Math.sin(t * 7) * 0.4; out.y += Math.sin(t * 7 + 1.2) * 0.02 * s; } // birds and bats keep flapping
     }
     if (this.pace > 0.01) { // walking: feet follow the ground covered, arms swing against them
-      const a = this.stride * 6.0 / Math.sqrt(s), q = Math.sin(a), c = Math.cos(a), w = Math.min(1, this.pace), arm = this.rig && (this.rig.two || this.rig.weapon) ? 0.35 : 1;
+      const a = this.stride * 6.0 / Math.sqrt(s), q = Math.sin(a), c = Math.cos(a), w = Math.min(1, this.pace * 1.2), arm = this.rig && (this.rig.two || this.rig.weapon) ? 0.35 : 1;
       if (kind === "beast") mix(P, { frontR: [q * 0.6, 0, 0], backL: [q * 0.6, 0, 0], frontL: [-q * 0.6, 0, 0], backR: [-q * 0.6, 0, 0], body: [c * 0.035, 0, q * 0.03], head: [-c * 0.05, 0, 0], tail: [0, q * 0.3, 0], off: [0, Math.abs(c) * 0.02, 0] }, w);
+      else if (person) this.walk(P, out, man, sore, w);
       else if (kind === "person" || kind === "mech") {
         const slow = kind === "mech" ? 0.75 : 1;
         mix(P, { legR: [-q * 0.55 * slow, 0, 0], legL: [q * 0.55 * slow, 0, 0], shinR: [Math.max(0, -c) * 0.8 * slow, 0, 0], shinL: [Math.max(0, c) * 0.8 * slow, 0, 0], armR: [q * 0.4 * arm, 0, 0], armL: [-q * 0.4, 0, 0], chest: [0.09, q * 0.1, 0], hips: [0, -q * 0.06, c * 0.025], cape: [0.35 + q * 0.08, 0, 0], off: [0, -0.012 - Math.abs(q) * 0.022, 0] }, w);
@@ -163,14 +199,90 @@ export class Actor {
       mix(P, A, 1 - e); mix(P, B, e);
       const go = ((A.go || 0) * (1 - e) + (B.go || 0) * e) * a.dist;
       out.x += a.dir[0] * go; out.z += a.dir[1] * go;
+      if (person) { // the face goes with it: eyes narrow and brow drops on the way in, mouth opens on the blow or the words
+        const w = Math.min(1, k * 6, (1 - k) * 3), hit = a.m.hit, burst = Math.max(0, 1 - Math.abs(k - hit) / 0.16), talk = a.name === "cast" || a.name === "raise";
+        mix(P, { brow: [0.1, 0, 0], lids: [talk ? 0.12 : 0.25, 0, 0] }, w); mix(P, { jaw: [talk ? 0.16 + 0.1 * Math.sin(k * 40) : 0.3, 0, 0] }, talk ? w * clamp((hit + 0.2 - k) * 5) : burst);
+        if (a.dist > 0.2 && (B.go || 0) !== (A.go || 0)) { const f = (B.go || 0) > (A.go || 0) ? "R" : "L"; out.lift[f] = Math.max(out.lift[f], Math.sin(e * Math.PI) * 0.06); } // a real step in, and one back
+      }
     }
     for (const h of this.hurts) {
       const k = (now - h.start) / h.h.ms; if (k < 0) continue;
       const w = k < h.h.at ? 1 - Math.pow(1 - k / h.h.at, 2) : 1 - smooth((k - h.h.at) / (1 - h.h.at));
       mix(P, h.h.pose, w); out.x += h.dir[0] * h.h.push * w * s; out.z += h.dir[1] * h.h.push * w * s;
+      if (person) mix(P, { lids: [0.85, 0, 0], brow: [-0.12, 0, 0], jaw: [0.28, 0, 0] }, w);
     }
+    if (person) this.cloth(P, now, o);
     if (P.tip) out.tip += P.tip; if (P.squash) out.squash += P.squash; if (P.spin) out.spin += P.spin * Math.PI * 2;
     return out;
+  }
+  /** Standing about, the way this one does: breath, weight on one leg then the other, eyes, and now and then a habit. */
+  live(P, out, now, o, man, sore) {
+    const t = now / 1000 + this.seed, I = IDLE[man.idle] || IDLE.calm, still = 1 - Math.min(1, this.pace), rnd = (n) => { const v = Math.sin(n * 12.9898 + this.seed * 78.233) * 43758.5453; return v - Math.floor(v); };
+    if (o.idle) {
+      const br = Math.sin(t * (sore ? 2.7 : 1.55) * (I.breath || 1)), deep = (I.breathe == null ? 1 : I.breathe) * (sore ? 1.8 : 1);
+      const sway = Math.tanh(2.6 * Math.sin(t * 0.36 * (I.tempo || 1) + 1)) * still * (I.shift == null ? 1 : I.shift) * (sore ? 0.4 : 1); // rests on one leg, then the other
+      mix(P, { off: [sway * 0.02, br * 0.0025 * deep - Math.abs(sway) * 0.003, 0], hips: [0, sway * 0.05, sway * 0.045], chest: [br * 0.02 * deep, -sway * 0.03, -sway * 0.055], head: [-br * 0.012 * deep, 0, sway * 0.02], armR: [-br * 0.012 * deep, 0, -br * 0.012 * deep], armL: [-br * 0.012 * deep, 0, br * 0.012 * deep], wingR: [0, 0, Math.sin(t * 1.4) * 0.05], wingL: [0, 0, -Math.sin(t * 1.4) * 0.05], tail: [Math.sin(t * 0.9) * 0.06, Math.sin(t * 1.3) * 0.22 * (I.tail || 1), 0] }, 1);
+      if (I.sway) mix(P, { chest: [Math.sin(t * 0.7) * 0.05, 0, Math.sin(t * 0.9) * 0.06], head: [0.08 + Math.sin(t * 0.6) * 0.1, 0, 0.14 * Math.sin(t * 0.5)] }, I.sway);
+      if (I.bounce) { const q = Math.abs(Math.sin(t * 2.6)); mix(P, { off: [0, q * 0.012 - 0.012, 0], armR: [q * 0.05, 0, 0], armL: [-q * 0.05, 0, 0] }, I.bounce * still); }
+      // looking about: the eyes jump first and the head follows
+      const every = (I.look || 2.6), n = Math.floor(t / every), u = t / every - n, from = rnd(n), to = rnd(n + 1), wide = I.wide == null ? 0.35 : I.wide, turn = I.stiff ? Math.min(1, u * 8) : smooth(clamp(u * every / 0.55)), hx = ((from + (to - from) * turn) - 0.5) * 2 * wide, eye = ((from + (to - from) * clamp(u * every / 0.09)) - 0.5) * 2 * wide;
+      mix(P, { head: [(rnd(n + 9) - 0.5) * 0.1 * turn, hx, I.stiff ? 0 : hx * 0.12], eyeR: [0, clamp(eye - hx * 0.6, -0.4, 0.4), 0], eyeL: [0, clamp(eye - hx * 0.6, -0.4, 0.4), 0] }, still * 0.9 + 0.1);
+      if (!I.stiff) { const m = Math.floor(t / 3.1), at = (0.25 + 0.6 * rnd(m + 40)) * 3.1, z = Math.abs(t - m * 3.1 - at) / 0.085; if (z < 1) mix(P, { lids: [1 - z * z, 0, 0] }, 1); if (rnd(m + 70) > 0.75) { const z2 = Math.abs(t - m * 3.1 - at - 0.26) / 0.085; if (z2 < 1) mix(P, { lids: [1 - z2 * z2, 0, 0] }, 1); } }
+      // a habit of theirs, every so often
+      const H = I.habits; if (H && still > 0.6 && !this.acts.length) { const p = I.often || 9, m = Math.floor(t / p), h = H[Math.floor(rnd(m + 5) * H.length) % H.length], k = (t - m * p - 1) / (h.s || 2.4); if (k > 0 && k < 1) { const w = smooth(clamp(Math.min(k * 4, (1 - k) * 3.2))); mix(P, h.pose, w); if (h.beat) mix(P, h.beat, w * Math.sin(k * Math.PI * 2 * (h.n || 2))); } }
+    }
+    if (I.pose) mix(P, I.pose, 1);
+    if (sore) mix(P, { chest: [0.12, 0.05, 0.075], head: [-0.04, 0, -0.06], armL: this.rig.two || (this.rig.weapon && this.rig.gun) ? REST0 : [0.08, 0.1, -0.1], off: [-0.014, -0.014, 0], lids: [0.18, 0, 0], brow: [-0.05, 0, 0], jaw: [0.07, 0, 0] }, 1); // bent over the side that hurts, breathing hard
+    if (o.turning) { // turning on the spot: the head leads, and the feet take little steps round
+      const d = clamp(o.turning, -1.2, 1.2); mix(P, { head: [0, d * 0.35, 0], chest: [0, d * 0.15, 0], eyeR: [0, d * 0.2, 0], eyeL: [0, d * 0.2, 0] }, 1);
+      if (Math.abs(d) > 0.08 && still > 0.5) { const q = Math.sin(d * 7); out.lift.R = Math.max(0, q) * 0.045; out.lift.L = Math.max(0, -q) * 0.045; }
+    }
+  }
+  /** Walking and running. A foot on the ground moves back exactly as fast as the body moves on, so it never slides. */
+  walk(P, out, man, sore, w) {
+    const G = WALK[sore ? "limp" : man.walk] || WALK.easy, v = this.speed / this.size, run = clamp((v - 1.1) / 2.4), duty = (0.62 - 0.32 * run) * (G.duty || 1), L = (G.long || 0.36) * (1 + 0.22 * run) * (this.rig.robe ? 0.62 : 1), C = L / duty;
+    this.phase = (this.phase + this.fresh / this.size / C) % 1; this.fresh = 0;
+    const a = this.phase * Math.PI * 2, arm = (this.rig.two ? 0.18 : this.rig.weapon ? 0.55 : 1) * (G.arms == null ? 1 : G.arms), up = 0.055 * (G.knees || 1) * (1 + 0.9 * run);
+    for (const [S, shift, long] of [["R", 0, 1], ["L", 0.5, G.limp ? 0.72 : 1]]) {
+      const p = (this.phase + shift) % 1, k = p < duty ? p / duty : (p - duty) / (1 - duty); let z, y = 0, pitch;
+      if (p < duty) { z = L * (0.5 - k); pitch = k < 0.16 ? -0.28 * (1 - k / 0.16) : k > 0.6 ? 0.75 * Math.pow((k - 0.6) / 0.4, 1.6) : 0; } // on the ground: heel, flat, toe
+      else { const e = smooth(k); z = L * (e - 0.5); y = Math.sin(Math.PI * Math.pow(k, 0.8)) * up * long; pitch = 0.75 * (1 - smooth(clamp(k * 1.7))) - 0.28 * smooth(clamp(k * 2 - 1)); }
+      out.feet[S] = { z, y, pitch, w };
+    }
+    const q = Math.sin(a), c = Math.cos(a), dip = Math.cos(a * 2 - 0.7), lean = (G.lean || 0.05) + 0.16 * run, roll = G.sway || 1, hop = G.limp ? Math.max(0, Math.sin(a + 2.6)) : 0;
+    mix(P, { off: [q * 0.012 * roll, -0.018 - (G.low || 0) + dip * 0.009 * (G.bob || 1) * (1 + run) - hop * 0.03, 0], hips: [0, -c * 0.09, q * 0.045 * roll], chest: [lean + (G.chest || 0), c * 0.13 * (G.twist || 1), -q * 0.045 * roll + hop * 0.08], head: [-lean * 0.7 - dip * 0.012, -c * 0.05, q * 0.012], armR: [c * (0.38 + 0.3 * run) * arm, 0, 0], armL: [-c * (0.38 + 0.3 * run) * (this.rig.two ? 0.18 : 1) * (G.arms == null ? 1 : G.arms), 0, 0], foreR: [-0.15 * run * arm - Math.max(0, -c) * 0.12 * arm, 0, 0], foreL: [-0.35 * run - Math.max(0, c) * 0.15, 0, 0], tail: [0, q * 0.25, 0] }, w);
+  }
+  /** Cloaks, tails and wings trail behind what the body does, and swing on after it stops. */
+  cloth(P, now, o) {
+    const c = this.flow, dt = Math.min(0.05, Math.max(0, (now - (c.at || now)) / 1000)); c.at = now;
+    const ch = P.chest || NONE, hp = P.hips || NONE, t = now / 1000 + this.seed, wantX = Math.min(0.5, this.speed / this.size * 0.115) - ch[0] * 0.8 + (o.idle ? Math.sin(t * 1.1) * 0.02 : 0), wantY = -(ch[1] + hp[1]) * 0.55 - clamp(o.turning || 0, -1, 1) * 0.35;
+    for (const [k, want, stiff, slow] of [["x", wantX, 55, 8], ["y", wantY, 40, 6.5]]) { c["v" + k] += ((want - c[k]) * stiff - c["v" + k] * slow) * dt; c[k] += c["v" + k] * dt; }
+    c.x2 += (c.x - c.x2) * Math.min(1, dt * 6); c.y2 += (c.y - c.y2) * Math.min(1, dt * 5);
+    mix(P, { cape: [Math.max(-0.06, c.x), c.y * 0.5, 0], cape2: [clamp((c.x2 - c.x) * 0.9 - c.x * 0.3, -0.35, 0.5), (c.y2 - c.y) * 0.6, 0], tail: [0, c.y * 0.5, 0] }, 1);
+  }
+  /** Bend the legs so each foot is where it should be: planted, or on its way there. */
+  legs(out) {
+    const rig = this.rig, at = (n) => rig.bones[rig.bones.findIndex((b) => b.name === n)].at, P = out.P, hips = this.by.hips, H = at("hips"), legs = [];
+    for (const S of ["R", "L"]) {
+      const A = at("leg" + S), K = at("shin" + S), F = rig.feet[S], p = P["leg" + S] || NONE, sh = P["shin" + S] || NONE, g = out.feet[S], to = [F[0], F[1], F[2]]; let pitch = 0;
+      to[0] += Math.sin(p[2]) * 0.4 * out.step; to[2] += -Math.sin(p[0]) * 0.36 * out.step; to[1] += Math.max(0, sh[0] - 0.5) * 0.05 * out.step + out.lift[S];
+      if (p[0] > 0.2) { pitch += Math.min(0.6, p[0]) * out.step; to[1] += pitch * 0.045; } // the back foot comes up on its toes
+      if (g) { const mid = (rig.feet.R[2] + rig.feet.L[2]) / 2; to[2] += (mid + g.z - to[2]) * g.w; to[1] += (g.y + Math.max(0, Math.sin(g.pitch)) * 0.07) * g.w; pitch = g.pitch * g.w; to[0] *= 1 - 0.18 * g.w; }
+      legs.push({ S, A, K, F, to, pitch, a: Math.hypot(K[0] - A[0], K[1] - A[1], K[2] - A[2]), b: Math.hypot(F[0] - K[0], F[1] - K[1], F[2] - K[2]) });
+    }
+    // if a leg can't reach, the body comes down rather than the foot coming up
+    let drop = 0; for (const l of legs) { V1.set(l.A[0] - H[0], l.A[1] - H[1], l.A[2] - H[2]).applyQuaternion(hips.quaternion).add(hips.position); const far = Math.hypot(l.to[0] - V1.x, l.to[2] - V1.z), reach = (l.a + l.b) * 0.996, high = Math.sqrt(Math.max(0.01, reach * reach - far * far)); drop = Math.max(drop, V1.y - l.to[1] - high); }
+    hips.position.y -= Math.min(0.14, drop) * out.plant;
+    for (const l of legs) {
+      const { S, A, K, F, a, b } = l; V1.set(A[0] - H[0], A[1] - H[1], A[2] - H[2]).applyQuaternion(hips.quaternion).add(hips.position);
+      V2.set(F[0] - A[0], F[1] - A[1], F[2] - A[2]); const d0 = V2.length(); V2.divideScalar(d0); V3.set(l.to[0] - V1.x, l.to[1] - V1.y, l.to[2] - V1.z); const d1 = clamp(V3.length(), Math.abs(a - b) + 0.02, (a + b) * 0.999); V3.normalize();
+      V4.set(K[0] - A[0], K[1] - A[1], K[2] - A[2]).cross(V2).negate(); if (V4.lengthSq() < 1e-7) V4.set(-1, 0, 0); else V4.normalize(); // the way the knee bends
+      const tri = (d) => [Math.acos(clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1)), Math.acos(clamp((b * b + d * d - a * a) / (2 * b * d), -1, 1))], [h0, k0] = tri(d0), [h1, k1] = tri(d1);
+      Q1.setFromUnitVectors(V2, V3).multiply(Q2.setFromAxisAngle(V4, h1 - h0)); Q3.setFromAxisAngle(V4, -(h1 + k1 - h0 - k0)); // hip and knee, before the hips' own turn is taken out
+      const leg = this.by["leg" + S], shin = this.by["shin" + S], foot = this.by["foot" + S], w = out.plant; Q4.copy(Q1).multiply(Q3).invert().multiply(Q5.setFromAxisAngle(AX, l.pitch));
+      Q1.premultiply(Q5.copy(hips.quaternion).invert());
+      leg.quaternion.slerp(Q1, w); shin.quaternion.slerp(Q3, w); if (foot) foot.quaternion.slerp(Q4, w);
+    }
   }
   /** Put the pose on the bones. */
   apply(out) {
@@ -181,10 +293,14 @@ export class Actor {
       X.set(...b.at); if (up) X.sub(E2.set(...up.at));
       let r = P[b.name] || NONE;
       if (b.name === "handR" && aim) { const sum = (n) => (P[n] ? P[n][0] : 0), blend = Math.min(1, Math.abs(aim)); r = [aim - (sum("chest") + sum("armR") + (rig.two ? 0 : sum("foreR"))) * blend, 0, 0]; }
+      else if (b.name === "handR" && rig.feet && !rig.two && HOLDS_LONG.has(rig.weapon)) { const sum = (n) => (P[n] ? P[n][0] : 0); r = [r[0] - (sum("chest") + sum("armR") + sum("foreR")) * 0.85, r[1], r[2]]; } // a staff or spear stays upright
+      if (b.name === "lids") r = [clamp(r[0]) * rig.blink, 0, 0]; else if (b.name === "jaw") r = [clamp(r[0], 0, 0.4), 0, 0];
       if (b.name === (rig.bones[1] || {}).name && P.off) { X.y += P.off[1]; if (rig.kind !== "blob") X.z -= P.off[2]; X.x += P.off[0]; }
       bone.position.copy(X); bone.quaternion.setFromEuler(E.set(r[0], r[1], r[2], "YXZ"));
     });
+    if (rig.feet && out.plant > 0.01) this.legs(out);
   }
 }
+const V1 = new T.Vector3(), V2 = new T.Vector3(), V3 = new T.Vector3(), V4 = new T.Vector3(), AX = new T.Vector3(1, 0, 0), Q1 = new T.Quaternion(), Q2 = new T.Quaternion(), Q3 = new T.Quaternion(), Q4 = new T.Quaternion(), Q5 = new T.Quaternion(), REST0 = [0, 0, 0];
 const NONE = [0, 0, 0], E2 = new T.Vector3();
 export const DEATH_MS = 1500;

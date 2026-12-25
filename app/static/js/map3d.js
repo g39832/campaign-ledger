@@ -12,12 +12,12 @@
 
    What happens in the fight comes in through show() (an attack or spell, from MapView.attackFx) and
    hpChanged(). A hit's flinch, number, HP bar and fall all wait for the moment it lands. */
-import * as T from "./vendor/three-188-2.js?v=209";
-import { Actor, MOVES, moveFor, DEATH_MS } from "./anim3d.js?v=209";
-import { Effects, SPELLS, auraKinds } from "./effects3d.js?v=209";
-import { resolve as lightFor } from "./lighting3d.js?v=209";
-import { Land } from "./terrain3d.js?v=209";
-import { U, make, glow, water, lava, LightMap } from "./surface3d.js?v=209";
+import * as T from "./vendor/three-188-2.js?v=210";
+import { Actor, MOVES, moveFor, DEATH_MS } from "./anim3d.js?v=210";
+import { Effects, SPELLS, auraKinds } from "./effects3d.js?v=210";
+import { resolve as lightFor } from "./lighting3d.js?v=210";
+import { Land } from "./terrain3d.js?v=210";
+import { U, make, glow, water, lava, LightMap } from "./surface3d.js?v=210";
 
 /* How much this device draws. fine: grain, shine and reflections; idle: breathing, drifting dust, flicker. */
 const QUALITY = {
@@ -41,7 +41,7 @@ const DOORS = new Set(["door", "blastdoor", "silodoor", "hatch", "airlock", "for
 const JOINED = new Set(["table", "missile", "tent", "reactor", "fueltank", "engine", "gallows", "helm", "bunk", "berth", "barricade"]);
 const FLAT_TOKENS = new Set(["trap", "marker", "object"]);
 const FLAT_FX = new Set(["float", "word"]); // drawn on the glass instead of on the table
-const isDown = (t) => t.status === "dead" || t.status === "defeated" || t.health === "down";
+const isDown = (t) => t.status === "dead" || t.status === "defeated" || t.status === "unconscious" || t.status === "stable" || t.health === "down"; // out cold counts: they lie where they fell
 
 /* Models: (w, d, rnd) -> parts. A part is [shape, x, y, z, width, height, depth, color, look, turn],
    measured from the middle of the squares it covers, with y at the part's own middle. */
@@ -99,6 +99,14 @@ const FLAT_LOOKS = new Set(["totem", "rewind", "forge", "summon", "rocks", "mend
 
 const rndFor = (x, y) => { let s = (x * 73856093) ^ (y * 19349663) ^ 0x5bd1e995; return () => { s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x6d2b79f5 | 0; return ((s ^ (s >>> 13)) >>> 0) / 4294967296; }; };
 
+const BASE = 0.04; // how thick a piece's base is
+/** The ring under a chosen piece: flat on the floor, with a small arrow at the front showing which way it faces. */
+function ringShape(s) {
+  const at = [], index = [], n = 48, quad = (a) => { const k = at.length / 3 - 2; if (a) index.push(k - 2, k + 1, k, k - 2, k - 1, k + 1); }, r0 = 0.425 * s, r1 = r0 + 0.045 * Math.sqrt(s), tip = r1 + 0.1 * Math.sqrt(s);
+  for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2; at.push(Math.sin(a) * r0, 0, Math.cos(a) * r0, Math.sin(a) * r1, 0, Math.cos(a) * r1); quad(i > 0); }
+  const k = at.length / 3, w = 0.075 * Math.sqrt(s); at.push(-w, 0, r1 - 0.004, w, 0, r1 - 0.004, 0, 0, tip); index.push(k, k + 1, k + 2);
+  const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(at, 3)); g.setIndex(index); return g;
+}
 export class Map3D {
   constructor(view, figures) {
     this.view = view; this.figures = figures; this.sculpts = new Map(); this.clays = {};
@@ -164,7 +172,7 @@ export class Map3D {
     this.clearWorld(); for (const id of [...this.pieces.keys()]) this.dropPiece(id);
     if (this.speck) this.speck.geometry.dispose(); if (this.warm) { this.warm.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.userData.sample) o.material.dispose(); if (o.skeleton) o.skeleton.dispose(); if (o.isMesh) o.geometry.dispose(); }); }
     this.fx.dispose(); this.bake.dispose(); if (this.envTarget) this.envTarget.dispose();
-    for (const s of this.sculpts.values()) Object.values(s.geos).forEach((g) => g.dispose());
+    if (this.baseTop) this.baseTop.dispose(); for (const s of this.sculpts.values()) [...Object.values(s.geos), ...Object.values(s.far)].forEach((g) => g.dispose());
     for (const g of Object.values(this.shapes)) g.dispose();
     for (const m of [...Object.values(this.looks), ...Object.values(this.wallMats), ...Object.values(this.clays), this.landMat, this.waterMat, this.lavaMat, this.floorMat]) if (m) m.dispose();
     for (const s of [this.under, this.over]) { s.tex.dispose(); s.flat.dispose(); s.mesh.material.dispose(); } if (this.floorTex) this.floorTex.dispose(); if (this.spot) this.spot.dispose();
@@ -473,7 +481,7 @@ export class Map3D {
     if (p.fig && p.fig.name === name) { paint(); return; } // the same body in other paint
     this.dropFigure(p); if (!name) return;
     if (!this.sculpts.has(name)) this.sculpts.set(name, this.figures.sculpt(name, this.small));
-    const { geos, lo, hi, top, rig } = this.sculpts.get(name), s = t.size, turn = new T.Group(), lean = new T.Group(), body = new T.Group(), meshes = [];
+    const { geos, far, lo, hi, top, rig } = this.sculpts.get(name), s = t.size, turn = new T.Group(), lean = new T.Group(), body = new T.Group(), meshes = [];
     const bones = rig.bones.map(() => new T.Bone()); rig.bones.forEach((b, i) => { const up = b.parent < 0 ? null : rig.bones[b.parent]; bones[i].position.set(...b.at.map((q, n) => q - (up ? up.at[n] : 0))); (up ? bones[b.parent] : body).add(bones[i]); });
     body.updateMatrixWorld(true); const skeleton = new T.Skeleton(bones), still = new T.Matrix4();
     for (const [look, geo] of Object.entries(geos)) {
@@ -485,12 +493,12 @@ export class Map3D {
     const hit = new T.Mesh(new T.BoxGeometry(Math.max(0.5, hi[0] - lo[0]), hi[1] - Math.min(lo[1], 0), Math.max(0.5, hi[2] - lo[2])), new T.MeshBasicMaterial());
     hit.position.set((lo[0] + hi[0]) / 2, (hi[1] + Math.min(lo[1], 0)) / 2, (lo[2] + hi[2]) / 2); hit.visible = false; hit.userData = { id: t.id, figure: true };
     body.add(hit); body.scale.setScalar(s); lean.add(body); turn.add(lean); p.group.add(turn);
-    p.fig = { name, turn, lean, body, hit, meshes, skeleton, lo, hi, top, height: top * s + 0.09 }; p.actor.wear(rig, bones);
+    p.fig = { name, turn, lean, body, hit, meshes, geos, far, away: false, skeleton, lo, hi, top, height: top * s + BASE }; p.actor.wear(rig, bones);
   }
   /** Stand it on its base, or lay it down the way its body would fall. f: 0 standing, 1 down. */
   poseFigure(p, t, out) {
-    const F = p.fig, s = t.size, f = out.fall, { lo, hi, top, name } = F, b = F.body, thick = Math.min(0.16, -lo[2]) * s; let height = top * s + 0.09;
-    b.rotation.set(0, 0, 0); b.position.set(0, 0.09 * (1 - f), 0); b.scale.set(s, s, s);
+    const F = p.fig, s = t.size, f = out.fall, { lo, hi, top, name } = F, b = F.body, thick = Math.min(0.16, -lo[2]) * s; let height = top * s + BASE;
+    b.rotation.set(0, 0, 0); b.position.set(0, BASE * (1 - f), 0); b.scale.set(s, s, s);
     if (f > 0) {
       if (["ooze", "cube", "ratSwarm", "flames"].includes(name)) { b.scale.set(s * (1 + f * 0.25), s * (1 - 0.78 * f), s * (1 + f * 0.25)); height *= 1 - 0.75 * f; }
       else if (lo[1] > 0.2) { b.rotation.z = 0.45 * f; b.position.y -= (lo[1] - 0.12) * s * f; height = (top - (lo[1] - 0.12) * f) * s; } // it drops out of the air
@@ -511,7 +519,7 @@ export class Map3D {
     }
     return best === null ? 0 : best;
   }
-  dropPiece(id) { const p = this.pieces.get(id); this.scene.remove(p.group); this.dropFigure(p); p.tex.dispose(); for (const m of [p.card, p.base, p.ring, p.blob]) { m.material.dispose(); m.geometry.dispose(); } this.pieces.delete(id); }
+  dropPiece(id) { const p = this.pieces.get(id); this.scene.remove(p.group); this.dropFigure(p); p.tex.dispose(); p.base.children[0].geometry.dispose(); for (const m of [p.card, p.base, p.ring, p.blob]) { m.material.dispose(); m.geometry.dispose(); } this.pieces.delete(id); }
   piece(t, now) {
     let p = this.pieces.get(t.id);
     if (p && p.size !== t.size) { this.dropPiece(t.id); p = null; }
@@ -519,10 +527,11 @@ export class Map3D {
       const canvas = document.createElement("canvas"), tex = new T.CanvasTexture(canvas), s = t.size;
       canvas.width = canvas.height = this.small ? 192 : 320; tex.colorSpace = T.SRGBColorSpace;
       const card = new T.Mesh(new T.PlaneGeometry(2.2 * s, 2.2 * s), new T.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.04, side: T.DoubleSide, forceSinglePass: true, toneMapped: false }));
-      const base = new T.Mesh(new T.CylinderGeometry(0.34 * s, 0.4 * s, 0.09, 28), make("clay", { own: true }, this.quality));
-      const ring = new T.Mesh(new T.TorusGeometry(0.45 * s, 0.035, 8, 40).rotateX(Math.PI / 2), new T.MeshBasicMaterial({ transparent: true, toneMapped: false }));
+      const base = new T.Mesh(new T.CylinderGeometry(0.385 * s, 0.4 * s, BASE - 0.012, 36), make("clay", { own: true }, this.quality)); // a thin disc in their color, dark in the middle so it's the figure you look at
+      base.add(new T.Mesh(new T.CylinderGeometry(0.335 * s, 0.35 * s, BASE, 36), this.baseTop || (this.baseTop = make("clay", { own: true, color: "#4b463f" }, this.quality)))); base.children[0].position.y = 0.006; base.children[0].receiveShadow = true;
+      const ring = new T.Mesh(ringShape(s), new T.MeshBasicMaterial({ transparent: true, toneMapped: false, side: T.DoubleSide, forceSinglePass: true }));
       const blob = new T.Mesh(new T.PlaneGeometry(1.25 * s, 1.25 * s).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: this.softSpot(), color: "#000000", transparent: true, opacity: 0.5, depthWrite: false, toneMapped: false })); // the dark where it touches the floor
-      card.castShadow = base.castShadow = true; base.position.y = 0.045; ring.position.y = 0.04; blob.position.y = 0.012; blob.renderOrder = 2; card.renderOrder = 5; card.userData.id = t.id;
+      card.castShadow = base.castShadow = true; base.position.y = BASE / 2 - 0.006; ring.position.y = 0.04; blob.position.y = 0.012; blob.renderOrder = 2; card.renderOrder = 5; card.userData.id = t.id;
       const group = new T.Group(); group.add(base, card, ring, blob); this.scene.add(group);
       p = { group, card, base, ring, blob, canvas, tex, size: s, key: "", actor: new Actor(t.id, s), strikes: [], hp: t.hp, floor: null, ring0: 0 }; this.pieces.set(t.id, p);
       if (isDown(t)) { p.down = true; p.actor.fell = now - 1e6; } // already down when we arrived
@@ -556,28 +565,32 @@ export class Map3D {
   movePieces(now, dt) {
     const ids = new Set(this.view.tokens.map((t) => t.id)), idle = this.quality.idle && !this.calm;
     for (const id of [...this.pieces.keys()]) if (!ids.has(id)) this.dropPiece(id);
-    let moved = ""; this.acting = false;
+    let moved = ""; this.acting = false; const seen = this.gl.height / 2 / Math.tan(this.camera.fov * Math.PI / 360); // pixels a square takes up at one square away
     for (const t of this.view.tokens) {
       const p = this.piece(t, now), a = p.actor, [x, y, lift] = this.where(t, now), s = t.size, thing = FLAT_TOKENS.has(t.kind), held = lift === 0.6, cx = x + s / 2, cz = y + s / 2, down = isDown(t);
       if (down && !p.down && !thing) { const hit = p.strikes.find((q) => q.t > now - 200 && !q.miss); p.down = true; if (this.calm) a.fell = now - 1e6; else { a.fall(hit ? hit.t : now, hit && hit.dir); if (hit && ["radiant", "wither", "cosmic", "arcane"].includes(hit.style)) this.at(hit.t + DEATH_MS * 0.8, () => this.fx.spray(performance.now(), "mote", 36, cx, p.floor + 0.12, cz, { color: SPELLS[hit.style].color, core: "#ffffff", up: 1, speed: 0.7, spread: 0.5 * s, life: 1.8, size: 0.1, over: 0.6 })); } }
       else if (!down && p.down) { p.down = false; a.stand(now); }
       // where it is, how fast it's going, and the ground under it
       const stepped = p.x === undefined ? 0 : Math.hypot(x - p.x, y - p.y), vx = x - p.x, vy = y - p.y, cell = Math.floor(cx) + "," + Math.floor(cz), ground = this.land.stand(x, y, s), walking = !held && stepped > 0.0005 && this.view.glides.has(t.id);
-      p.x = x; p.y = y; if (walking) a.stride += stepped; a.pace += ((walking ? Math.min(1, stepped / Math.max(1, dt) * 1000 / 1.6) : 0) - a.pace) * Math.min(1, dt / 90);
+      p.x = x; p.y = y; a.moved(walking ? stepped : 0, dt); a.pace += ((walking ? Math.min(1, stepped / Math.max(1, dt) * 1000 / 1.6) : 0) - a.pace) * Math.min(1, dt / 90);
       if (p.floor === null || held || this.calm) p.floor = ground; else p.floor += (ground - p.floor) * Math.min(1, dt / 80);
       if (p.cell !== undefined && cell !== p.cell && !held && !thing && !this.calm) { const f = this.land.fluid(cx, cz); if (f) { this.fx.splash(now, cx, f.at, cz, s, f.fill === "lava"); if (window.FX) FX.sound(f.fill === "lava" ? "fire" : "splash"); } else if (walking && s > 1) this.fx.spray(now, "smoke", 5 * s, cx, p.floor + 0.05, cz, { color: "#8d8270", up: 0.4, speed: 0.6, spread: 0.3 * s, life: 0.8, size: 0.3 * s, alpha: 0.6 }); }
       if (!held) p.cell = cell;
       // which way it looks: at who it's attacking, where it's walking, or at the closest hero
+      let turning = 0;
       if (!p.down || p.face === undefined) {
         const want = p.look && now < p.look.until ? p.look.face : walking ? Math.atan2(vx, vy) : this.facing(t, x, y, now);
         if (p.face === undefined || this.calm) p.face = want;
-        else { let d = want - p.face; d = Math.atan2(Math.sin(d), Math.cos(d)); p.face = Math.abs(d) < 0.004 ? want : p.face + d * Math.min(1, dt / 75); if (Math.abs(d) >= 0.004) this.acting = true; }
+        else { let d = want - p.face; d = Math.atan2(Math.sin(d), Math.cos(d)); turning = d; const step = d * Math.min(1, dt / 90), most = dt * 0.011; p.face = Math.abs(d) < 0.004 ? want : p.face + Math.max(-most, Math.min(most, step)); if (Math.abs(d) >= 0.004) this.acting = true; }
       }
-      const out = a.pose(now, { idle: idle && !thing && !p.down }), busy = a.busy(now); if (busy) this.acting = true;
+      const out = a.pose(now, { idle: idle && !thing && !p.down, turning, hurt: !p.down && !thing && (t.hp != null && t.max_hp ? t.hp * 2 <= t.max_hp : t.health === "bloodied") }), busy = a.busy(now); if (busy) this.acting = true;
       const flat = thing || out.fall > 0.55;
       p.group.position.set(cx + out.x, p.floor + (held ? 0.18 : p.fig || walking ? 0 : lift * 0.3), cz + out.z);
       p.base.visible = !flat; p.card.visible = !p.fig; p.blob.material.opacity = held ? 0.25 : 0.5;
-      if (p.fig) { p.fig.turn.rotation.y = p.face; this.poseFigure(p, t, out); }
+      if (p.fig) {
+        const px = seen / Math.max(1, p.group.position.distanceTo(this.camera.position)) * s, away = px < (p.fig.away ? 115 : 100); if (away !== p.fig.away) { p.fig.away = away; for (const m of p.fig.meshes) m.geometry = (away ? p.fig.far : p.fig.geos)[m.userData.look]; } // small on the screen: a lighter shape nobody can tell apart
+        p.fig.turn.rotation.y = p.face; this.poseFigure(p, t, out);
+      }
       else if (thing) { p.card.position.set(0, 0.03, 0); p.card.rotation.set(-Math.PI / 2, 0, 0); }
       else { // a hero's picture leans into it, rocks back when hit, and falls over like a standee
         const ch = out.P.chest || [0, 0, 0], f = out.fall, up = 0.06 + 0.5 * s; p.card.position.set(0, up + (0.03 - up) * f + out.y + (out.P.off ? out.P.off[1] : 0), 0);
@@ -586,7 +599,7 @@ export class Map3D {
         p.card.material.color.setScalar(this.cardShade); if (p.auras && p.auras.has("frozen")) p.card.material.color.setRGB(0.62, 0.8, 1);
       }
       const on = this.view.selectedId === t.id, aimed = this.view.aim && this.view.aim.hits && this.view.aim.hits.has(t.id);
-      p.ring.visible = !!(t.is_current || on || aimed); p.ring.material.color.set(aimed ? "#ffd36b" : on ? "#f3d58a" : "#e0714f");
+      p.ring.visible = !!(t.is_current || on || aimed); p.ring.rotation.y = p.fig ? p.face : 0; p.ring.material.color.set(aimed ? "#ffd36b" : on ? "#f3d58a" : "#e0714f");
       if (p.ring.visible && idle) p.ring.material.opacity = t.is_current && !on ? 0.75 + 0.25 * Math.sin(now / 420) : 1;
       if (t.is_current && this.turnOf !== t.id) { if (this.turnOf !== undefined) this.follow(t); this.turnOf = t.id; }
       // HP slides to its new value once the blow has landed
@@ -739,7 +752,7 @@ export class Map3D {
   warmUp() {
     if (this.warm || this.gone) return;
     const geo = new T.BoxGeometry(0.01, 0.01, 0.01), n = geo.getAttribute("position").count, set = this.warm = new T.Group(), skeleton = new T.Skeleton([new T.Bone()]);
-    geo.setAttribute("color", new T.Float32BufferAttribute(new Array(n * 3).fill(1), 3)); geo.setAttribute("skinIndex", new T.Uint16BufferAttribute(new Array(n * 4).fill(0), 4)); geo.setAttribute("skinWeight", new T.Float32BufferAttribute(Array.from({ length: n * 4 }, (_, i) => (i % 4 ? 0 : 1)), 4));
+    geo.setAttribute("color", new T.Float32BufferAttribute(new Array(n * 3).fill(1), 3)); geo.setAttribute("aMat", new T.Float32BufferAttribute(new Array(n).fill(0), 1)); geo.setAttribute("skinIndex", new T.Uint16BufferAttribute(new Array(n * 4).fill(0), 4)); geo.setAttribute("skinWeight", new T.Float32BufferAttribute(Array.from({ length: n * 4 }, (_, i) => (i % 4 ? 0 : 1)), 4));
     for (const look of ["solid", "glow", "glass"]) for (const hidden of [false, true]) { const m = new T.SkinnedMesh(geo, this.clay(look, false, hidden, "")); m.bind(skeleton, new T.Matrix4()); set.add(m); }
     if (this.quality.shadow) { const m = new T.SkinnedMesh(geo.clone(), this.clay("solid", false, false, "")); m.bind(skeleton, new T.Matrix4()); m.castShadow = true; m.frustumCulled = false; m.scale.setScalar(0.01); this.scene.add(m); this.renderer.shadowMap.needsUpdate = true; this.speck = m; } // a speck nobody sees, so shadows of jointed figures are ready too
     for (const [k, look] of Object.entries(this.looks)) { if (k === "edge" || k === "dark") continue; const m = new T.InstancedMesh(geo, look, 1); m.setColorAt(0, new T.Color("#fff")); set.add(m); }
@@ -812,8 +825,8 @@ export class Map3D {
     for (const t of v.tokens) {
       const [x, y] = this.where(t, now), s = t.size, cx = x + s / 2, cz = y + s / 2, piece = this.pieces.get(t.id) || {}, low = piece.floor || 0, foot = spot(cx, low, cz), side = spot(cx + Math.cos(this.cam.turn), low, cz - Math.sin(this.cam.turn));
       if (!foot || !side) continue;
-      const cell = Math.hypot(side[0] - foot[0], side[1] - foot[1]), flat = FLAT_TOKENS.has(t.kind) || isDown(t), fig = piece.fig, head = spot(cx, low + (fig ? fig.height + 0.04 : flat ? 0.1 : 1.08 * s), cz);
-      if (t.hp != null && t.max_hp && head) { const w = cell * 0.76 * s, h = Math.max(3, cell * 0.09), shown = piece.hp == null ? t.hp : piece.hp, k = Math.max(0, Math.min(1, shown / t.max_hp)), real = Math.max(0, Math.min(1, t.hp / t.max_hp)); c.fillStyle = "rgba(0,0,0,.7)"; c.fillRect(head[0] - w / 2 - 1, head[1] - h - 1, w + 2, h + 2); c.fillStyle = k > 0.5 ? "#7da05a" : k > 0.25 ? "#c9a03c" : "#d0603f"; c.fillRect(head[0] - w / 2, head[1] - h, w * k, h);
+      const cell = Math.hypot(side[0] - foot[0], side[1] - foot[1]), flat = FLAT_TOKENS.has(t.kind) || isDown(t), fig = piece.fig, at = fig ? piece.group.position : null, head = spot(at ? at.x : cx, low + (fig ? fig.height + 0.06 : flat ? 0.1 : 1.08 * s), at ? at.z : cz); // (over the figure, wherever a lunge has taken it)
+      if (t.hp != null && t.max_hp && head) { const w = Math.min(cell * 0.7 * s, 64 + 26 * s), h = Math.max(3, Math.min(8, cell * 0.085)), shown = piece.hp == null ? t.hp : piece.hp, k = Math.max(0, Math.min(1, shown / t.max_hp)), real = Math.max(0, Math.min(1, t.hp / t.max_hp)); c.fillStyle = "rgba(0,0,0,.7)"; c.fillRect(head[0] - w / 2 - 1, head[1] - h - 1, w + 2, h + 2); c.fillStyle = k > 0.5 ? "#7da05a" : k > 0.25 ? "#c9a03c" : "#d0603f"; c.fillRect(head[0] - w / 2, head[1] - h, w * k, h);
         if (k > real + 0.004 && now >= (piece.holdHp || 0)) { c.fillStyle = "#f6e3c0"; c.fillRect(head[0] - w / 2 + w * real, head[1] - h, w * (k - real), h); } }
       if (fig && head) { // what the picture shows for heroes: hurt, and any conditions
         const r = Math.max(4, cell * 0.12), up = head[1] - r * (t.hp != null ? 2.4 : 1.2), conds = (t.conditions || []).map((q) => String(q).replace(/\s+[+\u2212-]\d+\s*AC$/, "")), n = Math.min(4, conds.length);
@@ -824,7 +837,7 @@ export class Map3D {
           c.fillStyle = "#fff"; c.font = `700 ${r * 1.3}px 'Alegreya Sans', sans-serif`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText(i === 3 && conds.length > 4 ? "+" : conds[i][0].toUpperCase(), bx, up + r * 0.05);
         }
       }
-      if (v.opts.showLabels !== false && cell > 30) tag(String(t.display), foot[0], foot[1] + cell * 0.24, Math.max(11, Math.min(17, cell * 0.24)));
+      if (v.opts.showLabels !== false && cell > 30) tag(String(t.display), foot[0], foot[1] + cell * (0.12 + 0.3 * s * Math.sin(Math.max(0.35, this.cam.tilt))), Math.max(11, Math.min(17, cell * 0.24)));
     }
     if (v.ruler && m) { const [a, b] = v.ruler, n = Math.max(Math.abs(Math.floor(b[0]) - Math.floor(a[0])), Math.abs(Math.floor(b[1]) - Math.floor(a[1]))), up = this.land.feet(b[0], b[1]) - this.land.feet(a[0], a[1]), at = spot(b[0], 0, b[1]); if (at) tag(n * m.scale_value + " " + m.scale_unit + (up ? ", " + Math.abs(up) + (up > 0 ? " up" : " down") : ""), at[0] + 34, at[1] - 34, 16, "rgba(20,16,12,.9)"); }
     for (const f of v.fx) {
