@@ -7,8 +7,8 @@
 
    look = { body: { tall, w, chest, waist, belly, hip, arm, leg, neck, head, hunch, soft }, skin, face: {...}, hair: {...}, beard: {...},
      ears, top, legs, boots, gloves, belt, armor, cloak, hood, scarf, helm, pack..., R: { at, dir, item }, L: {...}, feet, manner, extra } */
-import { add, along, blend, clamp, cross, curve, dice, dot, ease, len, lerp, norm, rgb, shade, sub } from "./clay3d.js?v=211";
-import { GEAR } from "./gear3d.js?v=211";
+import { add, along, blend, clamp, cross, curve, dice, dot, ease, len, lerp, norm, rgb, shade, sub } from "./clay3d.js?v=212";
+import { GEAR } from "./gear3d.js?v=212";
 
 const PI = Math.PI, SIDES = [["R", -1], ["L", 1]];
 const g = (x, s) => Math.exp(-x * x / (2 * s * s));
@@ -182,10 +182,10 @@ const x0 = (p) => p[0];
 function ears(P, F) {
   const { f, L, H, HH } = P, e = L.ears || "round"; if (e === "none") return; const o = typeof e === "object" ? e : { kind: e }, kind = o.kind || "round";
   // an ear is a leaf: wide in the middle, cupped forward; long ones sweep out
-  const shape = { round: { l: 0.23, w: 0.075, dir: [0.35, 1, -0.32], at: [0.355, 0.36, -0.05] }, point: { l: 0.42, w: 0.075, dir: [0.42, 1, -0.55], at: [0.355, 0.38, -0.05], tip: 1 }, goblin: { l: 0.95, w: 0.17, dir: [1, 0.16, -0.32], at: [0.31, 0.47, -0.06], tip: 1, droop: 0.32 }, wolf: { l: 0.44, w: 0.14, dir: [0.32, 1, -0.12], at: [0.23, 0.82, -0.06], tip: 1 } }[kind], l = o.l || shape.l, w = o.w || shape.w, d = norm(shape.dir), droop = o.droop == null ? shape.droop || 0 : o.droop;
-  for (const [, s] of SIDES) { const m = (v) => [v[0] * s, v[1], v[2]], N = 9, G = [], facing = norm(m(kind === "wolf" ? [0.25, 0.1, 1] : kind === "goblin" ? [0.1, 0.35, 1] : [0.8, 0, 0.75]));
-    for (let i = 0; i <= N; i++) { const t = i / N, c = add(add(m(shape.at), m(d), l * t), [0, -droop * t * t, 0]), across = norm(cross(facing, m(d))), wid = w * (shape.tip ? Math.pow(Math.sin(PI * Math.pow(0.12 + t * 0.88, 0.72)), 0.9) : Math.sqrt(Math.max(0.0, Math.sin(PI * (0.1 + t * 0.9))))) + 0.004, row = []; for (let j = 0; j <= 6; j++) { const u = j / 3 - 1; row.push(H(...add(add(c, across, u * wid), facing, (u * u - 0.45) * wid * 0.55))); } G.push(row); }
-    const inC = o.inner || blend(shade(L.skin, 0.72), "#8a4238", 0.25), paint = (i, j) => (j === 0 || j === 6 || i === N ? L.furC || L.skin : Math.abs(j - 3) < 2 ? inC : blend(L.skin, inC, 0.4));
+  const shape = { round: { l: 0.23, w: 0.075, dir: [0.35, 1, -0.32], at: [0.355, 0.36, -0.05] }, point: { l: 0.42, w: 0.075, dir: [0.42, 1, -0.55], at: [0.355, 0.38, -0.05], tip: 1 }, goblin: { l: 0.95, w: 0.17, dir: [1, 0.16, -0.32], at: [0.31, 0.47, -0.06], tip: 1, droop: 0.32 }, wolf: { l: 0.44, w: 0.14, dir: [0.32, 1, -0.12], at: [0.23, 0.82, -0.06], tip: 1 }, cat: { l: 0.39, w: 0.17, dir: [0.3, 1, -0.05], at: [0.225, 0.885, -0.02], tip: 1 } }[kind], l = o.l || shape.l, w = o.w || shape.w, d = norm(shape.dir), droop = o.droop == null ? shape.droop || 0 : o.droop;
+  for (const [, s] of SIDES) { const m = (v) => [v[0] * s, v[1], v[2]], N = 9, G = [], facing = norm(m(kind === "wolf" || kind === "cat" ? [0.25, 0.1, 1] : kind === "goblin" ? [0.1, 0.35, 1] : [0.8, 0, 0.75]));
+    for (let i = 0; i <= N; i++) { const t = i / N, c = add(add(m(shape.at), m(d), l * t), [0, -droop * t * t, 0]), across = norm(cross(facing, m(d))), wid = w * (kind === "cat" ? Math.pow(1 - t, 0.75) : shape.tip ? Math.pow(Math.sin(PI * Math.pow(0.12 + t * 0.88, 0.72)), 0.9) : Math.sqrt(Math.max(0.0, Math.sin(PI * (0.1 + t * 0.9))))) + 0.004, row = []; for (let j = 0; j <= 6; j++) { const u = j / 3 - 1; row.push(H(...add(add(c, across, u * wid), facing, (u * u - 0.45) * wid * 0.55))); } G.push(kind === "cat" ? row.reverse() : row); }
+    const inC = o.inner || blend(shade(L.skin, 0.72), "#8a4238", 0.25), paint = (i, j) => (j === 0 || j === 6 || i === N ? L.furC || L.skin : Math.abs(j - 3) < 2 ? inC : blend(kind === "cat" ? L.furC || L.skin : L.skin, inC, 0.4));
     f.grid(G, { c: paint, inside: true, lining: L.furC || L.skin, thick: 0.014 * HH * (kind === "goblin" ? 1.4 : 1), edge: L.furC || L.skin, mat: L.furry ? "fur" : "skin", w: kind === "goblin" || kind === "wolf" ? "head" : "head" });
     if (o.ring) f.in("head", () => f.ring(H(...add(add(m(shape.at), m(d), l * 0.72), [0, -droop * 0.52 - w * 0.75, 0.02])), 0.035 * HH, 0.009 * HH, o.ring, { mat: "metal", rot: [0, 0.4, 0] })); }
 }

@@ -1,7 +1,7 @@
 /* What characters carry. Each entry in GEAR draws one thing: in a hand (o.at is the grip, o.dir where it points)
    or on the body (o.at is where it hangs, o.a which way round the waist that is; packs place themselves).
    `is` on an entry says what anim3d.js should treat it as when its name isn't one of the usual ones. */
-import { add, blend, cross, curve, dot, len, lerp, norm, rgb, shade } from "./clay3d.js?v=211";
+import { add, blend, cross, curve, dot, len, lerp, norm, rgb, shade } from "./clay3d.js?v=212";
 
 const PI = Math.PI, STEEL = "#aab0b5", WOOD = "#6b4a2d", GRIP = "#42301f", BRASS = "#a98b4f";
 /** a direction across d, as near to `want` as it can be */
