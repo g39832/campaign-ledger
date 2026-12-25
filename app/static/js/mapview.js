@@ -225,6 +225,45 @@
       new ResizeObserver(() => this.resize()).observe(stage);
       this.bind();
       this.resize();
+      this.add3dSwitch();
+    }
+    /** The 3D button beside the zoom buttons. The 3D code (map3d.js) loads the first time it's used,
+        and each device remembers its choice. */
+    add3dSwitch() {
+      const zoom = this.stage.querySelector(".map-zoom");
+      if (!zoom) return;
+      const btn = document.createElement("button"), spin = document.createElement("button");
+      btn.type = spin.type = "button"; btn.className = spin.className = "icon-btn sm";
+      btn.id = "map-3d"; btn.textContent = "3D"; btn.title = "See the map as a 3D tabletop"; btn.setAttribute("aria-pressed", "false");
+      spin.id = "map-turn"; spin.title = "Turn the table"; spin.setAttribute("aria-label", "Turn the table"); spin.hidden = true;
+      spin.innerHTML = '<svg class="ico sm" aria-hidden="true"><use href="#i-refresh-cw"></use></svg>';
+      spin.addEventListener("click", () => this.three && this.three.turn(Math.PI / 4));
+      btn.addEventListener("click", () => this.set3d(!this.three, true));
+      zoom.prepend(btn, spin);
+      let on = null;
+      try { on = localStorage.getItem("map-3d"); } catch (e) { /* private window */ }
+      if (on === "1") this.set3d(true);
+    }
+    async set3d(on, asked) {
+      const btn = this.stage.querySelector("#map-3d"), spin = this.stage.querySelector("#map-turn");
+      const say = (text, kind) => window.L && L.toast && L.toast(text, kind || null, { ms: 7000 });
+      if (this.loading3d) return;
+      if (on && !this.three) {
+        this.loading3d = true; btn.disabled = true;
+        try {
+          const own = document.querySelector('script[src*="mapview.js"]').src, { Map3D } = await import(own.replace("mapview.js", "map3d.js"));
+          const three = new Map3D(this);
+          three.onLost = () => { this.set3d(false); say("The 3D view stopped on this device, so here's the flat map.", "error"); };
+          this.three = three;
+          if (asked) say(matchMedia("(pointer: coarse)").matches ? "One finger slides the table. Two fingers zoom, turn and tilt it." : "Drag the table to turn it, right-drag to slide it, scroll to zoom.");
+        } catch (e) { on = false; if (asked) say("This device can't show the 3D map. The flat map still works.", "error"); }
+        this.loading3d = false; btn.disabled = false;
+      } else if (!on && this.three) { const t = this.three; this.three = null; t.dispose(); }
+      if (asked) try { localStorage.setItem("map-3d", this.three ? "1" : "0"); } catch (e) { /* private window */ }
+      btn.textContent = this.three ? "2D" : "3D"; btn.title = this.three ? "Back to the flat map" : "See the map as a 3D tabletop";
+      btn.setAttribute("aria-pressed", String(!!this.three)); btn.classList.toggle("is-on", !!this.three); spin.hidden = !this.three;
+      if (this.opts.on3d) this.opts.on3d();
+      this.draw();
     }
     resize() {
       const r = this.stage.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
@@ -539,6 +578,7 @@
     }
     fit() {
       if (!this.map || !this.w) return;
+      if (this.three) this.three.fit();
       const { W, H } = this.worldSize();
       const s = Math.min(this.w / W, this.h / H) * 0.94;
       this.view = { s, tx: (this.w - W * s) / 2, ty: (this.h - H * s) / 2 };
@@ -546,6 +586,7 @@
       this.draw();
     }
     zoom(f, cx, cy) {
+      if (this.three) { this.three.zoom(f); return; }
       cx = cx ?? this.w / 2; cy = cy ?? this.h / 2;
       const s = Math.max(0.08, Math.min(8, this.view.s * f));
       const k = s / this.view.s;
@@ -554,10 +595,13 @@
     }
     toWorld(px, py) { return [(px - this.view.tx) / this.view.s, (py - this.view.ty) / this.view.s]; }
     toCell(px, py) {
+      if (this.three) return this.three.toCell(px, py);
       const [wx, wy] = this.toWorld(px, py), m = this.map;
       return [(wx - m.offset_x) / m.cell_px, (wy - m.offset_y) / m.cell_px];
     }
     tokenAt(px, py) {
+      const piece = this.three ? this.three.tokenAt(px, py) : undefined;
+      if (piece !== undefined) return piece;
       const [cx, cy] = this.toCell(px, py);
       for (let i = this.tokens.length - 1; i >= 0; i--) {
         const t = this.tokens[i];
@@ -656,6 +700,7 @@
       ctx.restore();
     }
     draw() {
+      if (this.three) { this.three.invalidate(); return; }
       const ctx = this.ctx, m = this.map, dpr = window.devicePixelRatio || 1;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, this.w, this.h);
@@ -2235,7 +2280,7 @@
           }
           this.drag = { pan: true, start: p, view0: { ...this.view } };
         } else if (tool === "pan") {
-          this.drag = { pan: true, start: p, view0: { ...this.view } };
+          this.drag = { pan: true, slide: true, start: p, view0: { ...this.view } };
         } else if (tool === "measure") {
           const cell = this.toCell(...p); this.drag = { measure: true }; this.ruler = [cell, cell];
         } else if (tool === "ping") {
@@ -2272,9 +2317,12 @@
         if (!d) return;
         if (d.pinch && this.pointers.size === 2) {
           const [a, b] = [...this.pointers.values()];
+          if (this.three) { this.three.pinch(d, a, b); return; }
           const dist = Math.hypot(a[0] - b[0], a[1] - b[1]), mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
           const s = Math.max(0.08, Math.min(8, d.s0 * dist / d.d0)), k = s / d.view0.s;
           this.view = { s, tx: mid[0] - (d.mid[0] - d.view0.tx) * k, ty: mid[1] - (d.mid[1] - d.view0.ty) * k };
+        } else if (d.pan && this.three) {
+          this.three.drag(d, p, e.pointerType === "touch");
         } else if (d.pan) {
           this.view = { ...d.view0, tx: d.view0.tx + p[0] - d.start[0], ty: d.view0.ty + p[1] - d.start[1] };
         } else if (d.token) {

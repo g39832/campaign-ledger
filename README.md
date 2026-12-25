@@ -148,6 +148,7 @@ A damage roll never changes HP by itself. Its history entry gets an **Apply N to
   * **Area** places spell areas: circles, cones, lines and cubes. There are quick sizes for Fireball, Burning Hands, Lightning Bolt and more, plus damage-type colours. The squares an area covers light up, and the sidebar lists who's inside. Drag an area to move it, turn cones and lines, or hide one from players.
   * **Terrain** paints walls, water, difficult ground, pits, doors, bushes, grass, sand, stone, wood, lava, ice, rubble, trees and furniture.
   * **Marker** drops a marker that starts hidden.
+* **3D tabletop:** press **3D** beside the zoom buttons to see the map as a tabletop, with raised walls, doors, furniture, trees, machines and standing pieces. Every tool works the same. Drag the table to turn it, right-drag (or the Pan tool) to slide it, scroll to zoom; on a touch screen one finger slides and two fingers zoom, turn and tilt. **2D** goes back. Each device remembers its own choice, and nothing on the map is changed by it. A map that is only an uploaded picture stays flat until you paint walls on it with **Terrain**. The code is `app/static/js/map3d.js`; `vendor/three-188.js` is Three.js (MIT), bundled from `three-entry.txt` with esbuild.
 * **Ready-made maps:** on the Battle maps page, start from a tavern, cave, forest road, dungeon, river crossing, arena, ship deck or crypt.
 * **Effects:** tokens show condition badges, floating damage and heal numbers, and a pulse on whoever's turn it is.
 * **Zoom:** scroll wheel, pinch, or the + / − / fit buttons.

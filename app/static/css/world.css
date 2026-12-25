@@ -170,3 +170,6 @@ input.w-title { padding: 2px 8px; }
 @media (max-width: 900px) { .mainnav a.nav-wide { display: none; } .nav-more .nav-narrow { display: flex; } }
 /* on a tablet the HP buttons ran past the edge of their box: give them their own row */
 @media (min-width: 701px) and (max-width: 1100px) { .vitals .hp-quick { grid-column: 1 / -1; grid-row: auto; justify-self: start; } .vitals .hpbar { max-width: 100%; } }
+
+/* the 3D map switch */
+#map-3d { font: 700 .8rem var(--sans); } #map-3d.is-on { background: var(--brass-soft); color: var(--text); } #map-turn[hidden] { display: none; }

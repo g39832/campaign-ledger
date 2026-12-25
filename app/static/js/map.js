@@ -41,6 +41,7 @@
         () => toast("Marker placed (hidden from players). Rename it or change it to a trap on the right.", "ok"));
     },
     canEditShapes: true,
+    on3d: () => { if (view.tool === "select") $("#hint").textContent = hintFor("select"); },
     onPing: (x, y) => { api("POST", "/api/maps/" + MID + "/ping", { x, y }).then((d) => view.setPings(d.pings)).catch((e) => toast(e.message, "error")); if (window.FX) FX.sound("ping"); },
     onArea: (a) => run("POST", "/api/maps/" + MID + "/shapes", { kind: a.kind, x: a.x, y: a.y, size: a.size, width: a.width, dir: a.dir, color: a.color, label: a.label, hidden: a.hidden },
       (d) => { view.selectedShape = d.shape_id; renderAreas(); if (window.FX) FX.sound("hit"); }),
@@ -419,6 +420,7 @@
   });
 
   // ---- tools ---------------------------------------------------------------------------
+  const hintFor = (t) => (t === "select" && view.three ? "Drag pieces to move them. Drag the table to turn it, right-drag to slide it. Scroll or pinch to zoom." : HINTS[t]);
   const HINTS = {
     select: "Drag tokens to move them. Drag empty space to pan. Scroll or pinch to zoom.",
     pan: "Drag to pan. Scroll or pinch to zoom.",
@@ -438,7 +440,7 @@
     if (t !== "select" && t !== "aim" && aim) { aim = null; view.aim = null; renderSelected(); }
     view.tool = t;
     $$("[data-tool]").forEach((b) => { b.classList.toggle("is-on", b.dataset.tool === t); b.setAttribute("aria-pressed", b.dataset.tool === t); });
-    $("#hint").textContent = HINTS[t];
+    $("#hint").textContent = hintFor(t);
     const brushy = ["reveal", "conceal", "paint"].includes(t);
     $("#brush-panel").hidden = !brushy;
     $("#terrain-palette").hidden = t !== "paint";

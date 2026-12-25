@@ -1,3 +1,4 @@
+import mimetypes
 import os
 import time
 
@@ -11,6 +12,7 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def create_app(config=None):
+    mimetypes.add_type("text/javascript", ".js")  # some Windows PCs call .js plain text, and browsers then refuse to load the 3D map
     app = Flask(__name__)
     data_dir = os.environ.get("DND_TRACKER_DATA", os.path.join(BASE_DIR, "data"))
     app.config.update(
