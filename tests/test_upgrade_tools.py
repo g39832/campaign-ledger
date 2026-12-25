@@ -5,6 +5,7 @@ import sqlite3
 
 import pytest
 
+from app.db import SCHEMA_VERSION
 from app import create_app
 from app.encounter_builder import difficulty
 
@@ -222,7 +223,7 @@ def test_migration_from_26_changes_no_existing_row(data_dir):
     for _ in range(2):  # and opening it again does nothing more
         app = create_app({"DATA_DIR": data_dir, "TESTING": True})
     db = sqlite3.connect(app.config["DATABASE"])
-    assert db.execute("PRAGMA user_version").fetchone()[0] == 27
+    assert db.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
     assert db.execute("SELECT id, title, body, created_at FROM journal_entries").fetchall() == before
     db.close()
     assert app.test_client().get("/world").status_code == 200

@@ -45,7 +45,7 @@ PAPERS = {
          "Engineers (loyal list only) report to the launch bay.\n\nNOBODY goes near Unit H unless Mr. Voss is there."),
         ("Delivery slip",
          "DELIVERED TO: launch bay, level 4\n\n1 x face casting, iron, made from the photograph supplied\n"
-         "1 x shield, recovered, to be welded to the left arm\n\nSigned for: S. Voss\n\n"
+         "1 x claw, three-fingered, steel, for the left arm\n\nSigned for: S. Voss\n\n"
          "(In pencil, underneath:) make the jaw stubborn. like his.")],
     2: [("Engineer's diary",
          "Day 40. The boss talks to it. Not the way you talk to a machine. He tells it about fishing trips.\n\n"

@@ -173,7 +173,7 @@ def test_the_robot_is_built_from_harlans_moves():
     from app.prison_monsters import SILO_NAMES, TACTICS
     r = BY_NAME[SILO.ROBOT]
     assert r["boss"] and r["has_phase2"] and r["legendary_resistance"] == 2 and r["creature_type"].startswith("Huge")
-    for move in ("Smash", "Stunning Smash", "Earth Shattter", "Shield Bash", "Rally"):
+    for move in ("Smash", "Stunning Smash", "Earth Shattter", "Claw Crush", "Rally"):
         assert move in r["attacks"] + r["spells"] + r["legendary"], move
     assert all(n in TACTICS for n in SILO_NAMES)
 
@@ -292,3 +292,39 @@ def test_no_healing_items_anywhere_in_the_silo(api, joined, tmp_path):
     for kind, loot, added in conn.execute("SELECT kind, loot, added FROM chests"):
         assert kind == "silo"
         assert all(i["type"] != "med" for i in json.loads(loot or "[]") + json.loads(added))
+
+
+def test_v28_swaps_the_robots_shield_for_a_claw_and_nothing_else(tmp_path):
+    import json
+    import sqlite3
+    from app import db as DB
+    path = tmp_path / "old.sqlite3"
+    (tmp_path / "uploads").mkdir()
+    DB.migrate(str(path))
+    conn = sqlite3.connect(path)
+    conn.execute("PRAGMA foreign_keys = OFF")
+
+    def put(table, row):
+        cols = {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
+        row = {k: v for k, v in dict(row, created_at="x", updated_at="x").items() if k in cols}
+        conn.execute(f"INSERT INTO {table} ({','.join(row)}) VALUES ({','.join('?' * len(row))})", tuple(row.values()))
+    bash = "Shield Bash: +9 to hit, 2d8+4 bludgeoning damage"
+    words = {"traits": "Built in His Image. A face cast in iron, Harlan's shield welded to its left arm, and more.", "legendary": bash,
+             "loot": "Harlan's shield, still welded to the arm (the DM decides if it comes free), and the core."}
+    put("creatures", dict(words, uid="a", name="Ironclad Harlan", max_hp=380, ac=17, portrait="silo-ironclad-harlan.png"))
+    put("creatures", {"uid": "b", "name": "Harlan Voss", "max_hp": 50, "ac": 15, "legendary": bash})
+    for uid, name in (("c", "Ironclad Harlan"), ("d", "Riot Suppressor")):
+        put("combatants", {"uid": uid, "encounter_id": 1, "kind": "enemy", "name": name, "max_hp": 9, "current_hp": 7, "ac": 15, "statblock": json.dumps(words)})
+    conn.execute("PRAGMA user_version = 27")
+    conn.commit()
+    conn.close()
+    DB.migrate(str(path))
+    conn = sqlite3.connect(path)
+    got = {r[0]: r[1:] for r in conn.execute("SELECT name, traits, legendary, loot, portrait FROM creatures")}
+    robot = got["Ironclad Harlan"]
+    assert "shield" not in " ".join(robot[:3]).lower() and robot[1] == bash.replace("Shield Bash", "Claw Crush")
+    assert robot[3] == "silo-ironclad-harlan-claw.png" and (tmp_path / "uploads" / robot[3]).exists()
+    assert got["Harlan Voss"][1] == bash  # the man keeps his shield
+    fights = {n: (hp, json.loads(sb)) for n, hp, sb in conn.execute("SELECT name, current_hp, statblock FROM combatants")}
+    assert "shield" not in json.dumps(fights["Ironclad Harlan"]).lower() and fights["Ironclad Harlan"][0] == 7
+    assert fights["Riot Suppressor"][1] == words

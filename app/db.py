@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 
 from flask import current_app, g
 
-SCHEMA_VERSION = 27
+SCHEMA_VERSION = 28
 
 MIGRATIONS = {
     1: """
@@ -470,6 +470,8 @@ MIGRATIONS = {
     else conn.execute("ALTER TABLE encounters ADD COLUMN test_room TEXT NOT NULL DEFAULT ''"),
     # v27 (2026-12-24): the world database, roll tables, homebrew and level history (app/schema_world.py).
     27: lambda conn: importlib.import_module(".schema_world", __package__).migrate(conn),
+    # v28 (2026-12-25): Ironclad Harlan has a claw instead of a shield, also on the one already made.
+    28: lambda conn: importlib.import_module(".prison_monsters", __package__).shield_to_claw(conn),
 }
 
 

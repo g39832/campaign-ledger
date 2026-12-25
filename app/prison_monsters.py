@@ -248,8 +248,8 @@ SILO_MONSTERS = [
        immunities="poison, psychic", condition_immunities="poisoned, charmed, frightened",
        senses="darkvision 60 ft., passive Perception 10"),
     # The silo's last fight (2026-11-16, Grayson): Steven rebuilt his son Harlan as a giant robot. It fights
-    # with Harlan's own moves made huge (Smash, Stunning Smash, Earth Shattter, shield bash, Rally) plus
-    # rockets and a core beam. Scaled like the Director (Lux, Moni, Yamato and Gnocchi at levels 4-5 with
+    # with Harlan's own moves made huge (Smash, Stunning Smash, Earth Shattter, Rally) plus a steel claw
+    # for a left hand (no shield since 2026-12-25), rockets and a core beam. Scaled like the Director (Lux, Moni, Yamato and Gnocchi at levels 4-5 with
     # Zephyra at 15): lots of HP, +7 to hit, two legendary resistances, a nastier phase 2.
     # Steven himself does NOT fight: app/silo.py puts him on his gantry as a story token.
     _boss(_m("Ironclad Harlan", "Huge construct, lawful neutral", "12", 380, 17, "30 ft.", (24, 9, 22, 6, 12, 10), [
@@ -258,8 +258,8 @@ SILO_MONSTERS = [
         "Earth Shattter: +7 to hit, 4d10 bludgeoning damage, Prone 1 rounds, 30 ft radius, 4 turn cooldown, look quake",
         "Rocket Barrage: +7 to hit, 3d8 fire damage, 15 ft radius, range 90, 2 turn cooldown, look flames",
         "Core Beam: +7 to hit, 6d8 radiant damage, 60 ft line, 5 turn cooldown, look laser",
-    ], traits=["Built in His Image. A twenty-foot steel giant with Harlan Voss's face cast in iron, Harlan's shield "
-               "welded to its left arm, and every move Harlan had, copied from memory and made huge.",
+    ], traits=["Built in His Image. A twenty-foot steel giant with Harlan Voss's face cast in iron, a "
+               "three-fingered steel claw for a left hand, and every move Harlan had, copied from memory and made huge.",
                "Steven's Last Project. Project IRONCLAD, unit H. It guards the launch bay until the missiles fly.",
                "Voice Box (DM). Now and then it speaks in a recording of Harlan's voice: \"Dad? Is it time yet?\"",
                "Doesn't Hurt Steven. It never aims at Steven Voss, and it steps between him and anyone chasing him.",
@@ -270,11 +270,11 @@ SILO_MONSTERS = [
        senses="darkvision 120 ft., passive Perception 14", languages="understands Common; speaks only in Harlan's recorded voice"),
         boss=True, tagline="Steven rebuilt his son. In steel.", legendary_per_round=2, legendary_resistance=2, has_phase2=True,
         spells="Rally: heal 3d10+10, 4 turn cooldown, look holy\nLaunch Drones: summon 2 Voss Sentry Drone, 4 at once, 3 turn cooldown",
-        legendary="Shield Bash: +7 to hit, 2d8+4 bludgeoning damage, Prone 1 rounds, 1 turn cooldown, look punch",
+        legendary="Claw Crush: +7 to hit, 2d8+4 bludgeoning damage, Prone 1 rounds, 1 turn cooldown, look punch",
         phase2="Grief Engine: +8 to hit, 4d10+6 bludgeoning damage, Shocked 1 rounds, push 20 ft, reach 15 ft, look punch\n"
                "Fault Line: +8 to hit, 6d10 bludgeoning damage, Prone 1 rounds, 40 ft radius, 3 turn cooldown, look quake\n"
                "Steam Vent: +8 to hit, 4d8 fire damage, Shocked 1 rounds, push 15 ft, 20 ft cone, range 0, 2 turn cooldown, look flames",
-        loot="Harlan's shield, still welded to the arm (the DM decides if it comes free), and the robot's core: Project IRONCLAD unit H."),
+        loot="The robot's steel claw (the DM decides if it comes free), and the robot's core: Project IRONCLAD unit H."),
 ]
 SILO_NAMES = [m["name"] for m in SILO_MONSTERS]
 
@@ -679,7 +679,7 @@ def draw(name, size=256):
             box(28 + i * 12, 70, 34 + i * 12, 76, (240, 170, 30, 255) if i % 2 == 0 else (30, 30, 30, 255))
         box(62, 14, 74, 22, (150, 60, 40, 255), steel, 2)                  # missile pod
     elif name == "Ironclad Harlan":
-        # a giant iron head and shoulders: Harlan's face cast in steel, his shield on the left arm
+        # a giant iron head and shoulders: Harlan's face cast in steel, a steel claw on the left arm
         box(14, 60, 86, 96, (92, 86, 78, 255), steel, 8)                   # shoulders
         for xx in (22, 78):
             circ(xx, 70, 3, (50, 46, 42, 255))
@@ -691,8 +691,10 @@ def draw(name, size=256):
         line([(42, 54), (58, 54)], (60, 56, 50, 255), 3)                     # set jaw
         for yy in (44, 52, 60):
             circ(31, yy, 1.5, (60, 56, 50, 255)); circ(69, yy, 1.5, (60, 56, 50, 255))   # weld seams
-        d.polygon(P([(2, 62), (22, 56), (24, 92), (8, 98), (2, 90)]), fill=(120, 60, 40, 255), outline=(220, 180, 90, 255))  # Harlan's shield
-        circ(13, 76, 5, (220, 180, 90, 255))
+        for tip, a, b in (((24, 46), (7, 62), (14, 68)), ((32, 62), (18, 60), (22, 69)), ((30, 84), (16, 84), (22, 76))):
+            d.polygon(P([a, tip, b]), fill=(197, 204, 211, 255), outline=(50, 46, 42, 255))                        # the claw's three fingers
+        circ(14, 74, 11, (69, 63, 58, 255), (216, 174, 86, 255))
+        circ(14, 74, 4, (255, 150, 40, 255))
         box(46, 66, 54, 74, (255, 150, 40, 230), (120, 60, 20, 255), 2)     # glowing core
     else:
         circ(50, 50, 20, steel)
@@ -711,9 +713,47 @@ def remove_basic_portraits(conn):
     conn.execute(f"UPDATE creatures SET portrait = NULL WHERE portrait IS NOT NULL AND name NOT IN ({marks})", STORY_PORTRAITS)
 
 
+CLAW_PICTURE = "silo-ironclad-harlan-claw.png"
+SHIELD_TO_CLAW = (
+    ("Harlan's shield welded to its left arm", "a three-fingered steel claw for a left hand"),
+    ("Shield Bash:", "Claw Crush:"),
+    ("Harlan's shield, still welded to the arm", "The robot's steel claw"),
+)
+
+
+def shield_to_claw(conn):
+    """v28: Ironclad Harlan has a steel claw, not a shield: the one in the library, any in a fight, its
+    picture, and the silo's delivery slip. Only those words change, so the DM's own numbers stay."""
+    import os
+
+    def fix(text):
+        for a, b in SHIELD_TO_CLAW:
+            text = text.replace(a, b)
+        return text
+    for row in conn.execute("SELECT id, traits, legendary, loot FROM creatures WHERE name = 'Ironclad Harlan'").fetchall():
+        conn.execute("UPDATE creatures SET traits = ?, legendary = ?, loot = ? WHERE id = ?", (*(fix(str(v or "")) for v in tuple(row)[1:]), row[0]))
+    for row in conn.execute("SELECT id, statblock FROM combatants WHERE name LIKE 'Ironclad Harlan%' AND kind = 'enemy'").fetchall():
+        conn.execute("UPDATE combatants SET statblock = ? WHERE id = ?", (fix(row[1] or "{}"), row[0]))
+    old, new = "1 x shield, recovered, to be welded to the left arm", "1 x claw, three-fingered, steel, for the left arm"
+    conn.execute("UPDATE chests SET loot = replace(loot, ?, ?) WHERE loot LIKE '%1 x shield, recovered%'", (old, new))
+    conn.execute("UPDATE handouts SET body = replace(body, ?, ?) WHERE body LIKE '%1 x shield, recovered%'", (old, new))
+    if conn.execute("SELECT 1 FROM creatures WHERE portrait = 'silo-ironclad-harlan.png'").fetchone():
+        uploads = os.path.join(os.path.dirname(conn.execute("PRAGMA database_list").fetchone()[2]), "uploads")
+        try:
+            pic = portrait_file(uploads, "Ironclad Harlan")
+        except OSError:
+            return  # no pictures folder here: the old picture stays
+        conn.execute("UPDATE creatures SET portrait = ? WHERE portrait = 'silo-ironclad-harlan.png'", (pic,))
+
+
 def portrait_file(upload_dir, name):
     """Make the picture once (data/uploads/prison-<name>.png) and return its file name."""
     import os
+    if name == "Ironclad Harlan":
+        fn = CLAW_PICTURE  # redrawn without the shield: a new file name, so nobody sees the old one
+        if not os.path.exists(os.path.join(upload_dir, fn)):
+            draw("Ironclad Harlan").save(os.path.join(upload_dir, fn), "PNG", optimize=True)
+        return fn
     fn = ("lab-" if name in LAB_NAMES else "silo-" if name in SILO_NAMES else "prison-") + name.lower().replace(" ", "-") + ".png"
     path = os.path.join(upload_dir, fn)
     if not os.path.exists(path):
