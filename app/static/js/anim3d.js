@@ -4,7 +4,7 @@
 
    A pose is { bone: [x, y, z] turns in radians, off: [side, up, back], go: 0..1 of the way to the target,
    aim: how far the weapon is tipped forward (0 as it's held, 1.3 level) }. "hit" is when it lands, 0..1. */
-import * as T from "./vendor/three-188-2.js?v=210";
+import * as T from "./vendor/three-188-2.js?v=211";
 
 const REST = {};
 const M = (ms, hit, keys, o) => Object.assign({ ms, hit, keys }, o);

@@ -2,7 +2,7 @@
    plates, wood, earth, clay), worked out in the shader so there are no picture files. Every one of them also
    reads the light map: one small picture of the whole map with the light of every torch, lamp and lava square
    in it, and in its alpha how closed-in each spot is. That is what makes many lamps cheap. */
-import * as T from "./vendor/three-188-2.js?v=210";
+import * as T from "./vendor/three-188-2.js?v=211";
 
 /** One small picture of noise for every material: red is the noise, green is the same noise one layer up. (Working
  *  it out in each shader looks the same but makes the first map on a device take many seconds to get ready.) */
