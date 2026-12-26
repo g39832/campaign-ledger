@@ -7,7 +7,7 @@
    color/core: outer and inner color  speed: squares a second  arc: how high it lobs  size  trail: particles a second
    light: strength of its light  burst: particles when it lands  ring: a shock ring  mark: what it leaves on the
    ground  linger: ms that flames or frost stay  spikes: ice or rock pushed up  hold: ms a beam or ward lasts */
-import * as T from "./vendor/three-188-2.js?v=216";
+import * as T from "./vendor/three-188-2.js?v=217";
 
 export const SPELLS = {
   fire: { shape: "shot", color: "#ff6a1f", core: "#ffd890", speed: 9, arc: 0.35, size: 0.15, trail: 150, look: "flame", light: 9, burst: 46, ring: 0.9, mark: "scorch", linger: 1700, sound: "fire" },

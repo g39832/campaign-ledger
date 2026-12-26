@@ -1,7 +1,7 @@
-import { add, blend, curve, dice, lerp, norm, shade } from "./clay3d.js?v=216";
-import { tuft } from "./bodies3d.js?v=216";
-import { sleeve, trunk, legging, skirt, worn } from "./people3d.js?v=216";
-import { GEAR } from "./gear3d.js?v=216";
+import { add, blend, curve, dice, lerp, norm, shade } from "./clay3d.js?v=217";
+import { tuft } from "./bodies3d.js?v=217";
+import { sleeve, trunk, legging, skirt, worn } from "./people3d.js?v=217";
+import { GEAR } from "./gear3d.js?v=217";
 
 /* Steven Voss: young, tidy, a maker. Everything he wears he built: close black plates over a quilted suit, a
    tool harness, goggles he forgets are on his head, and one oversized glove that does his heavy lifting. */
@@ -87,7 +87,7 @@ export const CAST = {
     ...both("warhammer", { k: 1.4, tail: 0.29, c: "#8f959a", wood: "#8a6236" }, [-0.17, 0.66, 0.2], [0.1, 0.47, 0.235]), feet: WIDE, manner: { idle: "cheerful", walk: "bouncy" }, armor: { arm: { c: "#6e4327", mat: "leather", straps: "#4c2d1a" } },
     extra: (f, P) => { for (const S of ["R", "L"]) legging(P, S, 1.42, 1.9, { rows: 5, out: 0.011, c: (a, t) => shade("#6e4327", 0.85 + 0.2 * Math.sin(t * 22)), mat: "leather", thick: 0.006 }); const n = 9; for (let i = 0; i < n; i++) { const a = (i / (n - 1) - 0.5) * 2.1, r = P.torso(0.812, 0.017), p = [Math.sin(a) * r.rx * 1.02, 0.806 - 0.04 * Math.cos(a), r.at[2] + Math.cos(a) * (r.rz + 0.014)]; f.in("chest", () => { if (i === 4) f.tube([p, add(p, [0, -0.024, 0.008]), add(p, [0, -0.048, 0.004])].map((q, k) => ({ at: q, rx: [0.012, 0.0095, 0.001][k] })), { c: "#efe6cc", mat: "leather", seg: 7 }); else f.ball(p, 0.015, i % 2 ? "#a8622f" : "#d2b26a", { mat: "wood" }); }); } } },
   /** Yamato: a human gunslinger dressed all in black, who trusts a katana more than the gun on his belt. */
-  samurai: { seed: 24, skin: "#c0906c", body: { w: 1.04, waist: 0.92, leg: 1.0, arm: 1.0 }, face: { lips: 0.7, jaw: 1.02, chin: 1.1, cheek: 1.2, gaunt: 0.3, eyeC: "#4a3424", lid: 0.46, browTilt: 0.08, browC: "#1b1a1a", nose: 0.95, noseW: 0.9, scar: [[-0.2, 0.66], [-0.16, 0.5], [-0.19, 0.36]] }, hair: { style: "tail", c: "#1c1a1a", l: 0.55, tie: "#111111" }, helm: { kind: "cowboy", c: "#1e1d1f", band: "#3a3a3e", pin: "#b4b9bf", wide: 0.4, trim: "#3a383b" }, scarf: { c: "#2a292c" },
+  samurai: { seed: 24, skin: "#c0906c", body: { w: 1.04, waist: 0.92, leg: 1.0, arm: 1.0 }, face: { lips: 0.7, jaw: 1.02, chin: 1.1, cheek: 1.2, gaunt: 0.3, eyeC: "#4a3424", lid: 0.46, browTilt: 0.08, browC: "#1b1a1a", nose: 0.95, noseW: 0.9 }, hair: { style: "tail", c: "#1c1a1a", l: 0.55, tie: "#111111" }, helm: { kind: "cowboy", c: "#1e1d1f", band: "#3a3a3e", pin: "#b4b9bf", wide: 0.4, trim: "#3a383b" }, scarf: { c: "#2a292c" },
     top: { kind: "coat", c: "#1f1e21", trim: "#3d3b40", hem: 0.17, collar: true, vest: { c: "#2d2b2e", edge: "#55535a" }, buttons: "#b4b9bf", skirt: { open: 0.62, folds: 4, flare: 1.1, lining: "#38343a" } }, legs: { c: "#2b2a2e" }, boots: { c: "#1d1b1b", h: 1.35, toe: "#8b9096" }, gloves: { c: "#1d1b1b" }, belt: { c: "#38302b", h: 0.02, buckle: "#c3c8ce", hang: [[1.4, "holster", { c: "#2a2422", grip: "#d9ccb0" }], [-1.4, "sheath", { c: "#151416", trim: "#a3a9b2", len: 0.42 }]] },
     R: { at: [-0.215, 0.565, 0.23], dir: [-0.3, 0.75, 0.75], item: "katana", o: { len: 0.56, c: "#c4cbd6", wrap: "#1c1a1c" } }, L: { at: [0.25, 0.5, 0.14], open: "rest" }, feet: LOW, manner: { idle: "duelist", walk: "swagger" }, extra: (f, P) => spurs(f, P) },
   // --- the Moonpetals and the Unbounded
