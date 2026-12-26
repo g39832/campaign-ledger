@@ -12,13 +12,13 @@
    Joints: the shared bodies (rough, beast, mech...) name a bone for every part they make, so anim3d.js
    can swing an arm or bend a knee. Parts a model adds itself go to the closest sensible bone (guess). A
    model with no body of its own has just the "root" bone and moves in one piece. */
-import * as T from "./vendor/three-188-2.js?v=215";
+import * as T from "./vendor/three-188-2.js?v=216";
 
-import { CAST } from "./cast3d.js?v=215";
-import { add, blend, Clay, curve, lerp, shade } from "./clay3d.js?v=215";
-import { beast, casing, feathers, leather, mech, skull, tuft, wing } from "./bodies3d.js?v=215";
-import { heroLook, holding } from "./wardrobe3d.js?v=215";
-import { person } from "./people3d.js?v=215";
+import { CAST } from "./cast3d.js?v=216";
+import { add, blend, Clay, curve, lerp, shade } from "./clay3d.js?v=216";
+import { beast, casing, feathers, leather, mech, skull, tuft, wing } from "./bodies3d.js?v=216";
+import { heroLook, holding } from "./wardrobe3d.js?v=216";
+import { person } from "./people3d.js?v=216";
 
 /* ---- bodies ------------------------------------------------------------------------------- */
 

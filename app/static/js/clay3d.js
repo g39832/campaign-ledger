@@ -5,7 +5,7 @@
 
    tube() is the main tool: rings along a line, joined into a smooth surface. Clothes and armor are tubes
    made from the body's own rings, a little further out, so they fit whoever wears them. */
-import * as T from "./vendor/three-188-2.js?v=215";
+import * as T from "./vendor/three-188-2.js?v=216";
 
 /** What a part is made of; surface3d.js knows how each one takes the light. */
 export const MATS = { clay: 0, skin: 1, cloth: 2, leather: 3, metal: 4, wood: 5, hair: 6, eye: 7, fur: 8, iron: 9 };

@@ -12,13 +12,13 @@
 
    What happens in the fight comes in through show() (an attack or spell, from MapView.attackFx) and
    hpChanged(). A hit's flinch, number, HP bar and fall all wait for the moment it lands. */
-import * as T from "./vendor/three-188-2.js?v=215";
-import { Actor, MOVES, DEATH_MS } from "./anim3d.js?v=215";
-import { planAttack } from "./attacks3d.js?v=215";
-import { Effects, SPELLS, auraKinds } from "./effects3d.js?v=215";
-import { resolve as lightFor } from "./lighting3d.js?v=215";
-import { Land } from "./terrain3d.js?v=215";
-import { U, make, glow, water, lava, LightMap } from "./surface3d.js?v=215";
+import * as T from "./vendor/three-188-2.js?v=216";
+import { Actor, MOVES, DEATH_MS } from "./anim3d.js?v=216";
+import { planAttack } from "./attacks3d.js?v=216";
+import { Effects, SPELLS, auraKinds } from "./effects3d.js?v=216";
+import { resolve as lightFor } from "./lighting3d.js?v=216";
+import { Land } from "./terrain3d.js?v=216";
+import { U, make, glow, water, lava, LightMap } from "./surface3d.js?v=216";
 
 /* How much this device draws. fine: grain, shine and reflections; idle: breathing, drifting dust, flicker. */
 const QUALITY = {

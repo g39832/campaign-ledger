@@ -89,6 +89,7 @@ with sync_playwright() as p:
         pg.wait_for_timeout(200); r = pg.evaluate(MOVE, [ids[n], m, at]); pg.screenshot(path=f"{SHOTS_DIR}/act_{m}.png"); check(not r["bad"] and r["turned"] > 0.12, f"{n}: {m} ({r})"); pg.wait_for_timeout(1300)
     call("POST", f"/api/characters/{MADE[4]['id']}/hp", {"op": "damage", "amount": 40}); pg.wait_for_timeout(2500); look(pg, "Ravka", 5, 0.85, "act_injured")
     lean = pg.evaluate("(id) => __v.three.pieces.get(id).actor.by.chest.rotation.z", ids["Ravka"]); check(lean > 0.02, f"at half health they favour a side ({lean:.3f})")
+    gape = pg.evaluate("(id) => __v.three.pieces.get(id).actor.by.jaw.rotation.x", ids["Ravka"]); check(abs(gape) < 0.02, f"and keep their mouth shut: from above, an open one looks like a mustache ({gape:.3f})")
     call("POST", f"/api/characters/{MADE[4]['id']}/hp", {"op": "damage", "amount": 500}); pg.wait_for_timeout(1200); pg.screenshot(path=f"{SHOTS_DIR}/act_fall.png"); pg.wait_for_timeout(2500); pg.screenshot(path=f"{SHOTS_DIR}/act_down.png")
     check(pg.evaluate("(id) => { const q = __v.three.pieces.get(id); return q.down && q.actor.lying(performance.now()); }", ids["Ravka"]), "at death they fall and stay down")
     n = pg.evaluate("[__p0, __v.three.renderer.info.programs.length]"); check(n[1] <= n[0], f"none of it needed a new graphics program ({n})")

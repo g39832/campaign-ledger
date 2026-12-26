@@ -1,7 +1,7 @@
-import { add, blend, curve, dice, lerp, norm, shade } from "./clay3d.js?v=215";
-import { tuft } from "./bodies3d.js?v=215";
-import { sleeve, trunk, legging, skirt, worn } from "./people3d.js?v=215";
-import { GEAR } from "./gear3d.js?v=215";
+import { add, blend, curve, dice, lerp, norm, shade } from "./clay3d.js?v=216";
+import { tuft } from "./bodies3d.js?v=216";
+import { sleeve, trunk, legging, skirt, worn } from "./people3d.js?v=216";
+import { GEAR } from "./gear3d.js?v=216";
 
 /* Steven Voss: young, tidy, a maker. Everything he wears he built: close black plates over a quilted suit, a
    tool harness, goggles he forgets are on his head, and one oversized glove that does his heavy lifting. */

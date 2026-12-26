@@ -4,7 +4,7 @@
 
    A pose is { bone: [x, y, z] turns in radians, off: [side, up, back], go: 0..1 of the way to the target,
    aim: how far the weapon is tipped forward (0 as it's held, 1.3 level) }. "hit" is when it lands, 0..1. */
-import * as T from "./vendor/three-188-2.js?v=215";
+import * as T from "./vendor/three-188-2.js?v=216";
 
 const REST = {};
 const M = (ms, hit, keys, o) => Object.assign({ ms, hit, keys }, o);
@@ -188,16 +188,16 @@ const IDLE = {
   duelist: { look: 4.2, wide: 0.18, breathe: 0.7, shift: 0.5, habits: [h({ armR: [-0.12, 0, -0.1] }, { s: 2.2, beat: { handR: [0, 0.35, 0] }, n: 1 }), h({ head: [0.06, 0.45, 0], lids: [0.3, 0, 0] }, { s: 2.6 })] },
   curious: { look: 1.4, wide: 0.6, tempo: 1.3, bounce: 0.35, habits: [h({ head: [0.05, 0.25, 0.32], brow: [-0.1, 0, 0] }, { s: 2 }), h({ chest: [0.16, -0.2, 0], head: [0.05, -0.3, -0.2] }, { s: 2.2 })], often: 5 },
   regal: { look: 4.6, wide: 0.24, breathe: 0.7, shift: 0.5, pose: { head: [-0.05, 0, 0], chest: [-0.03, 0, 0] }, habits: [h({ armL: [-0.3, 0, 0.2], foreL: [-0.2, 0, 0], head: [-0.06, 0.2, 0] }, { s: 3 })] },
-  brute: { look: 3, breath: 0.8, breathe: 1.7, tempo: 0.8, shift: 1.5, habits: [h({ chest: [-0.1, 0, 0.05], armR: [0.12, 0, -0.16], armL: [0.1, 0, 0.16], head: [-0.08, 0, 0.2] }, { s: 2.4, beat: { chest: [0, 0.1, 0] }, n: 1 }), h({ head: [0.05, 0, -0.34] }, { s: 1.4 }), h({ armR: [-0.14, 0, 0], jaw: [0.12, 0, 0] }, { s: 1.8, beat: { armR: [0.08, 0, 0] }, n: 2 })] },
+  brute: { look: 3, breath: 0.8, breathe: 1.7, tempo: 0.8, shift: 1.5, habits: [h({ chest: [-0.1, 0, 0.05], armR: [0.12, 0, -0.16], armL: [0.1, 0, 0.16], head: [-0.08, 0, 0.2] }, { s: 2.4, beat: { chest: [0, 0.1, 0] }, n: 1 }), h({ head: [0.05, 0, -0.34] }, { s: 1.4 }), h({ armR: [-0.14, 0, 0] }, { s: 1.8, beat: { armR: [0.08, 0, 0] }, n: 2 })] },
   nervous: { look: 0.9, wide: 0.65, breath: 1.7, tempo: 1.9, pose: { chest: [0.07, 0, 0], brow: [-0.07, 0, 0] }, habits: [h({ chest: [0.05, 0.4, 0], head: [0, 0.6, 0], brow: [-0.08, 0, 0] }, { s: 1.1 }), h({ armL: [-0.25, -0.1, 0] }, { s: 1.5, beat: { handL: [0.2, 0, 0] }, n: 5 })], often: 4.5 },
   guard: { look: 3.4, wide: 0.55, shift: 0.6, breathe: 0.8, habits: [h({ chest: [-0.05, 0, 0], off: [0, 0.006, 0] }, { s: 1.6 }), h({ chest: [0, 0.22, 0], head: [0, 0.45, 0] }, { s: 3 }), h({ armL: [-0.1, 0, 0.05], head: [0.16, 0.2, 0] }, { s: 1.8 })] },
   mage: { look: 3, wide: 0.28, breathe: 0.9, habits: [h({ armR: [-0.14, 0, 0], head: [-0.16, -0.3, 0] }, { s: 3 }), h({ armL: [-0.35, 0, 0.05], foreL: [-0.15, 0, 0], head: [0.12, 0.25, 0], lids: [0.2, 0, 0] }, { s: 3.2, beat: { handL: [0, 0.35, 0.2] }, n: 2 })] },
-  feral: { look: 1.2, wide: 0.5, breath: 1.5, breathe: 1.6, shift: 1.4, tail: 1.5, pose: { chest: [0.05, 0, 0] }, habits: [h({ head: [0.22, 0.2, 0.2], chest: [0.12, 0, 0], jaw: [0.25, 0, 0] }, { s: 1.8, beat: { head: [0.05, 0, 0.1] }, n: 4 }), h({ armR: [-0.25, 0, -0.1], armL: [-0.1, 0, 0.1] }, { s: 1.4, beat: { handR: [0.25, 0, 0] }, n: 3 })], often: 5 },
+  feral: { look: 1.2, wide: 0.5, breath: 1.5, breathe: 1.6, shift: 1.4, tail: 1.5, pose: { chest: [0.05, 0, 0] }, habits: [h({ head: [0.22, 0.2, 0.2], chest: [0.12, 0, 0] }, { s: 1.8, beat: { head: [0.05, 0, 0.1] }, n: 4 }), h({ armR: [-0.25, 0, -0.1], armL: [-0.1, 0, 0.1] }, { s: 1.4, beat: { handR: [0.25, 0, 0] }, n: 3 })], often: 5 },
   alert: { look: 1.5, wide: 0.7, shift: 0.7, pose: { chest: [0.05, 0, 0], off: [0, -0.008, 0] }, habits: [h({ chest: [0.05, -0.35, 0], head: [0, -0.6, 0], lids: [0.2, 0, 0] }, { s: 1.6 }), h({ armR: [-0.08, 0, 0], head: [0.2, -0.15, 0] }, { s: 1.4, beat: { handR: [0, 0.3, 0.2] }, n: 2 })], often: 6.5 },
   proud: { look: 3.8, wide: 0.3, shift: 0.7, pose: { chest: [-0.045, 0, 0], head: [-0.02, 0, 0] }, habits: [h({ chest: [-0.1, 0, 0], head: [-0.12, 0.3, 0] }, { s: 2.6 }), h({ armR: [-0.14, 0, -0.08], head: [0.1, -0.25, 0] }, { s: 2.2 })] },
   machine: { look: 2.8, wide: 0.6, breathe: 0, shift: 0.15, stiff: true, habits: [h({ chest: [0, 0.3, 0] }, { s: 1.6 })] },
   scholar: { look: 2.8, wide: 0.2, breathe: 0.8, pose: { head: [0.1, 0.1, 0] }, habits: [h({ head: [0.16, 0.15, 0], armR: [-0.3, 0.3, 0], foreR: [-0.3, 0, 0] }, { s: 2 }), h({ head: [-0.3, -0.2, 0.08], brow: [-0.08, 0, 0] }, { s: 2.8 })] },
-  undead: { look: 5, wide: 0.3, breathe: 0, shift: 1.3, tempo: 0.7, sway: 1, habits: [h({ head: [0.1, 0.4, 0.4], jaw: [0.25, 0, 0] }, { s: 1.2, beat: { head: [0, 0, 0.12] }, n: 3 })] },
+  undead: { look: 5, wide: 0.3, breathe: 0, shift: 1.3, tempo: 0.7, sway: 1, habits: [h({ head: [0.1, 0.4, 0.4] }, { s: 1.2, beat: { head: [0, 0, 0.12] }, n: 3 })] },
 };
 /** How each sort walks. long: stride, low: crouch, sway: roll of the hips, knees: how high the feet come. */
 const WALK = {
@@ -277,7 +277,7 @@ export class Actor {
       out.x += a.dir[0] * go; out.z += a.dir[1] * go;
       if (person) { // the face goes with it: eyes narrow and brow drops on the way in, mouth opens on the blow or the words
         const w = Math.min(1, k * 6, (1 - k) * 3), hit = a.m.hit, burst = Math.max(0, 1 - Math.abs(k - hit) / 0.16), talk = ["cast", "raise", "beam", "call", "reach"].includes(a.name);
-        mix(P, { brow: [0.1, 0, 0], lids: [talk ? 0.12 : 0.25, 0, 0] }, w); mix(P, { jaw: [talk ? 0.16 + 0.1 * Math.sin(k * 40) : 0.3, 0, 0] }, talk ? w * clamp((hit + 0.2 - k) * 5) : burst);
+        mix(P, { brow: [0.1, 0, 0], lids: [talk ? 0.12 : 0.25, 0, 0] }, w); mix(P, { jaw: [talk ? 0.09 + 0.05 * Math.sin(k * 40) : 0.16, 0, 0] }, talk ? w * clamp((hit + 0.2 - k) * 5) : burst);
         if (a.dist > 0.2 && (B.go || 0) !== (A.go || 0)) { const f = (B.go || 0) > (A.go || 0) ? "R" : "L"; out.lift[f] = Math.max(out.lift[f], Math.sin(e * Math.PI) * 0.06); } // a real step in, and one back
       }
     }
@@ -285,7 +285,7 @@ export class Actor {
       const k = (now - h.start) / h.h.ms; if (k < 0) continue;
       const w = k < h.h.at ? 1 - Math.pow(1 - k / h.h.at, 2) : 1 - smooth((k - h.h.at) / (1 - h.h.at));
       mix(P, h.h.pose, w); out.x += h.dir[0] * h.h.push * w * s; out.z += h.dir[1] * h.h.push * w * s;
-      if (person) mix(P, { lids: [0.85, 0, 0], brow: [-0.12, 0, 0], jaw: [0.28, 0, 0] }, w);
+      if (person) mix(P, { lids: [0.85, 0, 0], brow: [-0.12, 0, 0], jaw: [0.14, 0, 0] }, w);
     }
     if (person) this.cloth(P, now, o);
     if (P.kick) out.lift.R += P.kick; // a foot off the ground
@@ -310,7 +310,7 @@ export class Actor {
       const H = I.habits; if (H && still > 0.6 && !this.acts.length) { const p = I.often || 9, m = Math.floor(t / p), h = H[Math.floor(rnd(m + 5) * H.length) % H.length], k = (t - m * p - 1) / (h.s || 2.4); if (k > 0 && k < 1) { const w = smooth(clamp(Math.min(k * 4, (1 - k) * 3.2))); mix(P, h.pose, w); if (h.beat) mix(P, h.beat, w * Math.sin(k * Math.PI * 2 * (h.n || 2))); } }
     }
     if (I.pose) mix(P, I.pose, 1);
-    if (sore) mix(P, { chest: [0.12, 0.05, 0.075], head: [-0.04, 0, -0.06], armL: this.rig.two || (this.rig.weapon && this.rig.gun) ? REST0 : [0.08, 0.1, -0.1], off: [-0.014, -0.014, 0], lids: [0.18, 0, 0], brow: [-0.05, 0, 0], jaw: [0.07, 0, 0] }, 1); // bent over the side that hurts, breathing hard
+    if (sore) mix(P, { chest: [0.12, 0.05, 0.075], head: [-0.04, 0, -0.06], armL: this.rig.two || (this.rig.weapon && this.rig.gun) ? REST0 : [0.08, 0.1, -0.1], off: [-0.014, -0.014, 0], lids: [0.18, 0, 0], brow: [-0.05, 0, 0] }, 1); // bent over the side that hurts, mouth shut (left open, its dark inside looks like a mustache from map height)
     if (o.turning) { // turning on the spot: the head leads, and the feet take little steps round
       const d = clamp(o.turning, -1.2, 1.2); mix(P, { head: [0, d * 0.35, 0], chest: [0, d * 0.15, 0], eyeR: [0, d * 0.2, 0], eyeL: [0, d * 0.2, 0] }, 1);
       if (Math.abs(d) > 0.08 && still > 0.5) { const q = Math.sin(d * 7); out.lift.R = Math.max(0, q) * 0.045; out.lift.L = Math.max(0, -q) * 0.045; }

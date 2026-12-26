@@ -7,8 +7,8 @@
 
    look = { body: { tall, w, chest, waist, belly, hip, arm, leg, neck, head, hunch, soft }, skin, face: {...}, hair: {...}, beard: {...},
      ears, top, legs, boots, gloves, belt, armor, cloak, hood, scarf, helm, pack..., R: { at, dir, item }, L: {...}, feet, manner, extra } */
-import { add, along, blend, clamp, cross, curve, dice, dot, ease, len, lerp, norm, rgb, shade, sub } from "./clay3d.js?v=215";
-import { GEAR } from "./gear3d.js?v=215";
+import { add, along, blend, clamp, cross, curve, dice, dot, ease, len, lerp, norm, rgb, shade, sub } from "./clay3d.js?v=216";
+import { GEAR } from "./gear3d.js?v=216";
 
 const PI = Math.PI, SIDES = [["R", -1], ["L", 1]];
 const g = (x, s) => Math.exp(-x * x / (2 * s * s));
@@ -147,7 +147,7 @@ function face(P) {
     let c = sk; const mx = (o, k) => { c = lerp(c, rgb(o), clamp(k)); };
     if (front) {
       mx(shade(L.skin, 0.5), 0.5 * g(X - ex, 0.075) * g(y - ey, 0.045)); mx(F.blushC || "#b04a38", 0.17 * F.blush * (g(X - 0.23, 0.07) * g(y - 0.37, 0.05) + 0.9 * g(X, 0.055) * g(y - 0.325, 0.03)));
-      if (X < mw * 1.05) mx(lipC, (y > 0.204 ? 0.45 : 1) * ease(0.236, 0.226, y) * ease(0.152, 0.17, y) * ease(mw * 1.05, mw * 0.8, X)); if (X < mw * 0.95 && y > 0.195 && y < 0.205) mx("#2a1310", 0.72);
+      if (X < mw * 1.05) mx(lipC, (y > 0.204 ? 0.45 : 1) * ease(0.236, 0.226, y) * ease(0.152, 0.17, y) * ease(mw * 1.05, mw * 0.8, X)); if (X < mw * 0.95 && y > 0.195 && y < 0.205) mx(shade(L.skin, 0.45), 0.7);
       mx(shade(L.skin, 1.45), 0.85 * ease(0.205, 0.225, y) * ease(0.32, 0.295, y) * ease(mw * 1.3, mw * 0.7, X)); // lift the shadow under the nose
       if (stub) mx(bc, (stub * ease(0.3, 0.2, y + 0.0) * (1 - 0.8 * ease(mw, mw * 0.7, X) * g(y - 0.2, 0.03))) * (1 - ease(0.2, 0.21, y) * ease(mw * 1.6, mw * 1.2, X))); // never on the upper lip
       if (F.warpaint) for (const [x0, x1, y0, y1, col] of F.warpaint) if (X > x0 && X < x1 && y > y0 && y < y1) mx(col, 0.8);
@@ -160,7 +160,7 @@ function face(P) {
   f.grid(G, { wrap: true, point: true, n: lit, c: (i, j) => C[i][j], w: (i, j) => W[i][j], mat });
   if (!L.furry && !F.flat && !f.small && F.nose > 0.3) for (const s of [-1, 1]) { const x = s * 0.03 * F.noseW, q = at(Math.asin(clamp(x / 0.36, -1, 1)), 0.302); f.in("head", () => f.ball(H(x, 0.297, q[2] - 0.006), [0.026 * HH, 0.014 * HH, 0.02 * HH], shade(L.skin, 0.42), { mat })); } // nostrils: the nose still reads as one without the shadow
   // inside the mouth, for when it opens
-  f.in("head", () => f.ball(H(0, 0.2, 0.25), [mw * 1.7 * HH, 0.13 * HH, 0.16 * HH], "#3a1412", { mat: "skin" })); f.in("head", () => f.box(H(0, 0.222, 0.315), [mw * 1.25 * HH, 0.022 * HH, 0.03 * HH], "#d8d0c0", { mat: "leather" }));
+  f.in("head", () => f.ball(H(0, 0.2, 0.25), [mw * 1.7 * HH, 0.13 * HH, 0.16 * HH], blend(shade(L.skin, 0.72), "#a04a42", 0.45), { mat: "skin" })); f.in("head", () => f.box(H(0, 0.222, 0.315), [mw * 1.25 * HH, 0.022 * HH, 0.03 * HH], "#d8d0c0", { mat: "leather" }));
   if (F.teeth) for (const s of [-1, 1]) f.in(F.teeth > 0 ? "jaw" : "head", () => { const x = s * mw * 0.72, z = at(Math.atan2(x, 0.37), 0.2)[2]; f.tube([H(x, 0.18, z - 0.03), H(x * 1.08, 0.2 + F.teeth * 0.04, z + 0.018), H(x * 1.15, 0.2 + F.teeth * 0.11, z + 0.012)].map((p, i) => ({ at: p, rx: [0.024, 0.021, 0.004][i] * HH })), { c: F.teethC || "#e4dcc2", mat: "leather", seg: 6 }); });
   // eyes: whole eyeballs that turn, under lids that close
   if (F.eyes !== false && !F.bug) {

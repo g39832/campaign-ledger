@@ -59,6 +59,7 @@ with sync_playwright() as p:
     check(r["moves"] == ["draw"] and r["styles"] == ["arrow"] and "bow" in r["held"] and r["back"], f"a goblin gets its bow out, shoots, and puts it away ({r})")
     r = pg.evaluate(PLAY, [orc["id"], gob["id"], "Javelin", "piercing", 4, None])
     check("javelin" in r["held"] and "none" in r["held"] and r["back"], f"the javelin leaves the orc's hand ({r})")
+    call("POST", f"/api/tokens/{drg['id']}/move", {"x": 5, "y": 8}); call("POST", f"/api/tokens/{gob['id']}/move", {"x": 10, "y": 8}); pg.wait_for_timeout(4000)  # really there, or the next update walks it home mid-breath
     r = pg.evaluate(PLAY, [drg["id"], gob["id"], "Fire Breath", "fire", 4, {"kind": "cone", "squares": 6}])
     ahead = r["start"] and r["start"][0] - r["body"][0]; check("pour-fire" in r["styles"] and ahead and ahead > 0.3, f"the dragon's fire starts at its mouth, not its middle ({ahead}, {r['styles']})")
     r = pg.evaluate(PLAY, [orc["id"], gob["id"], "Moonbeam", "radiant", 4, {"kind": "circle", "squares": 2, "at": [10.5, 8.5]}])

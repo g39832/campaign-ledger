@@ -1,7 +1,7 @@
 /* The shared bodies for everything that isn't a person: beasts on four legs, wings, and walking machines.
    figures3d.js calls these with a few numbers and colors and adds what makes each one itself. Lengths are in
    squares, y up, facing +z, and one body fills one square. */
-import { add, along, blend, clamp, cross, curve, dice, ease, lerp, norm, rgb, shade } from "./clay3d.js?v=215";
+import { add, along, blend, clamp, cross, curve, dice, ease, lerp, norm, rgb, shade } from "./clay3d.js?v=216";
 
 const PI = Math.PI, SIDES = [["R", -1], ["L", 1]];
 /** a tapering tuft of fur, a horn, a claw: from a to b, bending through the middle */
