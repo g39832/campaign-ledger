@@ -13,7 +13,8 @@
    What happens in the fight comes in through show() (an attack or spell, from MapView.attackFx) and
    hpChanged(). A hit's flinch, number, HP bar and fall all wait for the moment it lands. */
 import * as T from "./vendor/three-188-2.js?v=214";
-import { Actor, MOVES, moveFor, DEATH_MS } from "./anim3d.js?v=214";
+import { Actor, MOVES, DEATH_MS } from "./anim3d.js?v=214";
+import { planAttack } from "./attacks3d.js?v=214";
 import { Effects, SPELLS, auraKinds } from "./effects3d.js?v=214";
 import { resolve as lightFor } from "./lighting3d.js?v=214";
 import { Land } from "./terrain3d.js?v=214";
@@ -93,7 +94,6 @@ const MADE = { tree: "leaf", foliage: "leaf", rubble: "stone", rock: "stone", pi
 const WALL_OF = { wall: "stone", concretewall: "concrete", beacon: "concrete" };
 const DECOR = { torch: { every: 5, color: "#ff9a4a", power: 0.75, reach: 5 }, panel: { every: 4.5, color: "#d3e8ff", power: 0.8, reach: 4.2 }, warning: { every: 6, color: "#ff5a34", power: 0.45, reach: 3.8 } };
 // looks that are a blow with something held, when they come from close by
-const BLOWS = new Set(["slash", "punch", "bite", "greatsword", "hammer", "chain", "spear", "hug", "vine", "bladestorm", "parry"]);
 const KIND_ONES = new Set(["heal", "shimmer", "ward", "blur", "cosmic", "totem", "rewind", "forge", "summon"]);
 const FLAT_LOOKS = new Set(["totem", "rewind", "forge", "summon", "rocks", "mendground", "cosmic", "hug"]); // these also keep their drawing on the table
 
@@ -519,6 +519,19 @@ export class Map3D {
     }
     return best === null ? 0 : best;
   }
+  /** The figure they are right now: their own, or the same one with what this attack needs in hand. */
+  held(p, name, now) {
+    if (!p.hands || !name || p.down) return name;
+    while (p.hands.length && now >= p.hands[0][1]) p.hands.shift(); if (!p.hands.length) { p.hands = null; return name; }
+    return p.hands[0][0] && p.actor.rig && p.actor.rig.kind === "person" ? name + "\n" + p.hands[0][0] : name;
+  }
+  /** Where a shot or a breath leaves the body this moment, read off its bones. */
+  muzzle(p, t, from, dir) {
+    const by = p.actor.by || {}, rig = p.actor.rig, s = t.size; if (!rig) return null;
+    const move = p.actor.acts.length ? p.actor.acts[p.actor.acts.length - 1].name : "", bone = from === "mouth" ? by.head : from === "bow" ? by.handL || by.handR : ["cast", "beam", "call", "reach"].includes(move) && by.handL && !rig.two ? by.handL : move === "brace" ? by.head : by.handR || by.foreR || by.head; if (!bone) return null;
+    const q = bone.getWorldPosition(this.spare || (this.spare = new T.Vector3())), out = (from === "mouth" ? 0.2 : from === "bow" ? 0.12 : rig.gun ? 0.42 : rig.kind === "mech" ? 0.24 : 0.12) * s; if (from === "mouth") q.y += (rig.kind === "beast" ? 0.02 : 0.05) * s; else if (rig.gun && from !== "bow") q.y += 0.04 * s;
+    return [q.x + dir[0] * out, q.y, q.z + dir[1] * out];
+  }
   dropPiece(id) { const p = this.pieces.get(id); this.scene.remove(p.group); this.dropFigure(p); p.tex.dispose(); p.base.children[0].geometry.dispose(); for (const m of [p.card, p.base, p.ring, p.blob]) { m.material.dispose(); m.geometry.dispose(); } this.pieces.delete(id); }
   piece(t, now) {
     let p = this.pieces.get(t.id);
@@ -549,7 +562,7 @@ export class Map3D {
       p.tex.needsUpdate = true;
       p.base.material.color.set(t.color || window.MapView.KIND_COLOR[t.kind] || "#888").multiplyScalar(0.7);
     }
-    this.setFigure(p, t, falling && p.figKey !== undefined ? (p.fig ? p.fig.name : null) : this.figures.modelFor(t, chase), now);
+    this.setFigure(p, t, falling && p.figKey !== undefined ? (p.fig ? p.fig.name : null) : this.held(p, this.figures.modelFor(t, chase), now), now);
     return p;
   }
   softSpot() {
@@ -624,28 +637,41 @@ export class Map3D {
     const v = this.view, now = performance.now(), hows = fx.how || [], me = this.standing(fx.from), P = me && this.piece(me, now), spots = fx.to && fx.to.length ? fx.to : [fx.from].filter(Boolean); if (!spots.length) return false;
     const mid = [0, 1].map((i) => spots.reduce((a, q) => a + q[i], 0) / spots.length), area = fx.area, cells = (n) => Math.max(0.5, (n || 3) * 5 / ((v.map && v.map.scale_value) || 5));
     const goal = area && area.at && fx.to && !fx.to.length ? area.at : mid, dx = fx.from ? goal[0] - fx.from[0] : 0, dz = fx.from ? goal[1] - fx.from[1] : 0, far = Math.hypot(dx, dz), dir = far > 0.05 ? [dx / far, dz / far] : [0, 0], first = this.standing(spots[0]), g = (x, z) => (this.land.any ? this.land.height(x, z) : 0);
-    const reach = me ? me.size / 2 + (first ? first.size / 2 : 0.5) + 1.7 : 0, armed = /sword|blade|axe|mace|hammer|club|spear|dagger|staff|claw|bite|fist|punch|slam|strike|smite/i.test(fx.name || ""), friendly = fx.kind === "heal" || fx.kind === "buff" || KIND_ONES.has(style);
-    const melee = !friendly && far > 0.05 && far <= reach && (BLOWS.has(style) || (armed && !["fireball", "flamestrike", "laser", "arrow"].includes(style) && !(area && area.kind)));
+    const reach = me ? me.size / 2 + (first ? first.size / 2 : 0.5) + 1.7 : 0, friendly = fx.kind === "heal" || fx.kind === "buff" || KIND_ONES.has(style);
+    const plan = planAttack({ name: fx.name, type: fx.type, style, picked: info.picked, area: area && area.kind || "", near: far > 0.05 && far <= reach, friendly, rig: P ? P.actor.rig : null, n: P ? P.actor.n : 0 }), melee = plan.melee;
     if (this.calm) { this.recordHits(fx, style, spots, hows, dir, () => now, friendly); return false; } // still pictures: the drawn effects do
     let hit = now + 60, heavy = false;
     if (P) {
-      const name = moveFor(P.actor.rig, friendly && !["parry", "bladestorm"].includes(style) ? "shimmer" : style, fx.name, melee, P.actor.n); heavy = !!MOVES[name].heavy;
+      const name = plan.move; heavy = !!MOVES[name].heavy;
       if (far > 0.05) P.look = { face: Math.atan2(dx, dz), until: now + MOVES[name].ms };
       hit = P.actor.play(name, now, dir, melee ? Math.max(0.12, Math.min(1.5, far - (me.size + (first ? first.size : 1)) * 0.4 - 0.22)) : 0);
-      if (melee && !["punch", "bite", "hug"].includes(style) && !["ram", "bite", "punch", "stab", "thrust"].includes(name)) this.fx.swing(now, hit - 110, fx.from[0] + dir[0] * Math.max(0.1, far - 0.9 * me.size), (P.floor || 0) + 0.62 * me.size, fx.from[1] + dir[1] * Math.max(0.1, far - 0.9 * me.size), Math.atan2(dx, dz), 0.95 * me.size + 0.15, ["slash", "greatsword", "chain", "hammer"].includes(style) ? "#f4efe2" : (SPELLS[style] || SPELLS.slash).color, name === "overhead" || name === "slashDown" ? 0.55 : 0);
+      if (plan.hold || plan.throws || plan.move === "draw") { // the right thing in their hands for this one; a thrown one leaves them empty
+        const own = P.fig && P.fig.name, ends = now + MOVES[name].ms; P.hands = plan.hold || plan.move !== "draw" ? [[plan.hold, plan.throws || plan.move === "draw" ? hit : ends]] : []; if (plan.throws) P.hands.push(["none", ends]); else if (plan.move === "draw") P.hands = [["bow", hit], ["loosed", ends]];
+        for (const [, t] of P.hands) this.at(t + 20, () => this.invalidate()); if (own && P.actor.rig) this.setFigure(P, me, this.held(P, own.split("\n")[0], now), now);
+      }
+      if (melee && !["punch", "bite", "hug"].includes(style) && ["slash", "slashDown", "overhead", "heavy", "sweep", "claw", "spin", "rise", "tailspin", "paw"].includes(name)) this.fx.swing(now, hit - 110, fx.from[0] + dir[0] * Math.max(0.1, far - 0.9 * me.size), (P.floor || 0) + 0.62 * me.size, fx.from[1] + dir[1] * Math.max(0.1, far - 0.9 * me.size), Math.atan2(dx, dz), 0.95 * me.size + 0.15, ["slash", "greatsword", "chain", "hammer"].includes(style) ? "#f4efe2" : (SPELLS[style] || SPELLS.slash).color, name === "overhead" || name === "slashDown" ? 0.55 : name === "rise" ? -1.1 : 0);
       if (melee && window.FX) this.at(hit - 130, () => FX.sound("whoosh"));
     }
     const size = me ? me.size : 1, hand = fx.from ? [fx.from[0] + dir[0] * 0.38 * size, (P ? P.floor : g(...fx.from)) + (P && P.actor.rig && P.actor.rig.gun ? 0.74 : 0.68) * size, fx.from[1] + dir[1] * 0.38 * size] : null;
+    const origin = P && fx.from ? () => this.muzzle(P, me, plan.from, dir) : null;
     const chest = (spot) => { const t = this.standing(spot), y = g(...spot); return [spot[0], y + 0.55 * (t ? t.size : 1), spot[1]]; }, noise = (n, t) => { if (window.FX && n) this.at(t, () => FX.sound(n)); };
     if (info.quake) { hit += 60; info.quake.start = hit; v.addFx(info.quake); for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283, r = info.quake.r * (0.25 + 0.6 * ((i * 0.37) % 1)), x = info.quake.x + Math.cos(a) * r, z = info.quake.y + Math.sin(a) * r; this.fx.cast("earth", { from: null, to: [x, g(x, z) + 0.1, z], floor: g(x, z), start: hit + i * 70, size: 1 }); } noise("quake", hit); this.jolt(hit, 0.16); }
 
     // the big ones that cover an area come down once, then each one caught in it feels it
     const circle = area && area.kind === "circle", cone = area && area.kind === "cone"; let when = null;
-    if (style === "fireball" || style === "flamestrike" || (style === "fire" && circle)) {
+    if (plan.cone && fx.from) { // a breath, a scream, a sprayer
+      const d = SPELLS[plan.cone]; this.fx.cast(plan.cone, { from: hand, origin, to: chest(mid), floor: g(...mid), dir: Math.atan2(dz, dx), len: cells(area.squares), r: 1, start: hit }); noise(d.sound, hit); when = (spot) => hit + 180 + Math.hypot(spot[0] - fx.from[0], spot[1] - fx.from[1]) * 60;
+    } else if (plan.boom && (circle || plan.fly === plan.boom) && style !== "bladestorm") { // grenades, rockets, and spells that burst: one thing goes there and goes off
+      const at = (area && area.at) || mid, r = circle ? cells(area.squares) : 0.9, floor = g(...at), own = fx.from && Math.hypot(at[0] - fx.from[0], at[1] - fx.from[1]) < 0.6, land = this.fx.cast(plan.boom, { from: hand && !own && !plan.burstHere ? hand : null, origin, to: [at[0], floor + 0.25, at[1]], floor, r, start: hit });
+      if (plan.burstHere && hand && !own) this.fx.cast("missile", { from: hand, origin, to: [at[0], floor + 0.4, at[1]], floor, r: 1, start: hit - 60, quiet: true });
+      noise(plan.boom === "rocket" ? "fire" : "whoosh", hit - 60); noise("boom", land); this.jolt(land, plan.fly ? 0.1 : 0.06); when = (spot) => land + 30 + Math.hypot(spot[0] - at[0], spot[1] - at[1]) * 45;
+    } else if (plan.sky && circle && plan.fly && plan.fly !== "lightning") { // a column of light, or hail all over
+      const at = area.at || mid, r = cells(area.squares), floor = g(...at);
+      if (plan.fly === "hail") for (let i = 0; i < 9; i++) { const a = i * 2.4, q = r * Math.sqrt((i + 0.5) / 9) * 0.9, x = at[0] + Math.cos(a) * q, z = at[1] + Math.sin(a) * q; this.fx.cast("hail", { from: [x + 0.4, g(x, z) + 4.5, z - 0.4], to: [x, g(x, z) + 0.1, z], floor: g(x, z), start: hit + i * 70, r: 1 }); }
+      else this.fx.cast(plan.fly, { from: null, to: [at[0], floor + 0.3, at[1]], floor, r: Math.max(0.8, r), start: hit }); noise(SPELLS[plan.fly].sound, hit); when = () => hit + 300;
+    } else if (style === "fireball" || style === "flamestrike" || (style === "fire" && circle)) {
       const at = (area && area.at) || mid, r = circle ? cells(area.squares) : 2, floor = g(...at), land = this.fx.cast(style === "flamestrike" ? "flamestrike" : "fireball", { from: hand && Math.hypot(at[0] - fx.from[0], at[1] - fx.from[1]) > 0.4 ? hand : null, to: [at[0], floor + 0.3, at[1]], floor, r, start: hit });
       noise("fire", hit); noise("boom", land); this.jolt(land, 0.14); this.punch(land); when = (spot) => land + 40 + Math.hypot(spot[0] - at[0], spot[1] - at[1]) * 45;
-    } else if (style === "fire" && cone && fx.from) {
-      this.fx.cast("flamecone", { from: hand, to: chest(mid), floor: g(...mid), dir: Math.atan2(dz, dx), len: cells(area.squares), r: 1, start: hit }); noise("fire", hit); when = (spot) => hit + 180 + Math.hypot(spot[0] - fx.from[0], spot[1] - fx.from[1]) * 60;
     } else if ((style === "bladestorm" || style === "hammer") && circle) {
       const at = area.at || fx.from || mid, r = cells(area.squares), n = Math.min(10, Math.ceil(r * 3)); for (let i = 0; i < n; i++) { const a = i / n * 6.283, x = at[0] + Math.cos(a) * r * 0.7, z = at[1] + Math.sin(a) * r * 0.7; this.fx.cast(style, { from: [at[0], 0, at[1]], to: [x, g(x, z) + 0.35, z], floor: g(x, z), start: hit + (style === "hammer" ? i * 12 : i * 45) }); }
       if (style === "bladestorm") for (let i = 0; i < 4; i++) this.fx.swing(now, hit + i * 170, at[0], g(...at) + 0.6, at[1], i * 1.7, r, "#f4efe2", 0); noise(style === "hammer" ? "quake" : "whoosh", hit); this.jolt(hit, style === "hammer" ? 0.13 : 0.04); when = () => hit + 120;
@@ -662,8 +688,12 @@ export class Map3D {
       if (when) { if (style !== "slash" && style !== "bladestorm") { /* the blast itself is what they see */ } else this.fx.cast("slash", { from: hand, to, floor, start: t, miss: missed, crit }); }
       else if (info.quake) { /* the ground did it */ }
       else {
-        const shot = !melee && !friendly && hand && far > 0.05, d = SPELLS[def], thrown = shot && d.shape === "hit" ? "arrow" : def; // a thrown weapon flies like an arrow
-        const land = this.fx.cast(thrown, { from: shot || d.shape === "hit" ? hand : null, to, floor, start: t, miss: missed, crit, r: 1, size: who ? who.size : 1 }); if (shot && d.sound && thrown === def && def !== "arrow") noise(d.sound, t); t = land;
+        const shot = !melee && !friendly && hand && far > 0.05, base = SPELLS[def], look = friendly ? def : melee ? (base.calm ? def : plan.touch && base.shape === "hit" ? def : plan.touch || (base.shape === "hit" ? def : "slash")) : plan.fly || (base.shape === "hit" ? "arrow" : def), d = SPELLS[look]; // (nothing that hits up close flies, except a whip)
+        const o = { from: plan.sky ? null : shot || d.shape === "hit" || (melee && d.calm) ? hand : null, to, floor, start: t, miss: missed, crit, r: 1, size: who ? who.size : 1 }; if (shot && !plan.sky) o.origin = origin; if (melee && d.calm) o.origin = origin;
+        const every = d.solid ? 95 : 130, land = this.fx.cast(look, o); if (melee && plan.touch && look !== plan.touch) this.fx.cast(plan.touch, Object.assign({}, o, { origin: null })); // steel, and what's burning on it
+        for (let k = 1; k < plan.rounds && !melee; k++) { const w = plan.spread || 0.12, a = k * 2.4; this.fx.cast(look, Object.assign({}, o, { from: o.from && o.from.slice(), to: [to[0] + Math.cos(a) * w, to[1] + Math.sin(a) * w, to[2] + Math.sin(a * 1.7) * w], start: t + (plan.spread === 0.16 ? 0 : k * every) })); }
+        if (look === "frostray") this.fx.cast("ice", { from: null, to, floor, start: t + 120, miss: missed, r: 1 });
+        if (shot && d.sound && !["arrow", "javelin", "knife", "axe", "rock"].includes(look)) noise(d.sound === "hit" ? "zap" : d.sound, t); else if (shot) noise("whoosh", t); t = land;
       }
       if (flat) v.addFx({ type: "attack", style, color: info.color, from: null, to: spot, how, ms: 1300, start: t });
       const word = crit ? "CRIT!" : missed ? "Miss" : how === "saved" ? "Saved" : ""; if (word) v.addFx({ type: "word", x: spot[0], y: spot[1], text: word, color: crit ? "#ffd36b" : "#d8d2c4", ms: 1500, start: t });

@@ -78,6 +78,14 @@ const HELD = {
   staff: (m, T) => ({ R: { at: [-0.262, 0.62, 0.155], dir: [0, 1, 0.02], item: "staff", o: { kind: T.staff || "knot", metal: m } } }), club: () => right("club"), wrench: (m) => right("wrench", { len: 0.27, c: "#7d838a", trim: m }, [-0.1, 1, 0.5]), wand: () => right("wand", {}, [-0.05, 0.6, 0.8]),
   bow: () => ({ L: { at: [0.27, 0.6, 0.2], dir: [0.06, 1, 0.04], item: "bow" }, R: { at: [-0.235, 0.5, 0.1], open: "rest" }, gun: true }), crossbow: () => aimed("crossbow"), rifle: () => aimed("rifle", { wooden: true, stock: "#6b4a2e", fore: "#6b4a2e" }), pistol: () => ({ R: { at: [-0.235, 0.6, 0.23], dir: [0.05, 0.15, 1], item: "pistol" } }),
 };
+// what an attack can put in their hands for a moment (attacks3d.js): the same things, and a few only for throwing
+Object.assign(HELD, { javelin: () => right("spear", { len: 0.8 }), rock: () => right("potion", { c: "#7b7166" }), grenade: () => right("potion", { c: "#3b423d" }), flask: () => right("potion", { c: "#6fae4a" }), baton: () => right("baton"), none: () => ({}),
+  bow: () => ({ L: { at: [0.27, 0.6, 0.2], dir: [0.06, 1, 0.04], item: "bow" }, R: { at: [-0.235, 0.5, 0.1], item: "arrow", dir: [0.2, 0.05, 1] }, gun: true, two: false }), loosed: () => ({ L: { at: [0.27, 0.6, 0.2], dir: [0.06, 1, 0.04], item: "bow" }, R: { at: [-0.235, 0.5, 0.1], open: "rest" }, gun: true, two: false }) });
+/** The same person holding something else. Their shield stays on if the new thing leaves that hand free. */
+export function holding(L, item) {
+  const h = HELD[item]; if (!h) return L; const got = h("#9a9fa5", {}), shield = !got.two && !got.L && L.L && L.L.item === "shield" ? { L: L.L } : {};
+  return Object.assign({}, L, { R: undefined, L: undefined, two: undefined, gun: undefined }, shield, got);
+}
 const deep = (a, b) => { const o = Object.assign({}, a); for (const [k, v] of Object.entries(b || {})) o[k] = v && typeof v === "object" && !Array.isArray(v) && o[k] && typeof o[k] === "object" && !Array.isArray(o[k]) ? deep(o[k], v) : v; return o; };
 
 /** facts: { seed, race, trade, held, worn, marks, hair, hairColor, skin, cloak, clothes, eyes } -> a look */

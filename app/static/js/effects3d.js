@@ -40,6 +40,38 @@ export const SPELLS = {
   hug: { shape: "hit", color: "#c9a57a", core: "#fff0d0", burst: 14, look: "chip", light: 0, cloud: "#a08a68" },
   parry: { shape: "hit", color: "#ffe2a8", core: "#ffffff", burst: 34, look: "spark", light: 6 },
 };
+/* The same few shapes in every sort of energy, so a frost breath, a shock grenade and a poisoned claw each look like
+   what they are: pour-cold (a cone), boom-acid (a lobbed blast), sky-radiant (from above), pulse-fire (an energy
+   shot), touch-lightning (a blow with it in). attacks3d.js picks one by the attack's name and damage type. */
+const ENERGY = {
+  fire: { color: "#ff6a1f", core: "#ffd890", look: "flame", mark: "scorch", sound: "fire" }, cold: { color: "#8ed4ff", core: "#f2fbff", look: "frost", mark: "frost", sound: "ice" }, lightning: { color: "#8fbaff", core: "#ffffff", look: "spark", mark: "scorch", sound: "zap" },
+  thunder: { color: "#b9c6e6", core: "#ffffff", look: "mote", sound: "boom", cloud: "#a7adb8" }, acid: { color: "#a4c936", core: "#eaf7a0", look: "drop", mark: "acid", sound: "splash", cloud: "#8fae3a" }, poison: { color: "#6fae3f", core: "#c9ec8f", look: "smoke", mark: "acid", sound: "splash", cloud: "#6f9c40" },
+  radiant: { color: "#ffd06a", core: "#fffbe8", look: "mote", sound: "beam" }, necrotic: { color: "#7d4bc0", core: "#2a1738", look: "smoke", sound: "beam" }, psychic: { color: "#e06ad0", core: "#ffe3fb", look: "mote", sound: "zap" }, force: { color: "#a878ff", core: "#efe4ff", look: "mote", sound: "zap" },
+};
+for (const [name, e] of Object.entries(ENERGY)) Object.assign(SPELLS, {
+  ["pour-" + name]: Object.assign({}, e, { shape: "pour", hold: 950, light: 10, burst: 0, linger: e.mark ? 1300 : 0 }),
+  ["boom-" + name]: Object.assign({}, e, { shape: "shot", speed: 7, arc: 1.3, size: 0.07, solid: true, long: 0.1, thick: 0.045, spin: 1, body: "#3b423d", light: 13, burst: 120, ring: 1, blast: true, linger: e.mark ? 2200 : 700, sound: "boom" }),
+  ["sky-" + name]: Object.assign({}, e, { shape: "strike", hold: 1200, light: 14, burst: 70, ring: 1, linger: e.mark ? 1600 : 0 }),
+  ["pulse-" + name]: Object.assign({}, e, { shape: "shot", speed: 26, arc: 0, size: 0.05, solid: true, glow: true, long: 0.42, thick: 0.026, muzzle: true, light: 6, burst: 16, look: "spark", linger: 0, cloud: null }),
+  ["touch-" + name]: Object.assign({}, e, { shape: "hit", light: 7, burst: 30, ring: 0.5, mark: null, linger: 0, crackle: name === "lightning" }),
+});
+Object.assign(SPELLS, {
+  bullet: { shape: "shot", color: "#ffe2a0", core: "#fff6dc", speed: 42, arc: 0, size: 0.02, solid: true, glow: true, long: 0.5, thick: 0.009, muzzle: true, light: 3, burst: 9, look: "spark", sound: "hit" },
+  knifelet: { shape: "shot", color: "#dfe5ea", core: "#ffffff", speed: 24, arc: 0, size: 0.02, solid: true, long: 0.16, thick: 0.007, light: 0, burst: 6, look: "chip", sound: "hit" },
+  javelin: { shape: "shot", color: "#9a7446", core: "#dfe5ea", speed: 13, arc: 0.45, size: 0.03, solid: true, long: 0.82, thick: 0.014, light: 0, burst: 14, look: "chip", sound: "hit" },
+  knife: { shape: "shot", color: "#d5dbe0", core: "#ffffff", speed: 14, arc: 0.22, size: 0.03, solid: true, long: 0.24, thick: 0.016, spin: 3, light: 0, burst: 10, look: "spark", sound: "hit" },
+  axe: { shape: "shot", color: "#a7adb2", core: "#ffffff", speed: 11, arc: 0.4, size: 0.04, solid: true, long: 0.36, thick: 0.032, spin: 2.4, light: 0, burst: 16, look: "spark", sound: "hit" },
+  rock: { shape: "shot", color: "#8a7f70", core: "#b5a994", speed: 11, arc: 0.6, size: 0.06, solid: true, long: 0.14, thick: 0.075, spin: 1.4, light: 0, burst: 22, look: "chip", cloud: "#a08a68", sound: "hit" },
+  feather: { shape: "shot", color: "#aab3bc", core: "#ffffff", speed: 20, arc: 0.15, size: 0.03, solid: true, long: 0.3, thick: 0.02, light: 0, burst: 8, look: "spark", sound: "hit" },
+  rocket: { shape: "shot", color: "#ff7a2a", core: "#ffe0a0", speed: 10, arc: 0.7, size: 0.09, solid: true, long: 0.28, thick: 0.032, body: "#5b6168", muzzle: true, trail: 170, look: "flame", light: 14, burst: 120, ring: 1, blast: true, mark: "scorch", linger: 2200, sound: "boom" },
+  missile: { shape: "shot", color: "#a878ff", core: "#f5edff", speed: 10, arc: 0.55, size: 0.075, trail: 120, look: "mote", light: 5, burst: 24, ring: 0.5, sound: "zap" },
+  frostray: { shape: "beam", color: "#8ed4ff", core: "#f2fbff", hold: 560, width: 0.045, light: 7, burst: 20, look: "frost", sound: "ice" },
+  moonbeam: { shape: "strike", color: "#b9cdf5", core: "#f4f8ff", hold: 1500, light: 9, burst: 40, ring: 0.8, look: "mote", sound: "beam" },
+  web: { shape: "shot", color: "#e6e4da", core: "#ffffff", speed: 11, arc: 0.3, size: 0.11, trail: 90, look: "smoke", light: 0, burst: 24, cloud: "#e6e4da", sound: "splash" },
+  steelarm: { shape: "bolt", color: "#434a51", core: "#87919a", hold: 620, width: 0.075, forks: 0, calm: true, light: 0, burst: 18, look: "spark", sound: "hit" },
+  arc: { shape: "bolt", color: "#8fbaff", core: "#ffffff", hold: 220, width: 0.009, forks: 0, light: 3, burst: 0, look: "spark" },
+  hail: { shape: "shot", color: "#a9dcff", core: "#ffffff", speed: 9, arc: 0, size: 0.09, trail: 60, look: "frost", light: 5, burst: 40, ring: 0.6, mark: "frost", linger: 2600, spikes: 5, cloud: "#dcecf4", sound: "ice" },
+});
 const MODE = { flame: 0, spark: 1, mote: 2, smoke: 3, frost: 4, drop: 5, chip: 6 };
 const ADD = new Set(["flame", "spark", "mote", "frost"]);
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -109,7 +141,7 @@ export class Effects {
     const p = ADD.has(look) ? this.glow : this.matter, t = this.time(now), a = this.c.set(o.color), b = this.c2.set(o.core || o.color), many = Math.max(1, Math.round(n * this.q.amount));
     for (let i = 0; i < many; i++) {
       const w = Math.random(), u = Math.random() * Math.PI * 2, up = o.up === undefined ? rnd(-0.3, 1) : rnd(o.up * 0.3, o.up), v = (o.speed || 1) * rnd(0.35, 1), flat = Math.sqrt(Math.max(0, 1 - Math.min(1, up * up))), r = o.spread ? Math.sqrt(Math.random()) * o.spread : 0, e = Math.random() * 6.283;
-      p.add(t + (o.over ? Math.random() * o.over : 0), x + Math.cos(e) * r, y + (o.tall ? Math.random() * o.tall : 0), z + Math.sin(e) * r, Math.cos(u) * flat * v + (o.dx || 0), up * v, Math.sin(u) * flat * v + (o.dz || 0), o.fall || 0,
+      p.add(t + (o.over ? Math.random() * o.over : 0), x + Math.cos(e) * r, y + (o.tall ? Math.random() * o.tall : 0), z + Math.sin(e) * r, Math.cos(u) * flat * v + (o.dx || 0), up * v + (o.dy || 0), Math.sin(u) * flat * v + (o.dz || 0), o.fall || 0,
         a.r + (b.r - a.r) * w, a.g + (b.g - a.g) * w, a.b + (b.b - a.b) * w, o.alpha || 1, (o.life || 0.7) * rnd(0.6, 1.2), (o.size || 0.1) * rnd(0.6, 1.3), MODE[look]);
     }
   }
@@ -128,7 +160,7 @@ export class Effects {
   /** Show a spell. o: from [x, y, z] or null, to [x, y, z], miss, crit, r (blast radius), start, size. Returns when it lands. */
   cast(style, o) {
     const d = SPELLS[style]; if (!d) return o.start;
-    const from = o.from, to = o.to.slice(), far = from ? Math.hypot(to[0] - from[0], to[2] - from[2]) : 0, run = { d, style, o, from, to, start: o.start, seed: Math.random() * 99, k: o.crit ? 1.45 : 1, meshes: {}, key: style + ":" + Math.random() };
+    const from = o.from && o.from.slice(), to = o.to.slice(), far = from ? Math.hypot(to[0] - from[0], to[2] - from[2]) : 0, run = { d, style, o, from, to, start: o.start, seed: Math.random() * 99, k: o.crit ? 1.45 : 1, meshes: {}, key: style + ":" + Math.random() };
     if (o.miss && from && far > 0.1) { const s = Math.random() < 0.5 ? 1 : -1; to[0] += (to[2] - from[2]) / far * 0.7 * s + (to[0] - from[0]) / far * 0.9; to[2] += -(to[0] - from[0]) / far * 0.7 * s + (to[2] - from[2]) / far * 0.9; to[1] += 0.12; }
     if (from && ["beam", "bolt", "shot"].includes(d.shape) && !d.calm) { // a miss can end on the wall behind them
       const n = Math.ceil(Math.hypot(to[0] - from[0], to[2] - from[2]) * 6), near = o.miss ? 0 : 1; for (let i = 2; i < n * near + n * (1 - near); i++) { const x = from[0] + (to[0] - from[0]) * i / n, z = from[2] + (to[2] - from[2]) * i / n; if (o.miss && this.host.wall(x, z)) { to[0] = x; to[2] = z; run.wall = true; break; } }
@@ -154,12 +186,19 @@ export class Effects {
   finish(r) { for (const m of Object.values(r.meshes)) (Array.isArray(m) ? m : [m]).forEach((x) => this.give(x)); r.meshes = {}; }
   drop(r, name) { const m = r.meshes[name]; if (m) { (Array.isArray(m) ? m : [m]).forEach((x) => this.give(x)); delete r.meshes[name]; } }
   step(r, now, dt) {
-    const { d, o, from, to } = r, M = r.meshes, L = r.land, S = this.shell.bind(this), tint = (m, c, a) => { const u = m.material.uniforms; if (u) { u.uC.value.set(c); u.uA.value = a; u.uT.value = now / 1000; } else { m.material.color.set(c); m.material.opacity = a; } };
+    const { d, o, from, to } = r; if (o.origin && from && (!r.left || d.shape !== "shot")) { const q = o.origin(); if (q) { from[0] = q[0]; from[1] = q[1]; from[2] = q[2]; } if (!r.left && d.muzzle) { const n = Math.hypot(to[0] - from[0], to[2] - from[2]) || 1; this.spray(now, "spark", 12, from[0], from[1], from[2], { color: d.color, core: "#fff6dc", speed: 0.8, life: 0.14, size: 0.09, dx: (to[0] - from[0]) / n * 2.4, dz: (to[2] - from[2]) / n * 2.4 }); this.light(r.key + "z", from[0], from[1], from[2], d.color, 6, 4); } }
+    r.left = true; const M = r.meshes, L = r.land, S = this.shell.bind(this), tint = (m, c, a) => { const u = m.material.uniforms; if (u) { u.uC.value.set(c); u.uA.value = a; u.uT.value = now / 1000; } else { m.material.color.set(c); m.material.opacity = a; } };
     const tube = (m, a, b, w) => { const v = new T.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = v.length() || 0.01; m.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); m.quaternion.setFromUnitVectors(UP, v.divideScalar(n)); m.scale.set(w, n, w); };
 
     if (d.shape === "shot" && now < L && from) {
       const k = (now - r.start) / r.travel, at = (q) => [from[0] + (to[0] - from[0]) * q, from[1] + (to[1] - from[1]) * q + Math.sin(q * Math.PI) * d.arc * Math.min(1.6, r.travel / 420), from[2] + (to[2] - from[2]) * q], p = at(k), z = d.size * r.k;
-      if (d.solid) { M.shaft = M.shaft || this.plain("shaft", "arrow", false); tint(M.shaft, d.color, 1); const b = at(Math.min(1.05, k + 0.03)), n = Math.hypot(b[0] - p[0], b[1] - p[1], b[2] - p[2]) || 1; tube(M.shaft, p, [p[0] + (b[0] - p[0]) / n * d.long, p[1] + (b[1] - p[1]) / n * d.long, p[2] + (b[2] - p[2]) / n * d.long], 0.013); return; }
+      if (d.solid) {
+        M.shaft = M.shaft || this.plain(d.glow ? "tracer" : "shaft", "arrow", !!d.glow); tint(M.shaft, d.body || d.color, 1); const b = at(Math.min(1.05, k + 0.03)), n = Math.hypot(b[0] - p[0], b[1] - p[1], b[2] - p[2]) || 1; let v = [(b[0] - p[0]) / n, (b[1] - p[1]) / n, (b[2] - p[2]) / n];
+        if (d.spin) { const h = Math.hypot(v[0], v[2]) || 1, a = -(now - r.start) / 1000 * Math.PI * 2 * d.spin; v = [v[0] / h * Math.cos(a), Math.sin(a), v[2] / h * Math.cos(a)]; } // end over end
+        const half = d.spin ? d.long / 2 : 0; tube(M.shaft, [p[0] - v[0] * half, p[1] - v[1] * half, p[2] - v[2] * half], [p[0] + v[0] * (d.long - half), p[1] + v[1] * (d.long - half), p[2] + v[2] * (d.long - half)], d.thick || 0.013);
+        if (d.trail) { this.stream(now, dt, r.key, d.trail, d.look, p[0], p[1], p[2], { color: d.color, core: d.core, speed: 0.4, spread: 0.03, life: 0.35, size: 0.16, fall: -0.4 }); this.stream(now, dt, r.key + "s", 60, "smoke", p[0], p[1], p[2], { color: "#6a655f", speed: 0.2, life: 1.2, size: 0.24, fall: -0.2, alpha: 0.7 }); }
+        if (d.glow || d.trail) this.light(r.key, p[0], p[1], p[2], d.color, d.light * 0.6, 5); return;
+      }
       M.core = M.core || S("ball", 2); M.halo = M.halo || S("ball", 1); tint(M.core, d.core, 1); tint(M.halo, d.color, 0.55);
       M.core.position.set(...p); M.halo.position.set(...p); const w = 1 + Math.sin(now / 37 + r.seed) * 0.08; M.core.scale.setScalar(z * w); M.halo.scale.setScalar(z * 2 * w);
       const back = [(from[0] - to[0]) / r.travel * 250, 0, (from[2] - to[2]) / r.travel * 250];
@@ -188,11 +227,11 @@ export class Effects {
     }
     if (d.shape === "strike") { // a column of fire from above
       if (now < L) { const k = (now - r.start) / r.travel; M.pillar = M.pillar || S("tube", 1); tint(M.pillar, d.core, k * 0.7); M.pillar.position.set(to[0], o.floor + 4 - k * 1.2, to[2]); M.pillar.scale.set(0.12, 5, 0.12); this.light(r.key, to[0], o.floor + 1.5, to[2], d.color, d.light * 0.4 * k, 8); return; }
-      if (a < d.hold) { const k = a / d.hold, on = k < 0.1 ? k * 10 : k > 0.55 ? (1 - k) / 0.45 : 1, R = o.r * 0.62 * (0.4 + 0.6 * Math.min(1, k * 7)); M.pillar = M.pillar || S("tube", 1); M.wide = M.wide || S("tube", 1); tint(M.pillar, d.core, on * 0.75); tint(M.wide, d.color, on * 0.45); for (const [m, w] of [[M.pillar, 0.45], [M.wide, 1]]) { m.position.set(to[0], o.floor + 2.4, to[2]); m.scale.set(R * w, 4.8, R * w); }
-        this.stream(now, dt, r.key, 210, "flame", to[0], o.floor + 0.1, to[2], { color: d.color, core: d.core, up: 1, speed: 4, spread: R * 0.9, life: 0.7, size: 0.4, fall: -1 }); this.light(r.key, to[0], o.floor + 1.2, to[2], d.color, d.light * on, o.r * 3.2); }
+      if (a < d.hold) { const k = a / d.hold, on = k < 0.1 ? k * 10 : k > 0.55 ? (1 - k) / 0.45 : 1, R = o.r * 0.62 * (0.4 + 0.6 * Math.min(1, k * 7)); M.pillar = M.pillar || S("tube", 1); M.wide = M.wide || S("tube", 1); const thin = d.look === "flame" ? 1 : 0.62; tint(M.pillar, d.core, on * 0.75 * thin); tint(M.wide, d.color, on * 0.45 * thin); /* light you can see them through */ for (const [m, w] of [[M.pillar, 0.45], [M.wide, 1]]) { m.position.set(to[0], o.floor + 2.4, to[2]); m.scale.set(R * w, 4.8, R * w); }
+        this.stream(now, dt, r.key, d.look === "flame" ? 210 : 45, d.look, to[0], o.floor + 0.1, to[2], { color: d.color, core: d.core, up: 1, speed: d.look === "flame" ? 4 : 1.6, spread: R * 0.9, life: 0.7, size: d.look === "flame" ? 0.4 : 0.12, fall: -1 }); this.light(r.key, to[0], o.floor + 1.2, to[2], d.color, d.light * on, o.r * 3.2); }
       else { this.drop(r, "pillar"); this.drop(r, "wide"); }
     }
-    if (d.shape === "pour" && a < d.hold && from) { const k = a / d.hold, on = Math.sin(k * Math.PI), len = o.len || 3, ang = o.dir, v = len * 2.6; for (let i = 0; i < 3; i++) { const q = ang + rnd(-0.42, 0.42); this.stream(now, dt, r.key + i, 130, "flame", from[0] + Math.cos(q) * 0.25, from[1], from[2] + Math.sin(q) * 0.25, { color: d.color, core: d.core, speed: 0.5, life: 0.62, size: 0.34, fall: -0.7, dx: Math.cos(q) * v, dz: Math.sin(q) * v }); } this.light(r.key, from[0] + Math.cos(ang) * len * 0.55, from[1] + 0.3, from[2] + Math.sin(ang) * len * 0.55, d.color, d.light * on, len * 2.6); }
+    if (d.shape === "pour" && a < d.hold && from) { const k = a / d.hold, on = Math.sin(k * Math.PI), len = o.len || 3, ang = o.dir, v = len * 2.6; for (let i = 0; i < 3; i++) { const q = ang + rnd(-0.42, 0.42); this.stream(now, dt, r.key + i, d.look === "smoke" ? 60 : d.look === "flame" ? 340 : 130, d.look, from[0] + Math.cos(q) * 0.25, from[1], from[2] + Math.sin(q) * 0.25, { color: d.color, core: d.core, speed: 0.5, life: 0.62, size: d.look === "flame" ? 0.34 : d.look === "smoke" ? 0.55 : d.look === "frost" ? 0.2 : d.look === "mote" ? 0.17 : 0.09, fall: d.look === "flame" ? -0.7 : d.look === "drop" ? 1.6 : 0, dx: Math.cos(q) * v, dy: ((o.floor + 0.35) - from[1]) / len * v, dz: Math.sin(q) * v }); } this.light(r.key, from[0] + Math.cos(ang) * len * 0.55, from[1] + 0.3, from[2] + Math.sin(ang) * len * 0.55, d.color, d.light * on, len * 2.6); }
     if ((d.shape === "ward" || d.shape === "rise") && a < d.hold) {
       const k = a / d.hold, on = Math.min(1, k * 5) * (k > 0.7 ? (1 - k) / 0.3 : 1), z = o.size || 1;
       if (d.shape === "ward") { M.shell = M.shell || S("ball", 0); tint(M.shell, d.color, on * 0.75); M.shell.position.set(to[0], o.floor + 0.55 * z, to[2]); M.shell.scale.set(0.62 * z, 0.78 * z, 0.62 * z); M.shell.scale.multiplyScalar(0.7 + 0.3 * Math.min(1, k * 6)); }
@@ -224,9 +263,10 @@ export class Effects {
     const wide = d.blast || d.shape === "strike" ? o.r : 0; r.wet = !!this.host.fluid(to[0], to[2]);
     if (d.shape === "hit") { // sparks and dust knocked off, away from the blow
       const f = r.from, dx = f ? to[0] - f[0] : 0, dz = f ? to[2] - f[2] : 0, q = Math.hypot(dx, dz) || 1; this.spray(now, d.look, n, to[0] - dx / q * 0.12, y, to[2] - dz / q * 0.12, { color: d.color, core: d.core, speed: 2.4 * r.k, life: 0.38, size: d.look === "spark" ? 0.07 : 0.055, fall: 6, dx: dx / q * 1.3, dz: dz / q * 1.3 });
-    } else this.spray(now, d.look, n, to[0], y, to[2], { color: d.color, core: d.core, speed: wide ? wide * 1.9 : hot ? 1.8 : 2.4, life: wide ? 0.8 : 0.5, size: wide ? 0.75 : hot ? 0.24 : d.look === "frost" ? 0.14 : 0.075, spread: wide * 0.25, fall: hot ? -0.8 : d.look === "mote" ? 0 : 5 });
+    } else this.spray(now, d.look, n, to[0], y, to[2], { color: d.color, core: d.core, speed: wide ? wide * 1.9 : hot ? 1.8 : 2.4, life: wide ? 0.8 : 0.5, size: wide ? (hot || d.look === "smoke" ? 0.75 : 0.2) : hot ? 0.24 : d.look === "frost" ? 0.14 : 0.075, spread: wide * 0.25, fall: hot ? -0.8 : d.look === "mote" ? 0 : 5 });
     if (hot || d.look === "spark") this.spray(now, "spark", wide ? 60 : 14, to[0], y, to[2], { color: hot ? "#ff9a3c" : d.color, core: "#fff1cf", speed: wide ? wide * 2.4 : 2.6, life: wide ? 1.1 : 0.5, size: 0.055, fall: 4 });
     if (hot && wide) this.spray(now, "smoke", 34, to[0], o.floor + 0.4, to[2], { color: "#332d29", up: 1, speed: 1.3, spread: wide * 0.6, life: 2.1, size: 0.8, fall: -0.25 });
+    if (d.crackle) for (let i = 0; i < 3; i++) { const a = i * 2.1 + r.seed, z = o.size || 1; this.runs.push({ d: SPELLS.arc, style: "arc", o: { floor: o.floor, quiet: true }, from: [to[0] + Math.cos(a) * 0.3 * z, to[1] + 0.3 * z, to[2] + Math.sin(a) * 0.3 * z], to: [to[0] - Math.cos(a) * 0.22 * z, to[1] - 0.35 * z, to[2] - Math.sin(a) * 0.22 * z], start: now + i * 70, land: now + i * 70, end: now + i * 70 + 280, travel: 0, seed: Math.random() * 99, k: 1, meshes: {}, key: "arc" + Math.random() }); }
     if (d.spikes && !d.rock) this.spray(now, "chip", 14 * r.k, to[0], y, to[2], { color: "#cfeaf8", core: "#ffffff", speed: 2.6, life: 0.7, size: 0.06, fall: 7 });
     if (d.cloud) this.spray(now, "smoke", 9 * r.k, to[0], o.floor + 0.12, to[2], { color: d.cloud, up: 0.5, speed: 0.9, spread: 0.3, life: 0.9, size: 0.42 });
     if (d.shape === "bolt" && !d.calm) this.spray(now, "spark", 24, to[0], o.floor + 0.05, to[2], { color: d.color, core: "#fff", up: 0.4, speed: 3, life: 0.35, size: 0.05 });

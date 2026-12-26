@@ -453,7 +453,7 @@ export function person(f, L) {
   return finish(f, P, L);
 }
 function finish(f, P, L) {
-  for (const [S] of SIDES) { if (!L.bones) foot(P, S); hand(P, S); const { at, spec } = P.hands[S]; if (spec.item) { if (S === "R") f.weapon = GEAR[spec.item].is || spec.item; f.in(P.hand(S), () => GEAR[spec.item](P, Object.assign({ at, dir: norm(spec.dir || [0, 1, 0.2]), S, d: P.hands[S].d }, spec.o))); } }
+  for (const [S] of SIDES) { if (!L.bones) foot(P, S); hand(P, S); const { at, spec } = P.hands[S]; if (spec.item) { if (spec.item === "bow") f.weapon = "bow"; else if (S === "R" && spec.item !== "arrow") f.weapon = GEAR[spec.item].is || spec.item; f.in(P.hand(S), () => GEAR[spec.item](P, Object.assign({ at, dir: norm(spec.dir || [0, 1, 0.2]), S, d: P.hands[S].d }, spec.o))); } }
   for (const [item, o] of L.carry || []) f.in(o && o.w || "chest", () => GEAR[item](P, o || {}));
   if (L.extra) L.extra(f, P);
   f.manner = L.manner || null; return P;

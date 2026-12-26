@@ -414,24 +414,24 @@
       if (kind === "buff" && /mend earth/.test(t)) return "mendground";
       if (kind === "buff" && /cosmic|fateweaver|astral|galax|starlight/.test(t)) return "cosmic";
       if (kind === "buff" && /weapon shift|forge|moonforged/.test(t)) return "forge";
-      if (/blade ?storm|reaping spin|thousand blades/.test(t)) return "bladestorm";
-      if (/chain|flail/.test(t)) return "chain";
+      if (/blade ?storm|storm wave|reaping spin|thousand blades/.test(t)) return "bladestorm";
+      if (/chain(?! attack)|flail/.test(t)) return "chain"; // (Chain Attack is one sword cut after another)
       if (kind !== "buff" && /thorn|whip|vine lash|\blash\b/.test(t)) return "vine";
       if (kind === "buff") return /arsenal|shield of faith|aegis|\bward\b|bless/.test(t) ? "ward" : /blur|mirror image|displace/.test(t) ? "blur" : "shimmer";
       if (/blight|wither|necrotic|\bharm\b|inflict/.test(t)) return "wither";
-      if (/bite|fang|jaw|chomp|maw/.test(t)) return "bite";
+      if (/bite|beak|fang|jaw|chomp|maw/.test(t)) return "bite";
       if (/greatsword|godsplitter|zweihander|\bcleave\b/.test(t)) return "greatsword";
       if (/warhammer|\bmaul\b|\bhammer\b|shockwave slam/.test(t)) return "hammer";
       if (/\bspears?\b|\blance\b|\bpike\b|impal|thunder javelin/.test(t)) return "spear";
-      if (/\b(bow|arrow|crossbow|dart|sling|javelin|shot|shoot)/.test(t)) return "arrow";
+      if (/bow\b|\b(arrow|dart|sling|javelin|shot|shoot)|\b(gun|cannon|pistol|rifle|musket|launcher)s?\b.*piercing/.test(t)) return "arrow"; // (Longbow, Shortbow and Crossbow too)
       if (/fire|flame|burn|scorch|inferno|ember/.test(t)) return "fire";
-      if (/cold|ice|frost|snow|freez/.test(t)) return "ice";
-      if (/lightning|thunder|shock|storm|spark/.test(t)) return "lightning";
+      if (/\bcold\b|\bic[ey]\b|\bicicle|frost|snow|freez/.test(t)) return "ice"; // (\b: "Splice" isn't ice)
+      if (/lightning|thunder|shock|\bspark/.test(t) || (/storm/.test(t) && !/piercing|slashing|bludgeoning|psychic|poison/.test(t))) return "lightning";
       if (/radiant|holy|sacred|spirit|divine|smite|guardian|light/.test(t)) return "radiant";
-      if (/necrotic|poison|acid|venom|toxic|rot/.test(t)) return "poison";
+      if (/necrotic|poison|acid|venom|toxic|\brot/.test(t)) return "poison";
       if (/entangle|vine|root|earth|rock|stone|mend|mold/.test(t)) return "earth";
-      if (/slash|sword|axe|blade|claw|scimitar|dagger|knife|cut|cleave|scythe|sickle|rapier|glaive/.test(t)) return "slash";
-      if (/punch|fist|kick|slam|club|mace|hammer|staff|bludgeon|headbutt|grapple|shove|smash|pierc|spear|stab/.test(t)) return "punch";
+      if (/slash|chain attack|sword|axe|blade|claw|scimitar|dagger|knife|cut|cleave|scythe|sickle|rapier|glaive/.test(t)) return "slash";
+      if (/unarmed|punch|fist|kick|slam|club|mace|hammer|staff|bludgeon|headbutt|grapple|shove|smash|pierc|spear|stab/.test(t)) return "punch";
       if (/psychic|force|magic|phantas|arcane|eldritch|missile|hex/.test(t)) return "arcane";
       return kind === "damage" && /piercing|slashing|bludgeoning/.test(t) ? "punch" : kind === "damage" ? "slash" : "arcane";
     }
@@ -458,11 +458,11 @@
       if (quakeAt) {
         const r = circle ? Math.max(1, (fx.area.squares || 3) * 5 / ((this.map && this.map.scale_value) || 5)) : 2;
         const split = { type: "quake", x: quakeAt[0], y: quakeAt[1], r, cracks: MapView.cracks(r), ms: 2600, start };
-        if (this.three && this.three.show(fx, style, { color, quake: split })) return;
+        if (this.three && this.three.show(fx, style, { color, quake: split, picked: !!LOOK[fx.style] })) return;
         this.addFx(split);
         if (window.FX) FX.sound("quake");
       }
-      if (!quakeAt && this.three && this.three.show(fx, style, { color })) return; // the 3D table acts it out itself
+      if (!quakeAt && this.three && this.three.show(fx, style, { color, picked: !!LOOK[fx.style] })) return; // the 3D table acts it out itself
       const sweep = style === "slash" && fx.area && fx.area.kind === "cone" && fx.from && fx.to && fx.to.length;
       if (sweep) { // Wide Slash: one wide slash the full length of the cone, pointed at the ones it reaches
         const cx = fx.to.reduce((s, p) => s + p[0], 0) / fx.to.length, cy = fx.to.reduce((s, p) => s + p[1], 0) / fx.to.length;

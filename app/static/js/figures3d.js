@@ -17,7 +17,7 @@ import * as T from "./vendor/three-188-2.js?v=214";
 import { CAST } from "./cast3d.js?v=214";
 import { add, blend, Clay, curve, lerp, shade } from "./clay3d.js?v=214";
 import { beast, casing, feathers, leather, mech, skull, tuft, wing } from "./bodies3d.js?v=214";
-import { heroLook } from "./wardrobe3d.js?v=214";
+import { heroLook, holding } from "./wardrobe3d.js?v=214";
 import { person } from "./people3d.js?v=214";
 
 /* ---- bodies ------------------------------------------------------------------------------- */
@@ -170,9 +170,10 @@ export function modelFor(t, robot) {
   return hurt && model === "steven" ? "stevenWings" : hurt && model === "director" ? "directorGraft" : model;
 }
 
+/** name can end in a line break and a thing to hold ("goblin\nbow"): the same figure, holding that instead. */
 /** The finished shape: a geometry for each kind of light, how much room it takes, and its bones. */
 export function sculpt(name, small) {
-  const f = new Clay(small), look = name.startsWith("look:") ? heroLook(JSON.parse(name.slice(5))) : CAST[name];
+  const [who, item] = name.split("\n"), f = new Clay(small); let look = who.startsWith("look:") ? heroLook(JSON.parse(who.slice(5))) : CAST[who]; name = who; if (look && item) look = holding(look, item);
   if (look) person(f, look); else MODELS[name](f);
   return f.finish();
 }

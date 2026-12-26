@@ -62,6 +62,82 @@ export const MOVES = {
   // blessings, wards and heals: both hands lifted
   raise: M(1500, 0.42, [[0, REST], [0.42, { chest: [-0.16, 0, 0], head: [-0.3, 0, 0], armR: [-1.0, 0, -0.95], armL: [-1.9, 0, 0.6], foreL: [-0.3, 0, 0], body: [-0.12, 0, 0], wingR: [0, 0, -0.4], wingL: [0, 0, 0.4], tip: -0.06, off: [0, 0.03, 0], go: 0 }],
     [0.66, { chest: [-0.14, 0, 0], head: [-0.28, 0, 0], armR: [-0.95, 0, -0.9], armL: [-1.85, 0, 0.6], foreL: [-0.3, 0, 0], body: [-0.1, 0, 0], tip: -0.05, off: [0, 0.03, 0], go: 0 }], [1, REST]], { still: true }),
+  // bows: side-on, up, pulled back to the cheek, let go
+  draw: M(1250, 0.56, [[0, REST], [0.22, { chest: [0, -0.7, 0], hips: [0, -0.2, 0], head: [0, 0.85, 0], armL: [-0.5, 0.75, 0], foreL: [0.2, 0, 0], handL: [0.3, 0, 0], armR: [-0.6, 0.9, 0.1], foreR: [-0.5, 0, 0], legR: [0.3, 0, 0], legL: [-0.25, 0, 0], off: [0, -0.02, 0], go: 0 }],
+    [0.46, { chest: [0, -0.85, 0], hips: [0, -0.25, 0], head: [0, 1.0, 0], armL: [-0.7, 0.9, 0], foreL: [0.3, 0, 0], handL: [0.4, 0, 0], armR: [-0.95, -0.2, -0.75], foreR: [-1.0, 0, 0], legR: [0.35, 0, 0], legL: [-0.3, 0, 0], off: [0, -0.02, 0.02], go: 0 }],
+    [0.56, { chest: [0, -0.85, 0], hips: [0, -0.25, 0], head: [0, 1.0, 0], armL: [-0.7, 0.9, 0], foreL: [0.3, 0, 0], handL: [0.4, 0, 0], armR: [-0.95, -0.25, -0.78], foreR: [-1.05, 0, 0], legR: [0.35, 0, 0], legL: [-0.3, 0, 0], off: [0, -0.02, 0.02], go: 0 }],
+    [0.62, { chest: [0, -0.95, 0], hips: [0, -0.25, 0], head: [0, 1.0, 0], armL: [-0.75, 0.95, 0], foreL: [0.3, 0, 0], handL: [0.55, 0, 0], armR: [-0.7, -0.6, -1.15], foreR: [-0.6, 0, 0], legR: [0.35, 0, 0], legL: [-0.3, 0, 0], off: [0, -0.02, 0.03], go: 0 }], [1, REST]], { still: true }),
+  // javelins, knives, flasks, grenades: back over the shoulder and away
+  throw: M(1050, 0.42, [[0, REST], [0.3, { chest: [-0.2, -0.75, 0], hips: [0, -0.2, 0], head: [0.05, 0.65, 0], armR: [-1.9, -0.5, -0.7], foreR: [-0.6, 0, 0], armL: [-1.0, 0.2, 0.1], frontR: [-0.6, 0, 0], legR: [0.3, 0, 0], aim: 1.2, tip: -0.12, off: [0, 0, 0.08], go: 0 }],
+    [0.42, { chest: [0.25, 0.4, 0], head: [-0.1, -0.3, 0], armR: [-1.35, 0.2, -0.1], foreR: [0.45, 0, 0], armL: [0.3, 0, 0.3], legL: [-0.55, 0, 0], legR: [0.4, 0, 0], shinL: [0.35, 0, 0], aim: 1.4, tip: 0.14, off: [0, -0.04, -0.06], go: 0 }],
+    [0.58, { chest: [0.45, 0.75, 0], head: [-0.3, -0.5, 0], armR: [-0.2, 0.6, 0.15], foreR: [0.2, 0, 0], armL: [0.45, 0, 0.35], legL: [-0.55, 0, 0], legR: [0.45, 0, 0], shinL: [0.35, 0, 0], aim: 1.6, tip: 0.1, off: [0, -0.05, -0.08], go: 0 }], [1, REST]], { still: true }),
+  // up from the knee to over the head
+  rise: M(1000, 0.43, [[0, REST], [0.28, { chest: [0.42, -0.65, 0], hips: [0, -0.2, 0], head: [-0.3, 0.5, 0], armR: [0.35, -0.3, -0.35], foreR: [0.1, 0, 0], armL: [-0.5, 0, 0.2], legL: [-0.4, 0, 0], shinL: [0.4, 0, 0], aim: 2.3, off: [0, -0.1, 0.05], go: 0 }],
+    [0.43, { chest: [-0.05, 0.25, 0], head: [-0.1, -0.2, 0], armR: [-1.35, 0.25, 0], foreR: [0.4, 0, 0], armL: [0.3, 0, 0.4], legL: [-0.45, 0, 0], legR: [0.35, 0, 0], aim: 1.1, off: [0, 0, 0], go: 1 }],
+    [0.56, { chest: [-0.3, 0.6, 0], head: [-0.25, -0.35, 0], armR: [-2.7, 0.35, 0], foreR: [0.2, 0, 0], armL: [0.4, 0, 0.5], legL: [-0.4, 0, 0], legR: [0.45, 0, 0], aim: -0.35, off: [0, 0.05, 0], go: 0.97 }], [1, REST]]),
+  // shoulder, shield, horns or the butt of a rifle: the whole body behind it
+  bash: M(880, 0.42, [[0, REST], [0.27, { chest: [0.05, 0.55, 0], hips: [0, 0.15, 0], head: [0, -0.4, 0], armL: [-0.55, -0.45, 0], foreL: [-0.5, 0, 0], armR: [0.25, 0, -0.2], legL: [0.2, 0, 0], tip: -0.1, off: [0, -0.05, 0.13], go: 0 }],
+    [0.42, { chest: [0.32, -0.6, 0], hips: [0, -0.2, 0], head: [0.05, 0.5, 0], armL: [-0.75, 0.35, 0.1], foreL: [-0.55, 0, 0], armR: [-0.35, 0, -0.25], legL: [-0.65, 0, 0], legR: [0.5, 0, 0], shinL: [0.45, 0, 0], tip: 0.2, off: [0, -0.06, 0], go: 1.1 }],
+    [0.55, { chest: [0.26, -0.5, 0], head: [0.05, 0.4, 0], armL: [-0.95, 0.3, 0.1], foreL: [-0.3, 0, 0], armR: [-0.35, 0, -0.25], legL: [-0.65, 0, 0], legR: [0.5, 0, 0], shinL: [0.45, 0, 0], tip: 0.1, off: [0, -0.05, 0], go: 1 }], [1, REST]], { heavy: true }),
+  // whips and chains: back over the shoulder, then a crack
+  lash: M(980, 0.44, [[0, REST], [0.3, { chest: [-0.2, -0.6, 0], head: [0, 0.5, 0], armR: [-2.4, -0.3, -0.5], foreR: [-0.7, 0, 0], armL: [-0.5, 0, 0.3], tail: [0, 0.9, 0], body: [0, 0.2, 0], aim: -0.6, tip: -0.12, off: [0, 0.01, 0.08], go: 0 }],
+    [0.44, { chest: [0.25, 0.35, 0], head: [-0.1, -0.25, 0], armR: [-1.25, 0.25, 0], foreR: [0.45, 0, 0], armL: [0.3, 0, 0.35], legL: [-0.5, 0, 0], legR: [0.4, 0, 0], shinL: [0.3, 0, 0], tail: [0, -1.0, 0], body: [0, -0.2, 0], aim: 1.4, tip: 0.12, off: [0, -0.04, 0], go: 0.25 }],
+    [0.52, { chest: [0.05, 0.1, 0], head: [-0.05, -0.05, 0], armR: [-1.0, 0.0, -0.3], foreR: [-0.35, 0, 0], armL: [0.2, 0, 0.35], legL: [-0.5, 0, 0], legR: [0.4, 0, 0], shinL: [0.3, 0, 0], aim: 0.8, off: [0, -0.03, 0.03], go: 0.2 }], [1, REST]]),
+  // both arms out, then shut
+  grab: M(1250, 0.4, [[0, REST], [0.26, { chest: [-0.12, 0, 0], head: [0.05, 0, 0], armR: [-1.15, 0, -1.1], armL: [-1.15, 0, 1.1], foreR: [0.3, 0, 0], foreL: [0.3, 0, 0], tip: -0.12, squash: 0.1, off: [0, 0.01, 0.07], go: 0 }],
+    [0.4, { chest: [0.28, 0, 0], head: [-0.1, 0, 0], armR: [-1.1, 0.5, 0.1], armL: [-1.1, -0.5, -0.1], foreR: [-0.1, 0, 0], foreL: [-0.1, 0, 0], legL: [-0.5, 0, 0], legR: [0.4, 0, 0], shinL: [0.35, 0, 0], tip: 0.2, squash: -0.1, off: [0, -0.04, 0], go: 1.15 }],
+    [0.52, { chest: [0.2, 0.08, 0], head: [-0.1, 0, 0.1], armR: [-0.95, 0.75, 0.1], armL: [-0.95, -0.75, -0.1], foreR: [-0.5, 0, 0], foreL: [-0.5, 0, 0], legL: [-0.5, 0, 0], legR: [0.4, 0, 0], shinL: [0.35, 0, 0], tip: 0.15, squash: 0.08, off: [0, -0.05, 0], go: 1.1 }],
+    [0.7, { chest: [0.1, -0.08, 0], head: [-0.05, 0, -0.1], armR: [-1.0, 0.85, 0.1], armL: [-1.0, -0.85, -0.1], foreR: [-0.6, 0, 0], foreL: [-0.6, 0, 0], legL: [-0.5, 0, 0], legR: [0.4, 0, 0], shinL: [0.35, 0, 0], tip: 0.12, squash: 0, off: [0, -0.02, 0], go: 1.1 }], [1, REST]]),
+  // a hand laid on them
+  reach: M(950, 0.42, [[0, REST], [0.26, { chest: [-0.08, 0.4, 0], head: [0, -0.3, 0], armL: [-0.2, 0, 0.3], foreL: [-0.8, 0, 0], armR: [0.1, 0, -0.15], off: [0, 0, 0.06], go: 0 }],
+    [0.42, { chest: [0.2, -0.4, 0], head: [-0.05, 0.3, 0], armL: [-1.15, 0.2, 0], foreL: [0.4, 0, 0], armR: [0.15, 0, -0.2], legL: [-0.5, 0, 0], legR: [0.4, 0, 0], shinL: [0.35, 0, 0], off: [0, -0.04, 0], go: 1 }],
+    [0.66, { chest: [0.2, -0.4, 0], head: [-0.05, 0.3, 0], armL: [-1.15, 0.2, 0], foreL: [0.4, 0, 0], armR: [0.15, 0, -0.2], legL: [-0.5, 0, 0], legR: [0.4, 0, 0], shinL: [0.35, 0, 0], off: [0, -0.04, 0], go: 1 }], [1, REST]]),
+  kick: M(820, 0.42, [[0, REST], [0.27, { chest: [-0.05, 0.3, 0], armR: [-0.3, 0, -0.4], armL: [-0.5, 0, 0.4], legR: [0.4, 0, 0], off: [0, -0.02, 0.05], go: 0 }],
+    [0.42, { chest: [-0.35, -0.2, 0], head: [0.25, 0.1, 0], armR: [0.3, 0, -0.5], armL: [-0.7, 0, 0.5], legR: [-1.3, 0, 0], kick: 0.42, off: [0, 0, 0], go: 1 }],
+    [0.52, { chest: [-0.3, -0.2, 0], head: [0.2, 0.1, 0], armR: [0.3, 0, -0.5], armL: [-0.7, 0, 0.5], legR: [-1.2, 0, 0], kick: 0.38, off: [0, 0, 0], go: 0.95 }], [1, REST]]),
+  // one foot up and down hard: the ground does the rest
+  stomp: M(1150, 0.46, [[0, REST], [0.34, { chest: [-0.2, 0, 0.08], head: [0.1, 0, 0], armR: [-0.7, 0, -0.7], armL: [-0.7, 0, 0.7], legR: [-0.7, 0, 0], shinR: [0.5, 0, 0], kick: 0.3, off: [0.02, 0.03, 0.02], go: 0 }],
+    [0.46, { chest: [0.4, 0, 0], head: [-0.2, 0, 0], armR: [0.2, 0, -0.5], armL: [0.2, 0, 0.5], legR: [-0.35, 0, 0], shinR: [0.4, 0, 0], off: [0, -0.1, 0], squash: 0.05, go: 0 }],
+    [0.64, { chest: [0.34, 0, 0], head: [-0.2, 0, 0], armR: [0.1, 0, -0.45], armL: [0.1, 0, 0.45], legR: [-0.35, 0, 0], shinR: [0.4, 0, 0], off: [0, -0.09, 0], go: 0 }], [1, REST]], { heavy: true, still: true }),
+  // all the way round with the tail out
+  tailspin: M(1150, 0.45, [[0, REST], [0.24, { chest: [0.1, -0.4, 0], tail: [0.1, -0.7, 0], armR: [-0.3, 0, -0.5], armL: [-0.3, 0, 0.5], off: [0, -0.05, 0], spin: -0.07, go: 0 }],
+    [0.45, { chest: [0.25, 0.3, 0], tail: [0.15, 0.7, 0], body: [0.05, 0, 0], armR: [-0.5, 0, -0.9], armL: [-0.5, 0, 0.9], off: [0, -0.06, 0], spin: 0.5, go: 0.8 }],
+    [0.68, { chest: [0.15, 0.3, 0], tail: [0.05, 0.9, 0], armR: [-0.4, 0, -0.6], armL: [-0.4, 0, 0.6], off: [0, -0.04, 0], spin: 0.95, go: 0.5 }], [1, { spin: 1 }]]),
+  // off the ground and onto them
+  pounce: M(1050, 0.46, [[0, REST], [0.24, { chest: [0.35, 0, 0], body: [0.1, 0, 0], head: [-0.25, 0, 0], armR: [0.4, 0, -0.4], armL: [0.4, 0, 0.4], frontR: [0.3, 0, 0], frontL: [0.3, 0, 0], tip: 0.05, off: [0, -0.11, 0.08], go: 0 }],
+    [0.36, { chest: [0.1, 0, 0], body: [-0.35, 0, 0], head: [0.1, 0, 0], armR: [-2.2, 0, -0.5], armL: [-2.2, 0, 0.5], frontR: [-1.1, 0, -0.2], frontL: [-1.1, 0, 0.2], backR: [0.7, 0, 0], backL: [0.7, 0, 0], legR: [0.5, 0, 0], legL: [0.3, 0, 0], jaw: [0.35, 0, 0], jump: 0.42, off: [0, 0.02, 0], go: 0.55 }],
+    [0.46, { chest: [0.5, 0, 0], body: [0.15, 0, 0], head: [-0.15, 0, 0], armR: [-0.9, 0.3, 0], armL: [-0.9, -0.3, 0], frontR: [-0.4, 0, 0], frontL: [-0.4, 0, 0], legL: [-0.5, 0, 0], legR: [0.4, 0, 0], jaw: [0.35, 0, 0], jump: 0, off: [0, -0.07, 0], go: 1.1 }],
+    [0.6, { chest: [0.4, 0.15, 0], body: [0.08, 0, 0], head: [-0.1, 0, 0], armR: [-0.4, 0.3, 0], armL: [-0.5, -0.3, 0], legL: [-0.5, 0, 0], legR: [0.4, 0, 0], jump: 0, off: [0, -0.05, 0], go: 1 }], [1, REST]], { heavy: true }),
+  // breath, screams and spit: a deep breath in, then the head goes forward and the mouth stays open
+  breathe: M(1700, 0.36, [[0, REST], [0.3, { chest: [-0.3, 0, 0], head: [-0.35, 0, 0], jaw: [0.05, 0, 0], body: [-0.24, 0, 0], armR: [0.25, 0, -0.35], armL: [0.25, 0, 0.35], frontR: [0.2, 0, 0], frontL: [0.2, 0, 0], wingR: [0, 0, -0.45], wingL: [0, 0, 0.45], tail: [0.25, 0, 0], tip: -0.15, off: [0, 0.01, 0.09], go: 0 }],
+    [0.38, { chest: [0.35, 0, 0], head: [-0.15, 0, 0], jaw: [0.4, 0, 0], body: [0.06, 0, 0], armR: [0.35, 0, -0.55], armL: [0.35, 0, 0.55], frontR: [-0.15, 0, 0], frontL: [-0.15, 0, 0], wingR: [0, 0, 0.15], wingL: [0, 0, -0.15], legL: [-0.35, 0, 0], legR: [0.25, 0, 0], tip: 0.12, off: [0, -0.03, -0.06], go: 0 }],
+    [0.6, { chest: [0.36, 0.06, 0], head: [-0.13, 0.12, 0], jaw: [0.4, 0, 0], body: [0.06, 0.04, 0], armR: [0.35, 0, -0.55], armL: [0.35, 0, 0.55], frontR: [-0.15, 0, 0], frontL: [-0.15, 0, 0], wingR: [0, 0, 0.2], wingL: [0, 0, -0.2], legL: [-0.35, 0, 0], legR: [0.25, 0, 0], tip: 0.13, off: [0, -0.03, -0.06], go: 0 }],
+    [0.8, { chest: [0.33, -0.06, 0], head: [-0.13, -0.12, 0], jaw: [0.36, 0, 0], body: [0.05, -0.04, 0], armR: [0.3, 0, -0.5], armL: [0.3, 0, 0.5], frontR: [-0.12, 0, 0], frontL: [-0.12, 0, 0], legL: [-0.35, 0, 0], legR: [0.25, 0, 0], tip: 0.11, off: [0, -0.03, -0.05], go: 0 }], [1, REST]], { still: true }),
+  // rays and beams: both hands out, held there while it burns
+  beam: M(1350, 0.32, [[0, REST], [0.24, { chest: [-0.12, 0, 0], head: [-0.05, 0, 0], armR: [0.1, 0, -0.3], foreR: [-0.7, 0, 0], armL: [0.1, 0, 0.3], foreL: [-0.7, 0, 0], tip: -0.08, off: [0, -0.02, 0.05], go: 0 }],
+    [0.32, { chest: [0.16, -0.25, 0], head: [-0.05, 0.2, 0], armR: [-0.55, 0.15, -0.1], foreR: [0.1, 0, 0], armL: [-1.5, 0.15, 0], foreL: [0.5, 0, 0], legL: [-0.4, 0, 0], legR: [0.35, 0, 0], shinL: [0.2, 0, 0], tip: 0.05, off: [0, -0.03, -0.03], go: 0 }],
+    [0.7, { chest: [0.12, -0.28, 0], head: [-0.03, 0.22, 0], armR: [-0.5, 0.15, -0.1], foreR: [0.1, 0, 0], armL: [-1.52, 0.18, 0], foreL: [0.5, 0, 0], legL: [-0.4, 0, 0], legR: [0.35, 0, 0], shinL: [0.2, 0, 0], tip: 0.03, off: [0, -0.03, 0], go: 0 }], [1, REST]], { still: true }),
+  // called down from above: an arm to the sky, then it falls with the arm
+  call: M(1500, 0.5, [[0, REST], [0.3, { chest: [-0.28, 0, 0], head: [-0.45, 0, 0], armL: [-2.05, 0, 0.12], foreL: [0.2, 0, 0], armR: [-0.4, 0, -0.6], wingR: [0, 0, -0.4], wingL: [0, 0, 0.4], body: [-0.2, 0, 0], off: [0, 0.03, 0.02], go: 0 }],
+    [0.42, { chest: [-0.3, 0, 0], head: [-0.48, 0, 0], armL: [-2.15, 0, 0.1], foreL: [0.25, 0, 0], armR: [-0.45, 0, -0.65], wingR: [0, 0, -0.45], wingL: [0, 0, 0.45], body: [-0.22, 0, 0], off: [0, 0.035, 0.02], go: 0 }],
+    [0.5, { chest: [0.3, 0, 0], head: [-0.05, 0, 0], armL: [-1.3, 0, 0.05], foreL: [0.45, 0, 0], armR: [-0.1, 0, -0.35], legL: [-0.35, 0, 0], legR: [0.3, 0, 0], body: [0.08, 0, 0], off: [0, -0.04, -0.04], go: 0 }],
+    [0.7, { chest: [0.24, 0, 0], head: [-0.05, 0, 0], armL: [-1.25, 0, 0.05], foreL: [0.4, 0, 0], armR: [-0.1, 0, -0.35], legL: [-0.35, 0, 0], legR: [0.3, 0, 0], body: [0.05, 0, 0], off: [0, -0.03, -0.03], go: 0 }], [1, REST]], { still: true }),
+  // three quick kicks from the shoulder
+  burst: M(980, 0.3, [[0, REST], [0.24, { chest: [0.08, -0.16, 0], head: [0.06, 0.12, 0], armR: [-0.16, 0, 0], handR: [0.1, 0, 0], legR: [0.25, 0, 0], legL: [-0.25, 0, 0], tip: 0.03, off: [0, -0.03, 0], go: 0 }], [0.3, { chest: [0.08, -0.16, 0], head: [0.06, 0.12, 0], armR: [-0.16, 0, 0], handR: [0.1, 0, 0], legR: [0.25, 0, 0], legL: [-0.25, 0, 0], tip: 0.03, off: [0, -0.03, 0], go: 0 }],
+    ...[0.34, 0.44, 0.54].flatMap((t) => [[t, { chest: [-0.02, -0.2, 0], head: [0.02, 0.14, 0], armR: [-0.2, 0, 0], handR: [0.08, 0, 0], legR: [0.25, 0, 0], legL: [-0.25, 0, 0], tip: -0.05, off: [0, -0.02, 0.045], go: 0 }], [t + 0.05, { chest: [0.06, -0.16, 0], head: [0.05, 0.12, 0], armR: [-0.16, 0, 0], handR: [0.1, 0, 0], legR: [0.25, 0, 0], legL: [-0.25, 0, 0], tip: 0.02, off: [0, -0.03, 0.01], go: 0 }]]), [1, REST]], { still: true }),
+  // a pistol at arm's length
+  aim: M(900, 0.4, [[0, REST], [0.26, { chest: [0, 0.35, 0], head: [0.03, -0.3, 0], armR: [-0.85, -0.25, 0], foreR: [0.35, 0, 0], aim: 0.02, armL: [0.1, 0, 0.15], legR: [-0.2, 0, 0], legL: [0.25, 0, 0], off: [0, -0.01, 0], go: 0 }], [0.4, { chest: [0, 0.35, 0], head: [0.03, -0.3, 0], armR: [-0.85, -0.25, 0], foreR: [0.35, 0, 0], aim: 0.02, armL: [0.1, 0, 0.15], legR: [-0.2, 0, 0], legL: [0.25, 0, 0], off: [0, -0.01, 0], go: 0 }],
+    [0.48, { chest: [-0.06, 0.32, 0], head: [0, -0.28, 0], armR: [-1.15, -0.25, 0], foreR: [0.1, 0, 0], armL: [0.1, 0, 0.15], aim: -0.45, legR: [-0.2, 0, 0], legL: [0.25, 0, 0], off: [0, 0, 0.04], go: 0 }], [0.62, { chest: [0, 0.34, 0], head: [0.02, -0.3, 0], armR: [-0.85, -0.25, 0], foreR: [0.3, 0, 0], aim: 0.02, armL: [0.1, 0, 0.15], legR: [-0.2, 0, 0], legL: [0.25, 0, 0], off: [0, -0.01, 0], go: 0 }], [1, REST]], { still: true }),
+  // a gun built into the arm
+  armgun: M(1050, 0.36, [[0, REST], [0.26, { chest: [0.05, 0.3, 0], head: [0, -0.25, 0], armR: [-0.95, -0.15, 0], foreR: [0.35, 0, 0], armL: [0.1, 0, 0.2], legR: [0.2, 0, 0], legL: [-0.3, 0, 0], off: [0, -0.03, 0], go: 0 }], [0.36, { chest: [0.05, 0.3, 0], head: [0, -0.25, 0], armR: [-0.95, -0.15, 0], foreR: [0.35, 0, 0], armL: [0.1, 0, 0.2], legR: [0.2, 0, 0], legL: [-0.3, 0, 0], off: [0, -0.03, 0], go: 0 }],
+    [0.42, { chest: [-0.14, 0.12, 0], head: [-0.05, -0.12, 0], armR: [-1.15, -0.1, 0], foreR: [0.1, 0, 0], armL: [0.1, 0, 0.25], legR: [0.25, 0, 0], legL: [-0.3, 0, 0], off: [0, -0.02, 0.08], go: 0 }], [0.66, { chest: [0.02, 0.26, 0], head: [0, -0.2, 0], armR: [-0.95, -0.15, 0], foreR: [0.3, 0, 0], armL: [0.1, 0, 0.2], legR: [0.2, 0, 0], legL: [-0.3, 0, 0], off: [0, -0.03, 0.02], go: 0 }], [1, REST]], { still: true }),
+  // a gun on the shoulder or in the chest: feet planted, leaning into it
+  brace: M(1250, 0.36, [[0, REST], [0.28, { chest: [0.2, 0, 0], head: [-0.05, 0, 0], armR: [0.15, 0, -0.35], armL: [0.15, 0, 0.35], legR: [0.35, 0, 0], legL: [-0.4, 0, 0], shinL: [0.3, 0, 0], off: [0, -0.08, 0], go: 0 }], [0.36, { chest: [0.2, 0, 0], head: [-0.05, 0, 0], armR: [0.15, 0, -0.35], armL: [0.15, 0, 0.35], legR: [0.35, 0, 0], legL: [-0.4, 0, 0], shinL: [0.3, 0, 0], off: [0, -0.08, 0], go: 0 }],
+    [0.42, { chest: [-0.1, 0.05, 0], head: [-0.08, 0, 0], armR: [0.25, 0, -0.45], armL: [0.25, 0, 0.45], legR: [0.35, 0, 0], legL: [-0.4, 0, 0], shinL: [0.3, 0, 0], off: [0, -0.06, 0.09], go: 0 }], [0.7, { chest: [0.1, 0, 0], head: [-0.05, 0, 0], armR: [0.15, 0, -0.3], armL: [0.15, 0, 0.3], legR: [0.3, 0, 0], legL: [-0.35, 0, 0], off: [0, -0.06, 0.03], go: 0 }], [1, REST]], { still: true }),
+  // drones, turrets and crawlers: nose down on the target, then knocked back by the shot
+  kickback: M(820, 0.36, [[0, REST], [0.28, { tip: 0.12, off: [0, 0, 0], shove: -0.05, go: 0 }], [0.36, { tip: 0.12, shove: -0.05, go: 0 }], [0.42, { tip: -0.2, shove: 0.13, squash: 0.04, go: 0 }], [0.56, { tip: 0.04, shove: 0.03, go: 0 }], [1, REST]], { still: true }),
+  // slime: gathers itself, then goes over them
+  surge: M(1200, 0.44, [[0, REST], [0.28, { tip: -0.15, squash: 0.3, off: [0, 0, 0], go: -0.15 }], [0.44, { tip: 0.45, squash: -0.28, go: 1.25 }], [0.6, { tip: 0.2, squash: 0.28, go: 1.25 }], [1, REST]], { heavy: true }),
   spin: M(1300, 0.4, [[0, REST], [0.2, { chest: [0.1, -0.7, 0], armR: [-1.0, -0.4, -0.7], armL: [-1.0, 0.4, 0.7], aim: 1.4, off: [0, -0.06, 0], spin: -0.06, go: 0 }], [0.75, { chest: [0.15, 0.3, 0], armR: [-1.1, 0.2, -0.8], armL: [-1.1, -0.2, 0.8], aim: 1.5, off: [0, -0.06, 0], spin: 2, go: 0 }], [1, { spin: 2 }]], { still: true }),
   parry: M(620, 0.3, [[0, REST], [0.3, { chest: [-0.12, 0.4, 0], head: [0, -0.3, 0], armR: [-1.5, 0.7, 0], foreR: [-0.3, 0, 0], armL: [-1.5, -0.3, 0], foreL: [-0.5, 0, 0], tip: -0.08, off: [0, -0.03, 0.06], go: 0 }], [0.55, { chest: [-0.1, 0.35, 0], armR: [-1.4, 0.7, 0], armL: [-1.4, -0.3, 0], foreL: [-0.5, 0, 0], tip: -0.06, off: [0, -0.03, 0.05], go: 0 }], [1, REST]], { still: true }),
 };
@@ -195,12 +271,12 @@ export class Actor {
       const k = (now - a.start) / a.m.ms; if (k < 0) continue;
       let i = 0; while (i < a.m.keys.length - 2 && k > a.m.keys[i + 1][0]) i++;
       const [t0, A] = a.m.keys[i], [t1, B] = a.m.keys[i + 1], u = clamp((k - t0) / (t1 - t0));
-      const e = t1 === a.m.hit && !a.m.still ? u * u : i === a.m.keys.length - 2 ? smooth(u) : 1 - (1 - u) * (1 - u); // the strike speeds up, the rest eases
+      const e = t1 === a.m.hit && (!a.m.still || a.name === "throw" || a.name === "stomp") ? u * u : i === a.m.keys.length - 2 ? smooth(u) : 1 - (1 - u) * (1 - u); // the strike speeds up, the rest eases
       mix(P, A, 1 - e); mix(P, B, e);
       const go = ((A.go || 0) * (1 - e) + (B.go || 0) * e) * a.dist;
       out.x += a.dir[0] * go; out.z += a.dir[1] * go;
       if (person) { // the face goes with it: eyes narrow and brow drops on the way in, mouth opens on the blow or the words
-        const w = Math.min(1, k * 6, (1 - k) * 3), hit = a.m.hit, burst = Math.max(0, 1 - Math.abs(k - hit) / 0.16), talk = a.name === "cast" || a.name === "raise";
+        const w = Math.min(1, k * 6, (1 - k) * 3), hit = a.m.hit, burst = Math.max(0, 1 - Math.abs(k - hit) / 0.16), talk = ["cast", "raise", "beam", "call", "reach"].includes(a.name);
         mix(P, { brow: [0.1, 0, 0], lids: [talk ? 0.12 : 0.25, 0, 0] }, w); mix(P, { jaw: [talk ? 0.16 + 0.1 * Math.sin(k * 40) : 0.3, 0, 0] }, talk ? w * clamp((hit + 0.2 - k) * 5) : burst);
         if (a.dist > 0.2 && (B.go || 0) !== (A.go || 0)) { const f = (B.go || 0) > (A.go || 0) ? "R" : "L"; out.lift[f] = Math.max(out.lift[f], Math.sin(e * Math.PI) * 0.06); } // a real step in, and one back
       }
@@ -212,6 +288,8 @@ export class Actor {
       if (person) mix(P, { lids: [0.85, 0, 0], brow: [-0.12, 0, 0], jaw: [0.28, 0, 0] }, w);
     }
     if (person) this.cloth(P, now, o);
+    if (P.kick) out.lift.R += P.kick; // a foot off the ground
+    if (P.jump) out.y += P.jump * s; if (P.shove) { const a = this.acts[this.acts.length - 1]; if (a) { out.x -= a.dir[0] * P.shove * s; out.z -= a.dir[1] * P.shove * s; } }
     if (P.tip) out.tip += P.tip; if (P.squash) out.squash += P.squash; if (P.spin) out.spin += P.spin * Math.PI * 2;
     return out;
   }
