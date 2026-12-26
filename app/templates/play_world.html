@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The world · {{ campaign_name }}</title>
-<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=213"><link rel="stylesheet" href="{{ url_for('static', filename='css/world.css') }}?v=213">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v=214"><link rel="stylesheet" href="{{ url_for('static', filename='css/world.css') }}?v=214">
 </head>
 <body class="page-play-world">
 {% include "_sprite.svg" %}
@@ -19,7 +19,7 @@
 <script>
   try { const p = matchMedia("(prefers-color-scheme: light)").matches; document.documentElement.dataset.theme = localStorage.getItem("player-theme") || (p ? "light" : "dark"); } catch (e) { /* the dark one */ }
 </script>
-<script src="{{ url_for('static', filename='js/core.js') }}?v=213"></script><script src="{{ url_for('static', filename='js/text.js') }}?v=213"></script>
+<script src="{{ url_for('static', filename='js/core.js') }}?v=214"></script><script src="{{ url_for('static', filename='js/text.js') }}?v=214"></script>
 <script>
 (() => {
   const { h, icon, $ } = L, { records, kinds } = L.boot("boot"), byId = new Map(records.map((r) => [r.id, r]));

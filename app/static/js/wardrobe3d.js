@@ -2,8 +2,8 @@
    (race, trade, what they carry, what their Appearance says); heroLook() turns the words into a look for
    people3d.js. The race gives the body and face, the trade gives the clothes, what they carry goes in their
    hands, and Appearance has the last word. Small choices come from the character's id, so they never change. */
-import { curve, dice, shade } from "./clay3d.js?v=213";
-import { horns, sunBadge, tail } from "./cast3d.js?v=213";
+import { curve, dice, shade } from "./clay3d.js?v=214";
+import { horns, sunBadge, tail } from "./cast3d.js?v=214";
 
 const pick = (list, r) => list[Math.floor(r() * list.length) % list.length];
 const SKINS = ["#e0b595", "#d3a27f", "#c4936f", "#ad7a56", "#8f6142", "#6e4931"], HAIRS = ["#2b211b", "#3f2c20", "#5b4030", "#7a5434", "#9a6b3c", "#7d3f26", "#b8955c"];
@@ -89,7 +89,7 @@ export function heroLook(w) {
   Object.assign(L, { skin: NAMED[w.skin] || race.skin, face, body, furry: race.furry, ears: race.ears || "round", manner: { idle: T.idle, walk: T.walk } });
   // hair and beard
   const style = marks.has("bald") ? "bald" : w.hair || pick((race.hair || T.hair).filter((h) => !(she && (h === "fringe" || h === "bald"))).concat(she ? ["tail", "bob"] : []), r); L.hair = { style, c: hairC, c2: hairC, tie: colors[3] }; if (style === "bald" && face) L.face.browC = hairC;
-  if (marks.has("beard") || (!she && !race.noBeard && !w.hair && !marks.has("moustache") && (race.beard ? k < 0.85 : k < 0.4))) L.beard = { style: race.beard ? pick(race.beard, r) : old ? "full" : pick(["short", "goatee", "short", "full"], r), c: hairC }; else if (marks.has("moustache")) L.beard = { style: "stache", c: hairC }; else if (!she && !race.noBeard && face && k < 0.6) L.face.stubble = 0.35;
+  if (marks.has("beard") || (!she && !race.noBeard && !w.hair && !marks.has("moustache") && (race.beard ? k < 0.85 : k < 0.4))) L.beard = { style: race.beard ? pick(race.beard, r) : old ? "full" : pick(["short", "goatee", "short", "full"], r), c: hairC }; else if (!she && !race.noBeard && face && k < 0.6) L.face.stubble = 0.35;
   if (she) { Object.assign(L.body, { soft: 0.011, hip: (L.body.hip || 1) * 1.05, waist: (L.body.waist || 1) * 0.94, w: L.body.w * 0.95, neck: (L.body.neck || 1) * 0.93, arm: (L.body.arm || 1) * 0.94 }); if (face) Object.assign(L.face, { lips: 1.15, lipK: 0.7, jaw: L.face.jaw * 0.93, brow: L.face.brow * 0.8, eye: (L.face.eye || 1) * 1.05 }); }
   if (old && face) Object.assign(L.face, { age: 1, gaunt: 0.4 });
   // the body their description gives them
