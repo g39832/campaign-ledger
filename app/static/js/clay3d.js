@@ -5,7 +5,7 @@
 
    tube() is the main tool: rings along a line, joined into a smooth surface. Clothes and armor are tubes
    made from the body's own rings, a little further out, so they fit whoever wears them. */
-import * as T from "./vendor/three-188-2.js?v=214";
+import * as T from "./vendor/three-188-2.js?v=215";
 
 /** What a part is made of; surface3d.js knows how each one takes the light. */
 export const MATS = { clay: 0, skin: 1, cloth: 2, leather: 3, metal: 4, wood: 5, hair: 6, eye: 7, fur: 8, iron: 9 };
@@ -133,6 +133,7 @@ export class Clay {
     for (let i = 0; i < R - 1; i++) for (let j = 0; j < cc; j++) { const q = (j + 1) % C, a = [G[i][j], N[i][j]], b = [G[i][q], N[i][q]], c = [G[i + 1][j], N[i + 1][j]], d = [G[i + 1][q], N[i + 1][q]]; face(a, b, d); face(a, d, c); }
     for (const e of [0, R - 1]) if (o.point && len(sub(G[e][0], G[e][C >> 1])) < 1e-5) { const s = [0, 0, 0]; N[e].forEach((n) => { s[0] += n[0]; s[1] += n[1]; s[2] += n[2]; }); N[e] = N[e].map(() => s.slice()); } // rings that close to one point
     for (const r of N) for (let j = 0; j < C; j++) r[j] = norm(r[j]);
+    if (o.n) N.forEach((r, i) => r.forEach((n, j) => { r[j] = o.n(i, j, G[i][j], n); })); // light it as if it faced another way
     const lay = (back, d) => { const from = pile.p.length / 3; for (let i = 0; i < R; i++) for (let j = 0; j < C; j++) { const p = G[i][j], n = N[i][j]; this.point(pile, d ? add(p, n, -d) : p, back ? n.map((v) => -v) : n, rgb(back ? o.lining || shade(col(i, j, p), 0.55) : col(i, j, p)), m, bone(i, j, p)); }
       for (let i = 0; i < R - 1; i++) for (let j = 0; j < cc; j++) { const q = (j + 1) % C, a = from + i * C + j, b = from + i * C + q, c = a + C, e = b + C; if (back) pile.i.push(a, e, b, a, c, e); else pile.i.push(a, b, e, a, e, c); } };
     lay(false, 0); if (o.inside) lay(true, o.thick || 0.002);

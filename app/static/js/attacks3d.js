@@ -3,7 +3,7 @@
 
    The attack's own name decides first ("Longbow", "Shield Bash", "Fire Breath"), then its damage type, then what the
    figure holds. The effect picked on the attack form still wins for how a hit looks. */
-import { moveFor } from "./anim3d.js?v=214";
+import { moveFor } from "./anim3d.js?v=215";
 
 /** What sort of energy is in it: the damage type first, then words in its name. */
 const ELEMENTS = [["fire", /fire|flame|burn|scorch|inferno|ember|plasma|incinerat|molten|magma|steam/], ["cold", /\bcold\b|\bic[ey]\b|frost|snow|freez|chill|cryo/], ["thunder", /thunder|sonic|shriek|scream|shockwave|shatter|\broar/], ["lightning", /lightning|electr|\bshock|\bstun (baton|rod|stick)|tesla|\barc\b|\bspark|\bzap/],

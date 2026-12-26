@@ -7,8 +7,8 @@
 
    look = { body: { tall, w, chest, waist, belly, hip, arm, leg, neck, head, hunch, soft }, skin, face: {...}, hair: {...}, beard: {...},
      ears, top, legs, boots, gloves, belt, armor, cloak, hood, scarf, helm, pack..., R: { at, dir, item }, L: {...}, feet, manner, extra } */
-import { add, along, blend, clamp, cross, curve, dice, dot, ease, len, lerp, norm, rgb, shade, sub } from "./clay3d.js?v=214";
-import { GEAR } from "./gear3d.js?v=214";
+import { add, along, blend, clamp, cross, curve, dice, dot, ease, len, lerp, norm, rgb, shade, sub } from "./clay3d.js?v=215";
+import { GEAR } from "./gear3d.js?v=215";
 
 const PI = Math.PI, SIDES = [["R", -1], ["L", 1]];
 const g = (x, s) => Math.exp(-x * x / (2 * s * s));
@@ -155,7 +155,10 @@ function face(P) {
     else if (stub) mx(bc, stub * ease(0.3, 0.2, y) * ease(-0.2, 0, p[2]));
     if (y < 0.1) mx(shade(L.skin, 0.55), 0.6 * ease(0.09, 0, y)); if (F.marks) mx(F.marks.c, F.marks.at(p) || 0); C[i].push(c);
     const inside = ease(mw + 0.03, mw - 0.015, X), zk = ease(-0.12, 0.12, p[2]); W[i].push(y < 0.2 ? ["head", "jaw", zk * Math.max(inside, ease(0.2, 0.05, y))] : y > 0.555 && y < 0.66 && front && X < 0.33 ? ["head", "brow", g(y - 0.605, 0.025) * 0.8] : "head"); } });
-  f.grid(G, { wrap: true, point: true, c: (i, j) => C[i][j], w: (i, j) => W[i][j], mat });
+  // under the nose the skin faces the floor, and light from above left a dark smudge there that read as a mustache: light it like the rest of the face
+  const lit = (i, j, p, n) => { const a = ang[j], front = Math.cos(a) > 0, x = Math.abs(at(a, rows[i], 0)[0]), k = front && !L.furry ? 0.8 * ease(0.2, 0.215, rows[i]) * ease(0.335, 0.29, rows[i]) * ease(0.21, 0.13, x) : 0; return k ? norm([n[0] * (1 - k * 0.5), n[1] * (1 - k) + 0.3 * k, n[2] * (1 - k) + k]) : n; };
+  f.grid(G, { wrap: true, point: true, n: lit, c: (i, j) => C[i][j], w: (i, j) => W[i][j], mat });
+  if (!L.furry && !F.flat && !f.small && F.nose > 0.3) for (const s of [-1, 1]) { const x = s * 0.03 * F.noseW, q = at(Math.asin(clamp(x / 0.36, -1, 1)), 0.302); f.in("head", () => f.ball(H(x, 0.297, q[2] - 0.006), [0.026 * HH, 0.014 * HH, 0.02 * HH], shade(L.skin, 0.42), { mat })); } // nostrils: the nose still reads as one without the shadow
   // inside the mouth, for when it opens
   f.in("head", () => f.ball(H(0, 0.2, 0.25), [mw * 1.7 * HH, 0.13 * HH, 0.16 * HH], "#3a1412", { mat: "skin" })); f.in("head", () => f.box(H(0, 0.222, 0.315), [mw * 1.25 * HH, 0.022 * HH, 0.03 * HH], "#d8d0c0", { mat: "leather" }));
   if (F.teeth) for (const s of [-1, 1]) f.in(F.teeth > 0 ? "jaw" : "head", () => { const x = s * mw * 0.72, z = at(Math.atan2(x, 0.37), 0.2)[2]; f.tube([H(x, 0.18, z - 0.03), H(x * 1.08, 0.2 + F.teeth * 0.04, z + 0.018), H(x * 1.15, 0.2 + F.teeth * 0.11, z + 0.012)].map((p, i) => ({ at: p, rx: [0.024, 0.021, 0.004][i] * HH })), { c: F.teethC || "#e4dcc2", mat: "leather", seg: 6 }); });
@@ -263,7 +266,7 @@ const BEARD = {
   /** close, following the jaw */
   short(P, h, r, k = 1) { const f = P.f, F = P.L.face || {}, mw = 0.125 * (F.mouth || 1), cols = f.small ? 14 : 24, rows = 7, G = []; for (let i = 0; i <= rows; i++) { G.push([]); for (let j = 0; j <= cols; j++) { const a = (j / cols - 0.5) * 2 * 1.45, q = Math.abs(a), top = q > 0.42 ? 0.2 + ease(0.42, 1.35, q) * 0.24 : 0.155, y = 0.012 + (top - 0.012) * i / rows, p = P.skull(a, y), out = (0.03 + 0.018 * Math.sin(a * 16 + i)) * k * ease(0, 0.25, 1 - i / rows + 0.08) * ease(1.5, 1.2, q); G[i].push(P.H(p[0] * (1 + out), p[1] - out * 0.8, p[2] + out * Math.cos(a))); } } f.grid(G, { c: (i, j) => shade(h.c, 0.82 + 0.05 * i + (j % 2) * 0.08), mat: "hair", w: "jaw", thick: 0.004 }); },
   goatee(P, h, r) { for (let i = 0; i < 5; i++) { const x = (i - 2) * 0.042; lock(P, [P.H(x, 0.135, 0.385), P.H(x * 0.9, 0.05, 0.4), P.H(x * 0.4, -0.07 - (h.l || 0), 0.38)], 0.042, shade(h.c, r(0.9, 1.1)), { w: "jaw", fat: 0.7 }); } },
-  full(P, h, r) { BEARD.short(P, h, r, 1.6); const l = h.l || 0.25; for (let i = 0; i < 11; i++) { const s = (i - 5) / 5, x = s * 0.25; lock(P, [P.H(x * 1.1, 0.16 + Math.abs(s) * 0.13, 0.37 - s * s * 0.2), P.H(x * 1.12, 0.02, 0.4 - s * s * 0.2), P.H(x * 0.75, -l * (1 - 0.45 * s * s), 0.37 - s * s * 0.12)], 0.085, shade(h.c, r(0.86, 1.14)), { w: "jaw", fat: 0.6 }); } },
+  full(P, h, r) { BEARD.short(P, h, r, 1.6); const l = h.l || 0.25; for (let i = 0; i < 11; i++) { const s = (i - 5) / 5, x = s * 0.25; lock(P, [P.H(x * 1.1, 0.07 + ease(0.45, 0.85, Math.abs(s)) * 0.2, 0.37 - s * s * 0.2), P.H(x * 1.12, 0.02, 0.4 - s * s * 0.2), P.H(x * 0.75, -l * (1 - 0.45 * s * s), 0.37 - s * s * 0.12)], 0.085, shade(h.c, r(0.86, 1.14)), { w: "jaw", fat: 0.6 }); } },
   braids(P, h, r) { BEARD.full(P, Object.assign({}, h, { l: 0.12 }), r); for (const s of [-1, 1]) { for (let i = 0; i < 4; i++) P.f.in("jaw", () => P.f.ball(P.H(s * 0.1, -0.12 - i * 0.075, 0.38), [0.085 * P.HH, 0.09 * P.HH, 0.075 * P.HH], shade(h.c, 0.85 + (i % 2) * 0.22), { mat: "hair" })); P.f.in("jaw", () => P.f.ring(P.H(s * 0.1, -0.41, 0.38), 0.035 * P.HH, 0.016 * P.HH, h.tie || "#b08d4a", { mat: "metal" })); } },
 };
 
